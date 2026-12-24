@@ -1,0 +1,125 @@
+name: Installationsziele
+
+# Installiert die Auslieferungen wirklich: Windows-Pakete, HTTPS-Proxy und Kubernetes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, ci/betriebsziele]
+    paths:
+      - ".github/workflows/betriebsziele.yml"
+      - "client/package.json"
+      - "client/electron-builder.json"
+      - "client/build/**"
+      - "pnpm-lock.yaml"
+      - "server/Dockerfile"
+      - "server/docker-compose.yml"
+      - "server/infra/**"
+      - "server/scripts/**"
+      - "server/db/migrations/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installationsziele-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Setup-EXE und MSI unter Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.9.1"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:electron
+      - name: Pakete bauen
+        run: pnpm exec electron-builder --win nsis msi --publish never
+      - name: Setup-EXE installieren, starten, entfernen
+        run: ../.github/scripts/paket-pruefen.ps1 -Paket (Get-ChildItem dist/electron/TALVIX-Setup-*.exe).FullName
+      - name: MSI installieren, starten, entfernen
+        run: ../.github/scripts/paket-pruefen.ps1 -Paket (Get-ChildItem dist/electron/TALVIX-*.msi).FullName
+
+  tls-proxy:
+    name: HTTPS-Proxy (Caddy) mit Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash server/scripts/docker-install.sh --port 18080 --domain erp.localhost
+      - name: Anmeldung und WebSocket über HTTPS mit geprüftem Zertifikat
+        run: |
+          set -a; . server/.env; set +a
+          compose() { docker compose --env-file server/.env -f server/docker-compose.yml --profile tls "$@"; }
+          for i in $(seq 30); do compose exec -T proxy test -f /data/caddy/pki/authorities/local/root.crt && break; sleep 1; done
+          compose cp proxy:/data/caddy/pki/authorities/local/root.crt root.crt
+          base=https://erp.localhost
+          c() { curl -sS --cacert root.crt --resolve erp.localhost:443:127.0.0.1 --resolve erp.localhost:80:127.0.0.1 "$@"; }
+          for i in $(seq 30); do c -f -o /dev/null $base/readyz && break; sleep 1; done
+          c -f -o /dev/null $base/readyz
+          test "$(c -o /dev/null -w '%{http_code}' http://erp.localhost/readyz)" = 308
+          token=$(jq -n '{tenant: env.TALVIX_BOOTSTRAP_TENANT, username: env.TALVIX_BOOTSTRAP_USERNAME, password: env.TALVIX_BOOTSTRAP_PASSWORD}' |
+            c -f -H 'Content-Type: application/json' -d @- $base/api/v1/auth/login | jq -er .token)
+          echo "::add-mask::$token"
+          code=$(c --http1.1 -m 5 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" "$base/ws" || true)
+          echo "WebSocket-Aufbau: $code"
+          test "$code" = 101
+      - if: failure()
+        run: docker compose --env-file server/.env -f server/docker-compose.yml --profile tls logs --tail 40
+
+  helm:
+    name: Helm-Chart in Kubernetes (kind)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: helm lint server/infra/helm/talvix --strict
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: talvix
+      - name: Image bauen und laden
+        run: |
+          docker build -q -t talvix/server:ci server
+          kind load docker-image talvix/server:ci --name talvix
+      - name: PostgreSQL und Secret anlegen
+        run: |
+          pw=$(openssl rand -hex 16); echo "::add-mask::$pw"
+          kubectl create configmap pg-init --from-file=10-app-role.sql=server/infra/postgres/init-app-role.sql
+          kubectl create secret generic pg --from-literal=POSTGRES_PASSWORD=$pw --from-literal=TALVIX_DB_PASSWORD=$pw
+          kubectl create secret generic talvix-secrets --from-literal=TALVIX_MFA_SECRET=$(openssl rand -hex 24) \
+            --from-literal=TALVIX_DB_DSN="postgres://talvix:$pw@postgres:5432/talvix?sslmode=disable"
+          kubectl apply -f .github/scripts/kind-postgres.yaml
+          kubectl rollout status deployment/postgres --timeout=120s
+      - name: Chart installieren und aktualisieren
+        run: |
+          install() { helm upgrade --install erp server/infra/helm/talvix --set image.repository=talvix/server --set image.tag=ci --set ingress.tls=true --wait --timeout 4m "$@"; }
+          install
+          install --set env.TALVIX_LOG_LEVEL=debug
+          kubectl get pods,hpa,pdb,ingress
+          test "$(kubectl get deployment erp-talvix -o jsonpath='{.status.readyReplicas}')" -ge 2
+      - name: Anmeldung über den Service
+        run: |
+          pw=$(openssl rand -hex 16); echo "::add-mask::$pw"
+          kubectl exec deployment/erp-talvix -- /app/server healthcheck
+          kubectl run bootstrap --restart=Never --image=talvix/server:ci --image-pull-policy=IfNotPresent --overrides="$(jq -n --arg pw "$pw" '{spec:{containers:[{name:"bootstrap",image:"talvix/server:ci",args:["bootstrap"],
+            envFrom:[{secretRef:{name:"talvix-secrets"}}],env:[{name:"TALVIX_BOOTSTRAP_TENANT",value:"DEMO"},{name:"TALVIX_BOOTSTRAP_USERNAME",value:"admin"},{name:"TALVIX_BOOTSTRAP_PASSWORD",value:$pw}]}]}}')"
+          kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/bootstrap --timeout=90s
+          kubectl port-forward service/erp-talvix 18080:8080 >/dev/null & sleep 3
+          jq -n --arg pw "$pw" '{tenant:"DEMO",username:"admin",password:$pw}' |
+            curl -sSf -H 'Content-Type: application/json' -d @- http://127.0.0.1:18080/api/v1/auth/login | jq -e '.token != null'
+      - if: failure()
+        run: kubectl describe pods; kubectl logs -l app.kubernetes.io/name=talvix --tail 40; kubectl logs bootstrap || true
