@@ -10,6 +10,7 @@ overrides:
   'semver@>=7.0.0 <7.8.6': ^7.8.6
   'tar@<8.0.2': ^8.0.2
   'node-gyp@<13': ^13.2.0
+  'minimatch@>=9.0.0 <11.0.8': ^11.0.8
 
 # Postinstall-Skripte: electron-winstaller gehört zum Squirrel-Ziel, das hier nicht
 # gebaut wird (NSIS/MSI). electron selbst hat seit Version 42 kein Postinstall mehr;
