@@ -1,6 +1,12 @@
 # Talvix Reverse-Proxy (Caddy) — automatisches TLS für {$TALVIX_DOMAIN}.
 # Start: TALVIX_DOMAIN=erp.example.com docker compose --profile tls up -d
 # Für lokale Entwicklung ohne Domain "localhost" verwenden (internes Zertifikat).
+{
+	# Beim Aufruf per IP schicken Clients keinen Servernamen mit. Ohne diese Zeile
+	# findet Caddy dann das Zertifikat nicht.
+	default_sni {$TALVIX_DOMAIN}
+}
+
 {$TALVIX_DOMAIN} {
 	encode gzip
 	reverse_proxy server:8080
