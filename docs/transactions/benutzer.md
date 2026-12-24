@@ -1,6 +1,6 @@
 # Benutzer pflegen (SU01)
 
-**Stand:** 2026-12-24. Allgemeine Bedienung der Masken: `../TRANSACTIONS.md`.
+**Stand:** 2026-12-24. Allgemeine Bedienung der Masken: [TRANSACTIONS.md](../TRANSACTIONS.md).
 
 ## Zweck
 

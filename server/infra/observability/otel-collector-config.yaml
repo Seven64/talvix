@@ -1,4 +1,4 @@
-# OpenTelemetry Collector — Grundgerüst (Phase 1, Aufgabe 1.10)
+# OpenTelemetry Collector — Grundgerüst
 receivers:
   otlp:
     protocols:

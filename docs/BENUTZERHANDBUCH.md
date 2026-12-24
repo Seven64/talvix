@@ -617,7 +617,8 @@ GoBD-Konformität gibt es nicht. Klären Sie den Einsatz mit Ihrer Steuerberatun
 - Ändern oder Sperren von Konten, Lieferanten und Kunden nach dem Anlegen
 - Pflege von Steuerkennzeichen und Kontenfindung in der Oberfläche
 
-Die vollständige Liste steht in [GAPS.md](GAPS.md), der fachliche Umfang unter G-20.
+Grenzen je Vorgang stehen in den Anleitungen unter [Transaktionen](TRANSACTIONS.md), Grenzen im Betrieb im
+[Runbook](RUNBOOK.md#9-bekannte-grenzen).
 
 ## 11. Glossar
 

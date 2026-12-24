@@ -1,5 +1,5 @@
 // Package db kapselt den PostgreSQL-Zugriff: Connection-Pool, Mandanten-Kontext
-// (Row-Level Security, ADR-0003) und Transaktions-Helfer.
+// (Row-Level Security) und Transaktions-Helfer.
 package db
 
 import (
@@ -69,7 +69,7 @@ func (p *Pool) BypassesRLS(ctx context.Context) (bool, error) {
 }
 
 // WithTenant führt fn in einer Transaktion aus, in der app.tenant_id gesetzt ist.
-// RLS-Policies greifen damit auf allen Anwendungs-Tabellen (ADR-0003).
+// RLS-Policies greifen damit auf allen Anwendungs-Tabellen.
 // Der Mandantenwert wird parametrisiert per set_config gesetzt (kein String-Interpolieren)
 // und muss gesetzt sein — eine Nil-UUID würde sonst still zu leeren Ergebnissen führen.
 func (p *Pool) WithTenant(ctx context.Context, tenantID uuid.UUID, fn func(pgx.Tx) error) error {

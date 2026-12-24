@@ -1,7 +1,7 @@
 # Installationshandbuch
 
 **Stand:** 2026-12-24. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
-Betrieb und Fehlersuche: [RUNBOOK.md](RUNBOOK.md) · Bekannte Lücken: [GAPS.md](GAPS.md)
+Betrieb und Fehlersuche: [RUNBOOK.md](RUNBOOK.md) · [Bekannte Grenzen](#bekannte-grenzen)
 
 TALVIX besteht aus zwei Teilen:
 
@@ -9,8 +9,8 @@ TALVIX besteht aus zwei Teilen:
   [ohne Docker](#weg-b-server-ohne-docker).
 - **Desktop-App** für Windows. Sie wird auf jedem Arbeitsplatz installiert und verbindet sich mit dem Server.
 
-> Die Docker-Skripte sind mit einem nachgestellten `docker`-Befehl geprüft, aber noch nicht mit echtem Docker.
-> Vor dem produktiven Einsatz auf einem Testrechner ausprobieren.
+> Vor dem produktiven Einsatz auf einem Testrechner ausprobieren. Welche Wege noch nicht erprobt sind, steht unter
+> [Bekannte Grenzen](#bekannte-grenzen).
 
 ## Voraussetzungen
 
@@ -269,3 +269,19 @@ Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5]
 | App erreicht den Server im Netz nicht | HTTPS nötig, siehe [TLS und Domain](#tls-und-domain); Firewall für Port 443 prüfen |
 | Anmeldung meldet `RATE_LIMITED` | Eine Minute warten; hinter einem Proxy `TALVIX_TRUSTED_PROXIES` prüfen |
 | Weißes Fenster in der App | [RUNBOOK, Abschnitt 6](RUNBOOK.md#6-desktop-app) |
+
+## Bekannte Grenzen
+
+| Bereich | Stand |
+|---|---|
+| Docker unter Linux | Installation, Anmeldung, Wiederholung und Deinstallation laufen bei jeder Änderung automatisch mit echtem Docker |
+| Docker unter Windows | PowerShell-Skripte nur mit nachgestelltem Docker geprüft |
+| HTTPS mit Caddy | nicht erprobt |
+| Kubernetes (Helm) | Vorlage in `server/infra/helm`, nicht erprobt |
+| Windows-Dienst | startet voraussichtlich nicht, siehe [RUNBOOK, Abschnitt 7](RUNBOOK.md#7-windows-dienst) |
+| Setup-EXE | stille Installation, Start und Deinstallation geprüft, nicht der Weg durch die Fenster |
+| MSI, Installation für alle Benutzer | nicht erprobt |
+| Signatur, automatische Updates | nicht vorhanden; Windows SmartScreen warnt vor der Setup-Datei |
+| Desktop-App für macOS und Linux | nicht angeboten |
+
+Grenzen im Betrieb, vor allem zu Rechten, Anmeldung und mehreren Instanzen: [RUNBOOK, Abschnitt 9](RUNBOOK.md#9-bekannte-grenzen).

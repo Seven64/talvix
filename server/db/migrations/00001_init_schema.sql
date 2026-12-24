@@ -1,8 +1,7 @@
 -- +goose Up
--- 00001_init_schema.sql — Kern-Schema Phase 1/2
--- Format: goose SQL migration (ADR-0005).
--- Metadatenmodell: docs/DATA_DICTIONARY.md §3.
--- Mandantentrennung: tenant_id in jeder Tabelle + Row-Level Security (ADR-0003).
+-- 00001_init_schema.sql — Kern-Schema
+-- Format: goose SQL migration.
+-- Mandantentrennung: tenant_id in jeder Tabelle + Row-Level Security.
 
 CREATE TABLE tenant (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -122,7 +121,7 @@ CREATE TABLE change_document (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Row-Level Security: Mandantentrennung auf DB-Ebene (ADR-0003)
+-- Row-Level Security: Mandantentrennung auf DB-Ebene
 ALTER TABLE user_account   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE role           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE role_assignment ENABLE ROW LEVEL SECURITY;

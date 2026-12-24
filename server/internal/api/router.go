@@ -1,4 +1,4 @@
-// Package api implementiert die HTTP-Schnittstelle (REST, Phase 1/2):
+// Package api implementiert die HTTP-Schnittstelle (REST):
 // Healthchecks, Login/Logout, authentifizierte Routen mit Mandanten-Kontext.
 package api
 
@@ -306,7 +306,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "AUTHN_MISSING_TOKEN", "kein Token")
 		return
 	}
-	// Session-Lookup läuft mandantenlos per Token-Hash (GAPS G-09) — kein WithTenant nötig.
+	// Session-Lookup läuft mandantenlos per Token-Hash — kein WithTenant nötig.
 	if _, _, err := authn.ValidateSession(r.Context(), s.pool, tok); err != nil {
 		if errors.Is(err, authn.ErrUnauthorized) {
 			writeError(w, http.StatusUnauthorized, "AUTHN_INVALID_TOKEN", "Token ungültig oder abgelaufen")
@@ -372,7 +372,7 @@ func RequireAuth(pool *db.Pool, next http.HandlerFunc) http.HandlerFunc {
 			writeInternalError(w, "require-auth", err)
 			return
 		}
-		// Fallback: API-Key (Hash-Lookup, Tabelle bewusst RLS-frei, GAPS G-09)
+		// Fallback: API-Key (Hash-Lookup, Tabelle bewusst RLS-frei)
 		kTenant, kUser, scopes, kerr := authenticateApiKey(r.Context(), pool, tok)
 		if kerr != nil {
 			if errors.Is(kerr, authn.ErrUnauthorized) {

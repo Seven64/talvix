@@ -16,7 +16,7 @@ import (
 	"github.com/talvix/server/internal/authn"
 )
 
-// Regressionstests zu den Befunden des Audits vom 2026-12-23 (docs/TESTING.md).
+// Regressionstests zu den Befunden des Audits vom 2026-12-23.
 
 func (e *testEnv) count(sql string, args ...any) int {
 	e.t.Helper()

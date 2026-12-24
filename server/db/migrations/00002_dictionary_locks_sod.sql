@@ -1,6 +1,5 @@
 -- +goose Up
--- 00002_dictionary_locks_sod.sql — Dictionary-Kerntabelle, Sperrobjekte, SoD (Phase 2)
--- Metadatenmodell: docs/DATA_DICTIONARY.md §3.3–3.4
+-- 00002_dictionary_locks_sod.sql — Dictionary-Kerntabelle, Sperrobjekte, SoD
 
 CREATE TABLE dd_domain (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -90,7 +89,7 @@ CREATE TABLE txt (
     PRIMARY KEY (tenant_id, lang, obj_type, obj_key)
 );
 
--- RLS für neue Tabellen (Mandantentrennung, ADR-0003)
+-- RLS für neue Tabellen (Mandantentrennung)
 ALTER TABLE dd_domain      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dd_element     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dd_table       ENABLE ROW LEVEL SECURITY;

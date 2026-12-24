@@ -1031,9 +1031,8 @@ func (s *WSServer) handleAdminLockUser(ctx context.Context, c *WSConn, msg *WSMe
 
 // --- Hilfsfunktionen ---
 
-// Die folgenden Screen-/Listen-Helfer sind Phase-3-Stubs (Screen-Engine folgt,
-// siehe MASTERPLAN Phase 3 und GAPS G-10). Sie liefern leere Modelle, damit
-// der Protokollfluss end-to-end getestet werden kann.
+// Die folgenden Screen-/Listen-Helfer liefern leere Modelle für Codes und Listen,
+// zu denen es noch kein Programm gibt.
 
 // emptyScreenModel liefert ein leeres ScreenModel im Client-Vertrag
 // (shared/types.ts: ScreenModel).

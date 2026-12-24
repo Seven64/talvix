@@ -5,7 +5,7 @@ import "strings"
 // CatalogEntry beschreibt eine Transaktion für Menü und Command Bar.
 type CatalogEntry struct {
 	Code  string // registrierter Code; Berechtigungen und Sperren laufen immer darauf
-	Own   string // eigener Code nach dem Schema aus docs/GAPS.md G-21 (DOMÄNE.OBJEKT.LFD)
+	Own   string // eigener Code (DOMÄNE.OBJEKT.LFD)
 	Title string
 	Group string
 }

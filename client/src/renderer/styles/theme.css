@@ -1,4 +1,4 @@
-/* Einzige Quelle für Farben, Schrift, Abstände und Bewegung. Regeln: /design.md
+/* Einzige Quelle für Farben, Schrift, Abstände und Bewegung.
    light-dark(hell, dunkel) folgt color-scheme: „system“ überlässt die Wahl dem Betriebssystem. */
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }

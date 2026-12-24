@@ -1,7 +1,7 @@
 # Runbook
 
-**Stand:** 2026-12-23. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
-Testbefehle: [TESTING.md](TESTING.md) · Bekannte Lücken: [GAPS.md](GAPS.md)
+**Stand:** 2026-12-24. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
+Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb lesen: [Bekannte Grenzen](#9-bekannte-grenzen)
 
 ## 1. Erste Diagnose
 
@@ -27,7 +27,7 @@ Testbefehle: [TESTING.md](TESTING.md) · Bekannte Lücken: [GAPS.md](GAPS.md)
 | `LOCK_CONFLICT` beim Transaktionsstart | Andere Person hat die Transaktion offen, oder ein Prozess ist abgestürzt | Verwaiste Sperren laufen nach 3 Minuten ab; ein geordneter Stopp gibt sie sofort frei |
 | `AUTHZ_DENIED` für einen Menüeintrag, zum Beispiel nach einem Update | Der Rolle fehlt `transaction/<Code> execute` | `server bootstrap` erneut ausführen (ergänzt `FULL_ACCESS`) oder das Recht der eigenen Rolle geben |
 | „… wird gerade von einem anderen Benutzer bearbeitet“ | Objektsperre auf Material, Beleg oder Benutzer | Warten, bis die andere Person den Beleg verlässt; verwaiste Sperren laufen nach 3 Minuten ab |
-| `TXN_NOT_ACTIVE` nach Verbindungsabbruch | Offene Transaktionen gehören zur WebSocket-Verbindung | Transaktion neu starten |
+| Offene Transaktion ist nach einem Verbindungsabbruch weg | Der Server hält sie 2 Minuten vor; ein Neustart des Servers beendet sie sofort | „Mit Eingaben neu öffnen“ wählen und prüfen, ob der letzte Schritt gebucht wurde |
 | MFA-Codes scheitern nach Neustart oder mit mehreren Instanzen | `TALVIX_MFA_SECRET` fehlt, jeder Prozess würfelt ein eigenes | Festen Wert setzen, auf allen Instanzen gleich |
 | Connector/Webhook meldet `VALIDATION_SECRET_ENV` oder fehlendes Secret | Nur Variablen mit Präfix `TALVIX_CONN_` sind erlaubt | Variable umbenennen, Connector-Konfiguration anpassen, Server neu starten |
 | Datei-Connector scheitert ohne `TALVIX_IMPORT_DIR` | Verzeichnis ist Pflicht | Variable setzen; Dateien müssen darin liegen |
@@ -36,7 +36,7 @@ Testbefehle: [TESTING.md](TESTING.md) · Bekannte Lücken: [GAPS.md](GAPS.md)
 
 ## 3. Datenbankrolle
 
-Die Mandantentrennung liegt in PostgreSQL (FORCE Row-Level Security, ADR-0009). SUPERUSER und
+Die Mandantentrennung liegt in PostgreSQL (FORCE Row-Level Security). SUPERUSER und
 BYPASSRLS umgehen sie immer. Der Server braucht deshalb eine eigene Rolle, der die Datenbank gehört:
 
 ```sql
@@ -110,5 +110,78 @@ erzeugte `.sql`-Dateien wurden als ASCII geschrieben und haben Umlaute verloren.
 
 `server/scripts/install-service.ps1` registriert das Konsolenprogramm direkt. Der Server enthält keine
 Anbindung an den Dienst-Manager, Windows bricht den Start deshalb voraussichtlich mit Fehler 1053 ab
-(aus dem Code abgeleitet, nicht erprobt; [GAPS](GAPS.md) G-16). Bis dahin Docker oder einen
-Dienst-Wrapper verwenden.
+(nicht erprobt). Für Dauerbetrieb Docker oder einen Dienst-Wrapper verwenden.
+
+## 8. Befehle und Umgebungsvariablen
+
+Befehle: `serve` (Vorgabe) · `migrate` · `bootstrap` · `healthcheck` · `audit-verify` (rechnet die Audit-Ketten nach, Exit 1
+bei Manipulation).
+
+`bootstrap` gibt der Rolle `FULL_ACCESS` alle Rechte. Nach einem Update mit neuen Transaktionen erneut ausführen: Es ergänzt
+fehlende Rechte und lässt ein vorhandenes Passwort unverändert.
+
+| Variable | Default | Bedeutung |
+|---|---|---|
+| `TALVIX_DB_DSN` | — (Pflicht) | PostgreSQL-DSN; Rolle ohne SUPERUSER/BYPASSRLS |
+| `TALVIX_REQUIRE_RLS` | `false` (Compose/Helm: `true`) | Start verweigern, wenn die Rolle die Mandantentrennung umgeht |
+| `TALVIX_HTTP_ADDR` | `:8080` | HTTP-Adresse |
+| `TALVIX_MIGRATIONS_DIR` | `db/migrations` | Ordner der Datenbankmigrationen |
+| `TALVIX_SESSION_TTL` | `8h` | Session-Laufzeit (Go-Dauer) |
+| `TALVIX_BCRYPT_COST` | `12` (10–14) | bcrypt-Kosten neuer Passwörter |
+| `TALVIX_PASSWORD_MIN_LENGTH` | `8` (4–64) | Mindestlänge neuer Passwörter (höchstens 72 Byte) |
+| `TALVIX_MFA_SECRET` | Zufall je Prozess | Signiert MFA-Challenges; bei mehreren Instanzen Pflicht |
+| `TALVIX_RATE_LIMIT_PER_MINUTE` | `120` | Anfragen je Client-Adresse und Minute |
+| `TALVIX_TRUSTED_PROXIES` | — | CIDR-Liste; nur von dort gilt `X-Forwarded-For` |
+| `TALVIX_METRICS_TOKEN` | — | Bearer-Token für `/metrics`; leer = offen |
+| `TALVIX_ALLOWED_ORIGINS` | Dev-Defaults | Kommagetrennte Browser-Origins für REST und `/ws` |
+| `TALVIX_BOOTSTRAP_TENANT`, `_USERNAME`, `_PASSWORD` | — | Erster Admin für `bootstrap` |
+| `TALVIX_IMPORT_DIR` | — | Pflicht für Datei-Connectoren |
+| `TALVIX_CONN_*` | — | Secrets für Connectoren und Webhooks ([CONNECTOR_API.md](CONNECTOR_API.md)) |
+| `TALVIX_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET_ENV`, `_REDIRECT_URI`, `_CLIENT_ORIGIN`, `_JIT_PROVISIONING` | — | SSO per OIDC; `_REDIRECT_URI` ist dann Pflicht |
+| `TALVIX_LDAP_URL`, `_BASE_DN`, `_BIND_DN`, `_BIND_PASSWORD_ENV`, `_JIT_PROVISIONING` | — | LDAP-Anmeldung |
+| `TALVIX_REDIS_ADDR` | — | Redis-Adresse (derzeit nur Konfiguration) |
+| `TALVIX_FAMILIAR_CODES` | `true` | `false`: nur eigene Aktionscodes, ohne Kürzel wie `ME21N` |
+| `TALVIX_UI_SCRIPTING` | `false` | `true`: Benutzer dürfen Eingaben aufzeichnen und abspielen, wenn sie es auch im Client einschalten |
+| `TALVIX_LOG_LEVEL` | `info` | Log-Level |
+
+Nur für Skripte: `TALVIX_DB_ADMIN_DSN` (Backup, Restore, Demo-Daten ohne Docker). Nur für Compose: `TALVIX_BIND`, `TALVIX_PORT`,
+`TALVIX_DB_PORT`, `TALVIX_REDIS_PORT`, `TALVIX_DOMAIN`, `POSTGRES_PASSWORD`. Vorlage: [server/.env.example](../server/.env.example).
+
+## 9. Bekannte Grenzen
+
+Vor dem Produktivbetrieb prüfen. Fachliche Grenzen stehen im [Benutzerhandbuch](BENUTZERHANDBUCH.md#10-grenzen).
+
+**Rechte und Geheimnisse**
+
+| Grenze | Was zu tun ist |
+|---|---|
+| Das Recht `role/* change` erlaubt faktisch volle Administration. `tenant/*` und globale Systemmeldungen wirken über den eigenen Mandanten hinaus | nur an Betreiber vergeben |
+| TOTP-Geheimnisse liegen unverschlüsselt in der Datenbank | Datenbank und Backups wie Zugangsdaten schützen |
+| Der Client hält das Sitzungstoken im lokalen Speicher der App oder des Browsers | Arbeitsplätze sperren, `TALVIX_SESSION_TTL` kurz halten |
+| Das Audit-Log enthält keine Passwort-Anmeldungen, Fehlversuche und Transaktionsstarts. Einträge von vor Migration 00005 sind nur auf Verkettung prüfbar, nicht auf Inhalt | Anmeldungen bei Bedarf am Proxy protokollieren |
+
+**Anmeldung über fremde Systeme**
+
+- OIDC und LDAP ordnen Personen nur über den Benutzernamen zu, der Mandant kommt aus der Anfrage. Die eigene Zwei-Faktor-Abfrage
+  entfällt dabei. Beides ist ab Werk aus und nicht gegen echte Gegenstellen getestet: vor dem Einschalten selbst erproben.
+
+**Connectoren und Webhooks**
+
+- Wer sie anlegen darf, kann Dienste im internen Netz und auf dem Server selbst ansprechen. Gesperrt sind nur Link-Local- (auch
+  Cloud-Metadaten), Multicast- und unspezifizierte Adressen. `TALVIX_CONN_*` gilt für alle Mandanten gemeinsam. Bei fremden
+  Mandanten dieses Recht nicht vergeben oder den ausgehenden Verkehr per Firewall begrenzen.
+- Webhooks werden einmal gesendet, ohne Wiederholung. Connector-Läufe enden nach 10000 Zeilen ohne Hinweis.
+
+**Mehrere Instanzen und Neustart**
+
+- Zähler für Anfragen und Fehlversuche liegen im Speicher: Jede Instanz zählt für sich, ein Neustart setzt sie zurück. Redis ist
+  konfigurierbar, wird aber nicht benutzt.
+- Offene Transaktionen liegen im Speicher einer Instanz. Mehrere Instanzen brauchen deshalb eine feste Zuordnung der Clients
+  (Sticky Sessions), und ein Neustart beendet offene Eingaben. Ein Beleg bleibt nach einem Verbindungsabbruch bis zu 2 Minuten gesperrt.
+
+**UI-Scripting**
+
+- Ab Werk aus. Skripte laufen mit den Rechten der angemeldeten Person. Einen veränderten Client, der seinen Lauf nicht meldet, kann
+  der Server nicht von Handeingaben unterscheiden.
+
+Nicht erprobte Installationswege: [INSTALLATION.md](INSTALLATION.md#bekannte-grenzen).

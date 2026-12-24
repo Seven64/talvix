@@ -1,38 +1,73 @@
-# TALVIX
+<p align="center">
+  <img src="client/branding/readme-header.png" alt="Talvix: ERP für Einkauf, Lager, Verkauf und Buchhaltung" width="100%">
+</p>
 
-ERP für Einkauf, Lager, Verkauf und Buchhaltung mit vertrauter Bedienung über Transaktionscodes.
-Server in Go mit PostgreSQL, Client als Windows-App und im Browser, Oberfläche auf Deutsch und Englisch.
+<p align="center">
+  <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://github.com/Seven64/talvix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.2.0-0E7569" alt="Release 0.2.0"></a>
+  <img src="https://img.shields.io/badge/Status-in%20Entwicklung-FF6B4A" alt="Status: in Entwicklung">
+  <img src="https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch%20%7C%20English-555555" alt="Oberfläche: Deutsch und Englisch">
+</p>
 
-![Startseite](docs/images/startseite.png)
+<p align="center">
+  <a href="#schnellstart">Schnellstart</a> ·
+  <a href="docs/BENUTZERHANDBUCH.md">Benutzerhandbuch</a> ·
+  <a href="docs/INSTALLATION.md">Installation</a> ·
+  <a href="https://github.com/Seven64/talvix/releases/latest">Download</a>
+</p>
 
-> **Stand:** Version 0.2, in Entwicklung. Die Buchhaltung ist nicht geprüft oder zertifiziert, es fehlen unter anderem
-> Zahlungsausgleich, Periodensperre und Jahresabschluss. Offene Punkte: [docs/GAPS.md](docs/GAPS.md).
+TALVIX führt vom Einkauf bis zur bezahlten Rechnung durch eine zusammenhängende Belegkette. Bedient wird es über kurze
+Transaktionscodes und Tastatur, als Windows-App oder im Browser. Der Server läuft im eigenen Haus.
+
+![Startseite von TALVIX](docs/images/startseite.png)
+
+> [!IMPORTANT]
+> Version 0.2, in Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
+> Vor dem Einsatz lesen: [fachliche Grenzen](docs/BENUTZERHANDBUCH.md#10-grenzen) und
+> [Grenzen im Betrieb](docs/RUNBOOK.md#9-bekannte-grenzen).
 
 ## Was es kann
 
-| Bereich | Transaktionen |
+| Bereich | Umfang |
 |---|---|
-| Material und Bestand | `MM01`–`MM03`, `MIGO` Wareneingang, `MMBE` Bestand, `MB51` Bewegungen |
-| Einkauf | `ME21N`–`ME23N` Bestellung, `MIRO` Eingangsrechnung mit Vorsteuer |
-| Verkauf | `VA01`–`VA03` Auftrag, `VL01N` Warenausgang, `VF01` Faktura mit Umsatzsteuer |
-| Buchhaltung | `FB50` Beleg erfassen, `FBL3N` Kontensalden und Einzelposten, `F-28`/`F-53` Zahlungen, `OB52` Buchungsperioden |
-| Verwaltung | `SU01` Benutzer, Rollen, Audit-Log mit Hashkette, API-Keys, Webhooks, Connectoren |
+| **Einkauf** | Bestellung `ME21N`–`ME23N`, Wareneingang `MIGO`, Eingangsrechnung `MIRO` mit Vorsteuer |
+| **Verkauf** | Kundenauftrag `VA01`–`VA03`, Warenausgang `VL01N`, Faktura `VF01` mit Umsatzsteuer |
+| **Material und Bestand** | Materialstamm `MM01`–`MM03`, Bestand `MMBE`, Bewegungen `MB51`, Bewertung zum gleitenden Durchschnitt |
+| **Buchhaltung** | Belege `FB50`, Salden und Einzelposten `FBL3N`, Zahlungen mit Ausgleich `F-28`/`F-53`, Buchungsperioden `OB52` |
+| **Verwaltung** | Benutzer und Rollen, Mandanten, Audit-Log mit Hashkette, API-Keys, Webhooks, Connectoren |
 
-Belege sind verknüpft: Der Belegfluss zeigt den Weg von der Bestellung bis zur Buchung. Mandanten sind in der
-Datenbank per Row-Level Security getrennt.
+Alle Transaktionen mit Anleitung: [docs/TRANSACTIONS.md](docs/TRANSACTIONS.md).
 
-## Handbücher
+## Belegfluss
 
-| Für wen | Dokument |
+Jeder Beleg kennt seine Vorgänger und Nachfolger. „Belegfluss“ zeigt die ganze Kette samt Stornos.
+
+```mermaid
+flowchart LR
+  subgraph Einkauf
+    PO["Bestellung<br/>ME21N"] --> GR["Wareneingang<br/>MIGO"] --> SI["Eingangsrechnung<br/>MIRO"] --> PAY["Zahlungsausgang<br/>F-53"]
+  end
+  subgraph Verkauf
+    SO["Kundenauftrag<br/>VA01"] --> GI["Warenausgang<br/>VL01N"] --> CI["Faktura<br/>VF01"] --> REC["Zahlungseingang<br/>F-28"]
+  end
+  GR -.-> GL[("Buchhaltung<br/>FBL3N")]
+  SI -.-> GL
+  PAY -.-> GL
+  GI -.-> GL
+  CI -.-> GL
+  REC -.-> GL
+```
+
+| | |
 |---|---|
-| Einstieg in 10 Minuten | [Schnellstart](docs/GUIDE.md) |
-| Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [alle Transaktionen](docs/TRANSACTIONS.md) |
-| Installation | [Installationshandbuch](docs/INSTALLATION.md) |
-| Betrieb, Backup, Update | [Runbook](docs/RUNBOOK.md) |
+| ![Belegfluss einer Faktura](docs/images/belegfluss.png) | ![Eingangsrechnung erfassen](docs/images/eingangsrechnung.png) |
+| Belegfluss einer Faktura | Eingangsrechnung mit Steuer und Kontrollsumme |
+| ![Kontensalden](docs/images/kontensalden.png) | ![Listen gruppieren und filtern](docs/images/alv-grid.png) |
+| Kontensalden mit Einzelposten | Listen filtern, gruppieren und exportieren |
 
-## Installation
+## Schnellstart
 
-**Server mit Docker** (Windows / Linux und macOS):
+**1. Server** mit [Docker](https://docs.docker.com/get-docker/) starten, im Projektordner:
 
 ```powershell
 server\scripts\docker-install.ps1
@@ -42,36 +77,49 @@ server\scripts\docker-install.ps1
 bash server/scripts/docker-install.sh
 ```
 
-Das Skript prüft Docker und die Ports, erzeugt zufällige Passwörter in `server/.env`, startet Server, PostgreSQL und
-Redis und legt den ersten Administrator an. Nur prüfen: `-Check` bzw. `--check`. Bisher nur gegen eine Docker-Attrappe
-getestet, nicht mit echten Containern.
+Das Skript prüft Docker und die Ports, erzeugt zufällige Passwörter in `server/.env`, startet alles und legt den ersten
+Administrator an. Nur prüfen, ohne etwas zu ändern: `-Check` bzw. `--check`.
 
-**Desktop-App (Windows):** `TALVIX-Setup-<Version>.exe` ausführen und beim ersten Start die Serveradresse eintragen.
-Die Datei ist nicht signiert, Windows zeigt deshalb eine Warnung. Selbst bauen: `pnpm --filter talvix-client dist`,
-Ergebnis in `client/dist/electron`.
+**2. App** aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest) installieren:
+`TALVIX-Setup-<Version>.exe`. Die Datei ist nicht signiert, Windows zeigt deshalb eine Warnung.
 
-Installation ohne Docker, stille Installation, TLS und Fehlerhilfe: [Installationshandbuch](docs/INSTALLATION.md).
+**3. Verbinden:** unter „Verbindungen“ `http://localhost:8080` eintragen und mit den Angaben aus `server/.env` anmelden.
 
-## Aufbau
+Danach führt der [Schnellstart in 10 Minuten](docs/GUIDE.md) von der ersten Bestellung bis zur Rechnung. Installation ohne
+Docker, HTTPS und Verteilung auf viele Arbeitsplätze: [Installationshandbuch](docs/INSTALLATION.md).
+
+## Handbücher
+
+| Für | Dokument |
+|---|---|
+| Einstieg | [Schnellstart](docs/GUIDE.md) |
+| Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [alle Transaktionen](docs/TRANSACTIONS.md) |
+| Administration | [Installationshandbuch](docs/INSTALLATION.md), [Betrieb, Backup und Fehlersuche](docs/RUNBOOK.md) |
+| Integration | [WebSocket- und REST-Protokoll](docs/PROTOCOL.md), [Connectoren und Webhooks](docs/CONNECTOR_API.md) |
+
+## Technik
+
+```mermaid
+flowchart LR
+  APP["Windows-App<br/>Electron"] -- "WebSocket, JSON" --> SRV
+  WEB["Browser<br/>React"] -- "WebSocket, JSON" --> SRV
+  EXT["Andere Programme"] -- "REST, API-Key" --> SRV
+  SRV["Server (Go)<br/>Dialoge, Rechte, Buchungen"] -- "je Mandant getrennt" --> DB[("PostgreSQL<br/>Row-Level Security")]
+  SRV -- "Webhooks, Connectoren" --> SYS["Fremde Systeme"]
+```
+
+- **Der Server entscheidet.** Rechte, Sperren und Eingaben prüft er bei jedem Schritt; die Oberfläche zeigt nur an.
+- **Mandanten sind in der Datenbank getrennt**, nicht erst im Programm.
+- **Gebuchte Belege sind unveränderlich.** Korrigiert wird durch Storno, Buchungen und Änderungen stehen im Audit-Log.
 
 ```
-server/            Go-Server
-  cmd, internal    Programm und Fachmodule
-  db               Migrationen und Startdaten
-  proto            Protokollbeschreibung (WebSocket, REST)
-  infra            Helm, Caddy, PostgreSQL, Überwachung
-  scripts          Installation, Backup, Update, Demo-Daten
-client/            Electron, React, TypeScript
-  src              Oberfläche und Hauptprozess
-  branding, build  Logo, Icons, Installer-Bausteine
-  scripts          E2E-Tests und Live-Entwicklung
-  DESIGN.md        Gestaltungsregeln
-docs/              Handbücher, Architektur, Entscheidungen
+server/   Go-Server: Fachmodule, Migrationen, Protokollbeschreibung, Docker, Installation und Backup
+client/   Electron, React und TypeScript: Oberfläche, Hauptprozess, Installer
+docs/     Handbücher
 ```
 
-Pakete verwaltet pnpm als Workspace, die Lockfile liegt im Hauptverzeichnis.
-
-## Entwicklung
+<details>
+<summary><b>Aus dem Quellcode bauen und testen</b></summary>
 
 Voraussetzungen: Go 1.26, Node 24, pnpm 12, PostgreSQL 16 oder neuer.
 
@@ -82,67 +130,25 @@ cd server && go run ./cmd/server serve
 pnpm --filter talvix-client dev              # http://localhost:5173
 ```
 
-Server und Client zusammen mit automatischem Neuladen: `node client/scripts/dev-live.mjs` (braucht `TALVIX_LIVE_DB_DSN`
-mit einer Wegwerf-Datenbank). Client ohne Server ansehen: `VITE_DEMO_MODE=true pnpm --filter talvix-client dev`.
-
-Tests:
+Server und Client zusammen mit automatischem Neuladen: `node client/scripts/dev-live.mjs`, braucht `TALVIX_LIVE_DB_DSN` mit
+einer Wegwerf-Datenbank. Setup-Datei bauen: `pnpm --filter talvix-client dist`, Ergebnis in `client/dist/electron`.
 
 ```sh
-cd server && go vet ./... && go test ./...   # Datenbanktests brauchen TALVIX_TEST_DB_DSN
+cd server && go vet ./... && go test ./...   # Datenbanktests brauchen TALVIX_TEST_DB_DSN (Rolle ohne Superuser)
 cd client && pnpm typecheck && pnpm lint && pnpm test
-node client/scripts/e2e-electron.mjs         # Desktop-App gegen laufenden Server, siehe docs/TESTING.md
+node client/scripts/e2e-electron.mjs         # Desktop-App gegen einen laufenden Testserver
 ```
 
-`bootstrap` gibt der Rolle `FULL_ACCESS` alle Rechte. Nach einem Update mit neuen Transaktionen erneut ausführen: Es
-ergänzt fehlende Rechte und lässt ein vorhandenes Passwort unverändert.
+Umgebungsvariablen des Servers: [Runbook, Abschnitt 8](docs/RUNBOOK.md#8-befehle-und-umgebungsvariablen). Client: `VITE_API_BASE`,
+`VITE_WS_BASE` und `VITE_DEMO_MODE=true` für die Oberfläche ohne Server.
 
-## Umgebungsvariablen (Server)
+</details>
 
-| Variable | Default | Bedeutung |
-|---|---|---|
-| `TALVIX_DB_DSN` | — (Pflicht) | PostgreSQL-DSN; Rolle ohne SUPERUSER/BYPASSRLS |
-| `TALVIX_REQUIRE_RLS` | `false` (Compose/Helm: `true`) | Start verweigern, wenn die Rolle die Mandantentrennung umgeht |
-| `TALVIX_HTTP_ADDR` | `:8080` | HTTP-Adresse |
-| `TALVIX_MIGRATIONS_DIR` | `db/migrations` | goose-Migrationen |
-| `TALVIX_SESSION_TTL` | `8h` | Session-Laufzeit (Go-Dauer) |
-| `TALVIX_BCRYPT_COST` | `12` (10–14) | bcrypt-Kosten neuer Passwörter |
-| `TALVIX_PASSWORD_MIN_LENGTH` | `8` (4–64) | Mindestlänge neuer Passwörter (höchstens 72 Byte) |
-| `TALVIX_MFA_SECRET` | Zufall je Prozess | Signiert MFA-Challenges; bei mehreren Instanzen Pflicht |
-| `TALVIX_RATE_LIMIT_PER_MINUTE` | `120` | Anfragen je Client-Adresse und Minute |
-| `TALVIX_TRUSTED_PROXIES` | — | CIDR-Liste; nur von dort gilt `X-Forwarded-For` |
-| `TALVIX_METRICS_TOKEN` | — | Bearer-Token für `/metrics`; leer = offen |
-| `TALVIX_ALLOWED_ORIGINS` | Dev-Defaults | Kommagetrennte Browser-Origins für REST und `/ws` |
-| `TALVIX_BOOTSTRAP_TENANT`, `_USERNAME`, `_PASSWORD` | — | Erster Admin für `bootstrap` |
-| `TALVIX_IMPORT_DIR` | — | Pflicht für Datei-Connectoren |
-| `TALVIX_CONN_*` | — | Secrets für Connectoren und Webhooks (`docs/CONNECTOR_API.md`) |
-| `TALVIX_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET_ENV`, `_REDIRECT_URI`, `_CLIENT_ORIGIN`, `_JIT_PROVISIONING` | — | SSO per OIDC; `_REDIRECT_URI` ist dann Pflicht |
-| `TALVIX_LDAP_URL`, `_BASE_DN`, `_BIND_DN`, `_BIND_PASSWORD_ENV`, `_JIT_PROVISIONING` | — | LDAP-Anmeldung |
-| `TALVIX_REDIS_ADDR` | — | Redis-Adresse (derzeit nur Konfiguration) |
-| `TALVIX_FAMILIAR_CODES` | `true` | `false`: nur eigene Aktionscodes, ohne Kürzel wie `ME21N` |
-| `TALVIX_UI_SCRIPTING` | `false` | `true`: Benutzer dürfen Eingaben aufzeichnen und abspielen, wenn sie es auch im Client einschalten |
-| `TALVIX_LOG_LEVEL` | `info` | Log-Level |
+## Hilfe und Sicherheit
 
-Client: `VITE_API_BASE`, `VITE_WS_BASE`, `VITE_DEMO_MODE=true` (nur explizit).
-
-Nur für Skripte: `TALVIX_DB_ADMIN_DSN` (Backup, Restore, Seed ohne Docker). Nur für Compose: `TALVIX_BIND`, `TALVIX_PORT`,
-`TALVIX_DB_PORT`, `TALVIX_REDIS_PORT`, `TALVIX_DOMAIN`, `POSTGRES_PASSWORD`. Vorlage: [server/.env.example](server/.env.example).
-
-## Befehle des Servers
-
-`serve` (Default) · `migrate` · `bootstrap` · `healthcheck` · `audit-verify` (rechnet die Audit-Ketten nach, Exit 1 bei
-Manipulation)
-
-## Technische Dokumentation
-
-| Thema | Datei |
-|---|---|
-| Architektur, Module, Datenflüsse | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| WebSocket- und REST-Protokoll | [docs/PROTOCOL.md](docs/PROTOCOL.md) |
-| Datenmodell | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) |
-| Tests und Testlücken | [docs/TESTING.md](docs/TESTING.md) |
-| Connectoren und Webhooks | [docs/CONNECTOR_API.md](docs/CONNECTOR_API.md) |
-| Entscheidungen | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/adr/](docs/adr/) |
+Fehler und Wünsche: [Issue anlegen](https://github.com/Seven64/talvix/issues/new/choose). Sicherheitslücken bitte nicht
+öffentlich melden, sondern wie in [SECURITY.md](.github/SECURITY.md) beschrieben.
 
 ## Lizenz
 
-Alle Rechte vorbehalten. Es ist noch keine Lizenz festgelegt.
+Es ist noch keine Lizenz festgelegt.
