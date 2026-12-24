@@ -41,12 +41,14 @@ type Server struct {
 	bcrypt    chan struct{}  // begrenzt parallele Passwortprüfungen
 	dummyHash func() string
 	mfaTries  *attemptLimiter
+
+	passwordTries *attemptLimiter // Wechsel des eigenen Passworts, je Benutzer
 }
 
 // New erstellt den Router.
 func New(cfg config.Config, pool *db.Pool) *Server {
 	s := &Server{cfg: cfg, pool: pool, mux: http.NewServeMux(), metrics: newMetricsState(),
-		bcrypt: make(chan struct{}, max(1, runtime.NumCPU()/2)), mfaTries: newAttemptLimiter()}
+		bcrypt: make(chan struct{}, max(1, runtime.NumCPU()/2)), mfaTries: newAttemptLimiter(), passwordTries: newAttemptLimiter()}
 	s.bgCtx, s.bgCancel = context.WithCancel(context.Background())
 	// Vergleichs-Hash mit denselben Kosten wie echte Passwörter: Nur so verrät
 	// die Antwortzeit nicht, ob ein Benutzer existiert.

@@ -401,33 +401,54 @@ func State(isReversal, reversed bool) (status, tone string) {
 	return txn.T("Gebucht"), "S"
 }
 
+// Progress ist der Stand von Lieferung und Rechnung eines Auftrags.
+type Progress struct {
+	Started bool // etwas ist geliefert
+	Moved   bool // alles ist geliefert
+	Billed  bool // alles ist berechnet
+}
+
+// ProgressCols sind die Spalten für Progress, in der Reihenfolge der Felder.
+const ProgressCols = `progress.started, progress.moved, progress.billed`
+
+// ProgressJoin ergänzt eine Abfrage auf den Auftrag o um ProgressCols. itemCol
+// verweist in Bewegungs- und Rechnungspositionen auf itemTable; nur feste Werte.
+func ProgressJoin(itemTable, itemCol string) string {
+	return `
+		CROSS JOIN LATERAL (SELECT coalesce(bool_or(q.moved > 0), false) AS started,
+				coalesce(bool_and(q.moved >= q.quantity), false) AS moved, coalesce(bool_and(q.billed >= q.quantity), false) AS billed
+			FROM (SELECT i.quantity,
+					coalesce((SELECT sum(x.quantity) FROM goods_movement_item x WHERE x.tenant_id = i.tenant_id AND x.` + itemCol + ` = i.id), 0) AS moved,
+					coalesce((SELECT sum(x.quantity) FROM invoice_item x WHERE x.tenant_id = i.tenant_id AND x.` + itemCol + ` = i.id), 0) AS billed
+				FROM ` + itemTable + ` i WHERE i.tenant_id = o.tenant_id AND i.order_id = o.id) q) progress`
+}
+
+// OrderState ist die einzige Ableitung von Statustext und Ton eines Auftrags.
+func OrderState(status string, p Progress) (text, tone string) {
+	switch {
+	case status == "CANCELLED":
+		return txn.T("Storniert"), "E"
+	case p.Moved && p.Billed:
+		return txn.T("Abgeschlossen"), "S"
+	case p.Moved:
+		return txn.T("Geliefert, Rechnung offen"), "W"
+	case p.Started:
+		return txn.T("Teilweise geliefert"), "W"
+	}
+	return txn.T("Offen"), "W"
+}
+
 func (g *graph) chain(c *txn.Ctx, s side, order uuid.UUID) error {
 	n := node{ref: Ref{Kind: s.order}}
 	var status string
-	var started, moved, billed bool
-	if err := c.Tx.QueryRow(c, `SELECT o.number, p.name, o.order_date, o.status, (o.total*100)::bigint, o.currency,
-			coalesce(bool_or(q.moved > 0), false), coalesce(bool_and(q.moved >= q.quantity), false), coalesce(bool_and(q.billed >= q.quantity), false)
-		FROM `+s.table+` o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.`+s.partnerCol+`
-		LEFT JOIN LATERAL (SELECT i.quantity,
-				coalesce((SELECT sum(x.quantity) FROM goods_movement_item x WHERE x.tenant_id = i.tenant_id AND x.`+s.itemCol+` = i.id), 0) AS moved,
-				coalesce((SELECT sum(x.quantity) FROM invoice_item x WHERE x.tenant_id = i.tenant_id AND x.`+s.itemCol+` = i.id), 0) AS billed
-			FROM `+s.itemTable+` i WHERE i.tenant_id = o.tenant_id AND i.order_id = o.id) q ON true
-		WHERE o.tenant_id = $1 AND o.id = $2 GROUP BY o.id, p.name`, c.TenantID, order).
-		Scan(&n.ref.Number, &n.title, &n.date, &status, &n.amount, &n.currency, &started, &moved, &billed); err != nil {
+	var p Progress
+	if err := c.Tx.QueryRow(c, `SELECT o.number, p.name, o.order_date, o.status, (o.total*100)::bigint, o.currency, `+ProgressCols+`
+		FROM `+s.table+` o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.`+s.partnerCol+ProgressJoin(s.itemTable, s.itemCol)+`
+		WHERE o.tenant_id = $1 AND o.id = $2`, c.TenantID, order).
+		Scan(&n.ref.Number, &n.title, &n.date, &status, &n.amount, &n.currency, &p.Started, &p.Moved, &p.Billed); err != nil {
 		return err
 	}
-	switch {
-	case status == "CANCELLED":
-		n.status, n.tone = txn.T("Storniert"), "E"
-	case moved && billed:
-		n.status, n.tone = txn.T("Abgeschlossen"), "S"
-	case moved:
-		n.status, n.tone = txn.T("Geliefert, Rechnung offen"), "W"
-	case started:
-		n.status, n.tone = txn.T("Teilweise geliefert"), "W"
-	default:
-		n.status, n.tone = txn.T("Offen"), "W"
-	}
+	n.status, n.tone = OrderState(status, p)
 	g.add(order, n)
 
 	rows, err := c.Tx.Query(c, `

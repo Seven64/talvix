@@ -52,7 +52,7 @@ jobs:
       - name: Test mit Coverage (Unit + Integration)
         env:
           TALVIX_TEST_DB_DSN: postgres://talvix:talvix@localhost:5432/talvix_test?sslmode=disable
-        run: go test -coverprofile=coverage.out ./...
+        run: go test -race -coverprofile=coverage.out ./...
       - name: Coverage prüfen
         # Zwischen-Gate: Das 80-%-Ziel (MASTERPLAN DoD) gilt für den Phasenabschluss,
         # nicht für den laufenden Stand (mit Datenbank ~55 %). Gate schützt vor Rückschritten.

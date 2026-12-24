@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/talvix/server/internal/modules/flow"
 	"github.com/talvix/server/internal/txn"
 )
 
@@ -35,6 +36,7 @@ type document struct {
 	ID          uuid.UUID
 	Number      string
 	Status      string
+	StatusText  string // abgeleitet, siehe flow.OrderState
 	Version     int
 	PartnerID   uuid.UUID
 	Partner     string
@@ -45,13 +47,6 @@ type document struct {
 	Reference   string
 	Total       int64 // Cent
 	Items       []item
-}
-
-func statusText(s string) string {
-	if s == cancelled {
-		return txn.T("Storniert")
-	}
-	return txn.T("Offen")
 }
 
 // snapshot ist der Stand für das Audit-Protokoll.
@@ -76,18 +71,20 @@ func (k *kind) load(c *txn.Ctx, number string) (*document, error) {
 		ref = "o." + k.refCol
 	}
 	d := &document{}
+	var p flow.Progress
 	err := c.Tx.QueryRow(c, `SELECT o.id, o.number, o.status, o.version, p.id, p.number, p.name, o.order_date,
-			o.currency, o.note, `+ref+`, (o.total*100)::bigint
-		FROM `+k.table+` o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.`+k.partnerCol+`
+			o.currency, o.note, `+ref+`, (o.total*100)::bigint, `+flow.ProgressCols+`
+		FROM `+k.table+` o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.`+k.partnerCol+flow.ProgressJoin(k.itemTable, k.linkCol)+`
 		WHERE o.tenant_id = $1 AND o.number = $2`, c.TenantID, number).
 		Scan(&d.ID, &d.Number, &d.Status, &d.Version, &d.PartnerID, &d.Partner, &d.PartnerName, &d.Date,
-			&d.Currency, &d.Note, &d.Reference, &d.Total)
+			&d.Currency, &d.Note, &d.Reference, &d.Total, &p.Started, &p.Moved, &p.Billed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, txn.FieldErrorf("number", "%s %s ist nicht vorhanden", txn.Label(k.name), number)
 	}
 	if err != nil {
 		return nil, err
 	}
+	d.StatusText, _ = flow.OrderState(d.Status, p)
 	rows, err := c.Tx.Query(c, `SELECT i.pos, i.material_id, coalesce(m.number, ''), i.description, (i.quantity*1000)::bigint,
 			i.unit, (i.price*100)::bigint, (i.amount*100)::bigint, i.delivery_date
 		FROM `+k.itemTable+` i LEFT JOIN material m ON m.tenant_id = i.tenant_id AND m.id = i.material_id
@@ -239,10 +236,13 @@ func (k *kind) saveItems(c *txn.Ctx, d *document) error {
 // search liefert die neuesten Belege zu einem Suchbegriff als Tabellenzeilen.
 func (k *kind) search(c *txn.Ctx, query string) (rows [][]string, more bool, err error) {
 	pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query) + "%"
-	res, err := c.Tx.Query(c, `SELECT o.number, o.order_date, p.number, p.name, (o.total*100)::bigint, o.currency, o.status
-		FROM `+k.table+` o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.`+k.partnerCol+`
-		WHERE o.tenant_id = $1 AND (o.number ILIKE $2 OR p.number ILIKE $2 OR p.name ILIKE $2)
-		ORDER BY o.created_at DESC, length(o.number) DESC, o.number DESC LIMIT `+strconv.Itoa(maxHits+1), c.TenantID, pattern)
+	// Erst begrenzen, dann den Fortschritt je Treffer ermitteln.
+	const order = ` ORDER BY o.created_at DESC, length(o.number) DESC, o.number DESC`
+	res, err := c.Tx.Query(c, `SELECT o.number, o.order_date, o.partner, o.partner_name, (o.total*100)::bigint, o.currency, o.status, `+flow.ProgressCols+`
+		FROM (SELECT o.*, p.number AS partner, p.name AS partner_name
+			FROM `+k.table+` o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.`+k.partnerCol+`
+			WHERE o.tenant_id = $1 AND (o.number ILIKE $2 OR p.number ILIKE $2 OR p.name ILIKE $2)`+
+		order+` LIMIT `+strconv.Itoa(maxHits+1)+`) o`+flow.ProgressJoin(k.itemTable, k.linkCol)+order, c.TenantID, pattern)
 	if err != nil {
 		return nil, false, err
 	}
@@ -250,8 +250,10 @@ func (k *kind) search(c *txn.Ctx, query string) (rows [][]string, more bool, err
 		var number, partner, name, currency, status string
 		var date time.Time
 		var total int64
-		err := r.Scan(&number, &date, &partner, &name, &total, &currency, &status)
-		return []string{number, txn.FormatDate(date), partner, name, txn.FormatDecimal(total, 2), currency, statusText(status)}, err
+		var p flow.Progress
+		err := r.Scan(&number, &date, &partner, &name, &total, &currency, &status, &p.Started, &p.Moved, &p.Billed)
+		status, _ = flow.OrderState(status, p)
+		return []string{number, txn.FormatDate(date), partner, name, txn.FormatDecimal(total, 2), currency, status}, err
 	})
 	if len(rows) > maxHits {
 		return rows[:maxHits], true, err

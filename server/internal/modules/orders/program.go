@@ -195,7 +195,7 @@ func (p *program) documentScreen(f form) *txn.Screen {
 	if p.mode != create {
 		s.WithBack().Add(
 			txn.Field{Name: "number", Label: p.k.name, Type: txn.Char, ReadOnly: true, Value: p.doc.Number},
-			txn.Field{Name: "status", Label: "Status", Type: txn.Char, ReadOnly: true, Value: statusText(p.doc.Status)})
+			txn.Field{Name: "status", Label: "Status", Type: txn.Char, ReadOnly: true, Value: p.doc.StatusText})
 	}
 	partner := field("partner", p.k.partnerName, txn.Char, 20)
 	if p.mode == create {

@@ -62,7 +62,23 @@
       "required": ["txn_id", "screen"],
       "properties": {
         "txn_id": { "type": "string", "format": "uuid" },
-        "screen": { "$ref": "#/definitions/ScreenModel" }
+        "screen": { "$ref": "#/definitions/ScreenModel" },
+        "step": { "type": "integer", "description": "Executed dialog steps, 0 after start" }
+      }
+    },
+    "TxnResumeRequest": {
+      "type": "object",
+      "required": ["txn_ids"],
+      "properties": {
+        "txn_ids": { "type": "array", "maxItems": 50, "items": { "type": "string", "format": "uuid" } }
+      }
+    },
+    "TxnResumeResponse": {
+      "type": "object",
+      "required": ["txns", "missing"],
+      "properties": {
+        "txns": { "type": "array", "items": { "type": "object", "required": ["txn_id", "screen", "step"], "properties": { "txn_id": { "type": "string", "format": "uuid" }, "screen": { "$ref": "#/definitions/ScreenModel" }, "step": { "type": "integer" } } } },
+        "missing": { "type": "array", "description": "Unknown, expired or not owned by this session", "items": { "type": "string", "format": "uuid" } }
       }
     },
     "ScreenModel": {
@@ -159,7 +175,8 @@
         "ok_code": { "type": "string", "description": "OK code from GUI status (e.g., ENTER, BACK, SAVE, F3, F12)" },
         "field_values": { "type": "object", "description": "Field name -> value map" },
         "table_control_data": { "type": "object", "description": "Table control name -> all rows of the editable table, cells in column order" },
-        "pick": { "type": "object", "description": "Row opened with ok_code PICK, index in server order", "properties": { "table": { "type": "string" }, "row": { "type": "integer" } } }
+        "pick": { "type": "object", "description": "Row opened with ok_code PICK, index in server order", "properties": { "table": { "type": "string" }, "row": { "type": "integer" } } },
+        "step": { "type": "integer", "description": "Step known to the client; on mismatch nothing is executed (TXN_OUT_OF_SYNC)" }
       }
     },
     "ValueHelpRequest": {
@@ -182,6 +199,7 @@
       "type": "object",
       "required": ["screen"],
       "properties": {
+        "step": { "type": "integer" },
         "screen": { "$ref": "#/definitions/ScreenModel" },
         "navigate": { "type": "object", "properties": { "action": { "type": "string", "enum": ["stay", "back", "forward", "close", "new_txn"] }, "target": { "type": "string" } } }
       }
@@ -310,6 +328,7 @@
     "txn.start": { "request": "TxnStartRequest", "response": "TxnStartResponse", "channel": "dialog" },
     "session.language": { "request": { "language": "de | en" }, "response": { "language": "de | en" }, "channel": "dialog" },
     "txn.catalog": { "request": {}, "response": "TxnCatalogResponse", "channel": "dialog" },
+    "txn.resume": { "request": "TxnResumeRequest", "response": "TxnResumeResponse", "channel": "dialog" },
     "txn.end": { "request": "TxnEndRequest", "response": {}, "channel": "dialog" },
     "screen.render": { "request": {}, "response": "ScreenModel", "channel": "dialog" },
     "screen.input": { "request": "ScreenInputRequest", "response": "ScreenInputResponse", "channel": "dialog" },

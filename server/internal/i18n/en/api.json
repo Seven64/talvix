@@ -1,4 +1,10 @@
 {
+  "Maske ist nicht mehr aktuell": "The screen is no longer up to date",
+  "aktuelles und neues Passwort sind Pflicht": "current and new password are required",
+  "Das neue Passwort muss sich vom aktuellen unterscheiden": "The new password must differ from the current one",
+  "Das aktuelle Passwort ist nicht richtig": "The current password is not correct",
+  "Ihr Passwort verwaltet der Anmeldedienst Ihres Unternehmens. Bitte ändern Sie es dort": "Your password is managed by your company's sign-in service. Please change it there",
+  "zu viele Versuche — bitte in 15 Minuten erneut versuchen": "too many attempts — please try again in 15 minutes",
   "Benutzer ist gelöscht": "User has been deleted",
   "Token ungültig": "Invalid token",
   "Token ungültig oder abgelaufen": "Token invalid or expired",

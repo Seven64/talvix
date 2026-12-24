@@ -664,6 +664,16 @@ func (e *testEnv) dialAuth(user string) *wsClient {
 	return c
 }
 
+// closeCleanly schließt wie ein Browserfenster, Close allein wie ein Netzabbruch.
+func (c *wsClient) closeCleanly() {
+	c.t.Helper()
+	msg := websocket.FormatCloseMessage(websocket.CloseGoingAway, "")
+	if err := c.WriteControl(websocket.CloseMessage, msg, time.Now().Add(time.Second)); err != nil {
+		c.t.Fatal(err)
+	}
+	c.Close()
+}
+
 func (c *wsClient) read() wsReply {
 	c.t.Helper()
 	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -764,7 +774,8 @@ func startTxn(c *wsClient) wsReply {
 func TestIntegrationWSTransaktion(t *testing.T) {
 	e := newEnv(t)
 	c := e.dialAuth("admin")
-	c.expectError(c.request("txn.start", "dialog", map[string]any{"action_code": "FI.GEHEIM.001"}), "AUTHZ_DENIED")
+	c.expectError(c.request("txn.start", "dialog", map[string]any{"action_code": "ME21N"}), "AUTHZ_DENIED")
+	c.expectError(c.request("txn.start", "dialog", map[string]any{"action_code": "FI.GEHEIM.001"}), "TXN_UNKNOWN_CODE")
 
 	m := startTxn(c)
 	if m.Op != "response" || m.Payload["txn_id"] == nil || m.Payload["screen"] == nil {
@@ -807,7 +818,7 @@ func TestIntegrationWSSperrkonflikt(t *testing.T) {
 		t.Fatalf("erste Transaktion: %s", m)
 	}
 	zwei.expectError(startTxn(zwei), "LOCK_CONFLICT")
-	eins.Close()
+	eins.closeCleanly()
 	if m := waitTxn(zwei); m.Op != "response" {
 		t.Fatalf("Sperre nach Verbindungsende nicht freigegeben: %s", m)
 	}
@@ -824,7 +835,7 @@ func TestIntegrationWSSperreZweiFenster(t *testing.T) {
 			t.Fatalf("Transaktion starten: %s", m)
 		}
 	}
-	fensterA.Close()
+	fensterA.closeCleanly()
 	// Beobachtungsfenster für die asynchrone Freigabe.
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {

@@ -52,6 +52,12 @@ type WSServer struct {
 	locks    *txnLocks
 	registry *txn.Registry
 	emit     func(tenantID uuid.UUID, event string, payload any)
+
+	txnMu     sync.Mutex
+	txns      map[uuid.UUID]*openTxn // alle offenen Transaktionen, auch geparkte
+	draining  bool                   // Server fährt herunter: nicht mehr parken
+	ending    int                    // ausgetragen, Sperren noch nicht freigegeben
+	parkGrace time.Duration
 }
 
 // WSConn repräsentiert eine einzelne WebSocket-Verbindung mit Transaktions-Kontext.
@@ -63,9 +69,10 @@ type WSConn struct {
 	token         string // Session-Token dieser Verbindung (nur im Speicher)
 	lang          string // Sprache der Texte, nur im Lese-Goroutine
 	authenticated bool
-	txns          map[uuid.UUID]string   // offene Transaktionen → Aktionscode (nur readPump)
-	runs          map[uuid.UUID]*txn.Run // laufende Fachtransaktionen (nur readPump)
+	txns          map[uuid.UUID]*openTxn // offene Transaktionen (nur readPump)
 	lastTxn       uuid.UUID              // zuletzt gestartet (Clients ohne txn_id)
+	final         bool                   // bewusst beendet: Transaktionen nicht parken (nur readPump)
+	gone          chan struct{}          // geschlossen, sobald die Transaktionen übergeben sind
 	sendCh        chan []byte
 	writeDone     chan struct{}
 	closeOnce     sync.Once
@@ -103,9 +110,11 @@ func NewWSServer(cfg config.Config, pool *db.Pool) *WSServer {
 			ReadBufferSize:  4096,
 			WriteBufferSize: 4096,
 		},
-		conns:    make(map[string]*WSConn),
-		locks:    newTxnLocks(pool),
-		registry: modules.Registry(cfg),
+		conns:     make(map[string]*WSConn),
+		locks:     newTxnLocks(pool),
+		registry:  modules.Registry(cfg),
+		txns:      make(map[uuid.UUID]*openTxn),
+		parkGrace: txnParkGrace,
 		emit: func(tenantID uuid.UUID, event string, payload any) {
 			emitWebhook(context.Background(), pool, tenantID, event, payload)
 		},
@@ -122,6 +131,7 @@ func (s *WSServer) Shutdown(ctx context.Context) error {
 		open = append(open, c)
 	}
 	s.connMu.Unlock()
+	s.drain()
 	for _, c := range open {
 		c.close()
 	}
@@ -131,6 +141,7 @@ func (s *WSServer) Shutdown(ctx context.Context) error {
 		s.connMu.RLock()
 		n := len(s.conns)
 		s.connMu.RUnlock()
+		n += s.pendingEnds()
 		if n == 0 {
 			return nil
 		}
@@ -176,8 +187,8 @@ func (s *WSServer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		conn:      conn,
 		sendCh:    make(chan []byte, 256),
 		writeDone: make(chan struct{}),
-		txns:      make(map[uuid.UUID]string),
-		runs:      make(map[uuid.UUID]*txn.Run),
+		txns:      make(map[uuid.UUID]*openTxn),
+		gone:      make(chan struct{}),
 		ctx:       ctx,
 		cancel:    cancel,
 	}
@@ -195,16 +206,10 @@ func (s *WSServer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	go wsConn.writePump()
 	wsConn.readPump(s)
 
-	// Offene Transaktionen beenden (Sperren freigeben), erst danach austragen:
-	// Shutdown wartet auf die Austragung. Wichtig: frischer Kontext, weil der
-	// Verbindungs-Kontext beim Schließen bereits abgebrochen ist.
-	if len(wsConn.txns) > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
-		for id := range wsConn.txns {
-			s.endTxn(ctx, wsConn, id)
-		}
-		cancel()
-	}
+	// Offene Transaktionen parken oder beenden, erst danach austragen: Shutdown
+	// wartet auf die Austragung.
+	s.leave(wsConn)
+	close(wsConn.gone)
 
 	s.connMu.Lock()
 	delete(s.conns, wsConn.id)
@@ -259,6 +264,10 @@ func (c *WSConn) readPump(s *WSServer) {
 	for {
 		_, data, err := c.conn.ReadMessage()
 		if err != nil {
+			// Fenster geschlossen oder Client getrennt, kein Abbruch.
+			if websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
+				c.final = true
+			}
 			break
 		}
 		var msg WSMessage
@@ -409,6 +418,7 @@ func (s *WSServer) dispatch(c *WSConn, msg *WSMessage) {
 	// müssen auch für bereits offene Verbindungen gelten.
 	if _, _, err := authn.ValidateSession(ctx, s.pool, c.token); err != nil {
 		if errors.Is(err, authn.ErrUnauthorized) {
+			c.final = true
 			c.sendError(msg.ReqID, "AUTHN_INVALID_TOKEN", "Session ungültig oder abgelaufen", nil)
 			c.close()
 			return
@@ -440,6 +450,8 @@ func (s *WSServer) dispatch(c *WSConn, msg *WSMessage) {
 		s.handleTxnStart(ctx, c, msg)
 	case "txn.catalog":
 		s.handleTxnCatalog(ctx, c, msg)
+	case "txn.resume":
+		s.handleTxnResume(ctx, c, msg)
 	case "txn.end":
 		s.handleTxnEnd(ctx, c, msg)
 	case "screen.render":
@@ -474,6 +486,7 @@ func (s *WSServer) handleLogout(ctx context.Context, c *WSConn, msg *WSMessage) 
 		c.sendInternal(msg.ReqID, "ws-logout", err)
 		return
 	}
+	c.final = true
 	c.sendResponse(msg.ReqID, map[string]string{"status": "logged_out"})
 	c.close()
 }
@@ -505,7 +518,7 @@ func (s *WSServer) handleSessionResume(ctx context.Context, c *WSConn, msg *WSMe
 		c.sendInternal(msg.ReqID, "ws-session-resume", err)
 		return
 	}
-	c.token = newToken
+	s.rotateToken(c, newToken)
 	c.sendResponse(msg.ReqID, map[string]string{"token": newToken})
 }
 
@@ -526,9 +539,21 @@ func (s *WSServer) handleTxnStart(ctx context.Context, c *WSConn, msg *WSMessage
 		return
 	}
 
+	known := s.registry.Has(code)
 	err := s.pool.WithTenant(ctx, c.tenantID, func(tx pgx.Tx) error {
+		if !known {
+			// Ohne Programm gibt es den Code nur, wenn ein Recht dafür angelegt ist.
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM perm_object
+				WHERE tenant_id = $1 AND obj_type = 'transaction' AND obj_name = $2)`, c.tenantID, code).Scan(&known); err != nil || !known {
+				return err
+			}
+		}
 		return authz.Check(ctx, tx, c.tenantID, c.userID, "transaction", code, "execute")
 	})
+	if err == nil && !known {
+		c.sendError(msg.ReqID, "TXN_UNKNOWN_CODE", "unbekannter Aktionscode", nil)
+		return
+	}
 	if errors.Is(err, authz.ErrForbidden) {
 		c.sendError(msg.ReqID, "AUTHZ_DENIED", "keine Berechtigung für Transaktion", nil)
 		return
@@ -550,8 +575,8 @@ func (s *WSServer) handleTxnStart(ctx context.Context, c *WSConn, msg *WSMessage
 			s.sendTxnError(c, msg.ReqID, "ws-txn-start", err)
 			return
 		}
-		c.txns[txnID], c.runs[txnID], c.lastTxn = code, run, txnID
-		c.sendResponse(msg.ReqID, map[string]any{"txn_id": txnID.String(), "screen": s.view(c, run.Screen()), "status": "started"})
+		s.addTxn(c, &openTxn{id: txnID, code: code, run: run})
+		c.sendResponse(msg.ReqID, map[string]any{"txn_id": txnID.String(), "screen": s.view(c, run.Screen()), "status": "started", "step": 0})
 		return
 	}
 	if err := s.locks.acquire(ctx, c.lockKey(code)); err != nil {
@@ -562,13 +587,14 @@ func (s *WSServer) handleTxnStart(ctx context.Context, c *WSConn, msg *WSMessage
 		c.sendInternal(msg.ReqID, "ws-txn-start-lock", err)
 		return
 	}
-	c.txns[txnID], c.lastTxn = code, txnID
+	s.addTxn(c, &openTxn{id: txnID, code: code})
 
 	screen := s.buildInitialScreen(c.lang, req.ActionCode, req.Program, req.ScreenNumber)
 	c.sendResponse(msg.ReqID, map[string]any{
 		"txn_id": txnID.String(),
 		"screen": screen,
 		"status": "started",
+		"step":   0,
 	})
 }
 
@@ -635,17 +661,15 @@ func (c *WSConn) activeTxn(raw string) (uuid.UUID, bool) {
 
 // endTxn beendet eine offene Transaktion und gibt ihre Sperre frei.
 func (s *WSServer) endTxn(ctx context.Context, c *WSConn, id uuid.UUID) {
-	code, ok := c.txns[id]
-	if !ok {
+	t := c.txns[id]
+	if t == nil {
 		return
 	}
 	delete(c.txns, id)
-	if run := c.runs[id]; run != nil {
-		delete(c.runs, id)
-		run.End(ctx)
-		return
-	}
-	s.locks.release(ctx, c.lockKey(code))
+	s.txnMu.Lock()
+	delete(s.txns, id)
+	s.txnMu.Unlock()
+	s.finish(ctx, t)
 }
 
 // handleTxnEnd beendet eine Transaktion auf Wunsch des Clients (Tab
@@ -658,7 +682,12 @@ func (s *WSServer) handleTxnEnd(ctx context.Context, c *WSConn, msg *WSMessage) 
 		c.sendError(msg.ReqID, "VALIDATION_INVALID_JSON", "txn_id ist Pflicht", nil)
 		return
 	}
-	if id, ok := c.activeTxn(req.TxnID); ok {
+	if id, err := uuid.Parse(req.TxnID); err == nil {
+		// Auch geparkte: Der Tab kann ohne Verbindung geschlossen worden sein.
+		if _, err := s.claim(ctx, c, id); err != nil {
+			c.sendInternal(msg.ReqID, "ws-txn-end", err)
+			return
+		}
 		s.endTxn(ctx, c, id)
 	}
 	c.sendResponse(msg.ReqID, map[string]string{"status": "ended"})
@@ -679,7 +708,7 @@ func (s *WSServer) handleScreenRender(ctx context.Context, c *WSConn, msg *WSMes
 		c.sendError(msg.ReqID, "TXN_NOT_ACTIVE", "keine aktive Transaktion", nil)
 		return
 	}
-	if run := c.runs[txnID]; run != nil {
+	if run := c.txns[txnID].run; run != nil {
 		c.sendResponse(msg.ReqID, s.view(c, run.Screen()))
 		return
 	}
@@ -700,6 +729,7 @@ func (s *WSServer) handleScreenInput(ctx context.Context, c *WSConn, msg *WSMess
 		FunctionKey string             `json:"function_key,omitempty"`
 		Tables      map[string][][]any `json:"table_control_data"`
 		Pick        *txn.Pick          `json:"pick"`
+		Step        *int               `json:"step"` // Stand des Clients, siehe openTxn.step
 	}
 	if err := json.Unmarshal(msg.Payload, &req); err != nil {
 		c.sendError(msg.ReqID, "VALIDATION_INVALID_JSON", "ungültiges JSON", nil)
@@ -708,6 +738,12 @@ func (s *WSServer) handleScreenInput(ctx context.Context, c *WSConn, msg *WSMess
 	txnID, ok := c.activeTxn(req.TxnID)
 	if !ok {
 		c.sendError(msg.ReqID, "TXN_NOT_ACTIVE", "keine aktive Transaktion", nil)
+		return
+	}
+	t := c.txns[txnID]
+	if req.Step != nil && *req.Step != t.step {
+		// Der Client kennt die Antwort auf eine frühere Aktion nicht: nichts doppelt buchen.
+		c.sendError(msg.ReqID, "TXN_OUT_OF_SYNC", "Maske ist nicht mehr aktuell", nil)
 		return
 	}
 	okCode := req.OKCode
@@ -721,7 +757,7 @@ func (s *WSServer) handleScreenInput(ctx context.Context, c *WSConn, msg *WSMess
 	for k, v := range req.FieldValues {
 		fieldValues[k] = inputText(v)
 	}
-	if run := c.runs[txnID]; run != nil {
+	if run := t.run; run != nil {
 		raw := txn.RawInput{OK: okCode, Fields: fieldValues, Tables: make(map[string][][]string, len(req.Tables)), Pick: req.Pick}
 		for name, rows := range req.Tables {
 			out := make([][]string, len(rows))
@@ -745,7 +781,8 @@ func (s *WSServer) handleScreenInput(ctx context.Context, c *WSConn, msg *WSMess
 			})
 			return
 		}
-		c.sendResponse(msg.ReqID, map[string]any{"screen": s.view(c, screen)})
+		t.step++
+		c.sendResponse(msg.ReqID, map[string]any{"screen": s.view(c, screen), "step": t.step})
 		return
 	}
 	result := s.processScreenInput(c.lang, req.ScreenID, fieldValues, okCode, req.FunctionKey)
@@ -755,6 +792,8 @@ func (s *WSServer) handleScreenInput(ctx context.Context, c *WSConn, msg *WSMess
 	if _, leaving := result["navigate"]; leaving {
 		s.endTxn(ctx, c, txnID)
 	}
+	t.step++
+	result["step"] = t.step
 	c.sendResponse(msg.ReqID, result)
 }
 
@@ -796,11 +835,11 @@ func (s *WSServer) handleValueHelp(ctx context.Context, c *WSConn, msg *WSMessag
 		return
 	}
 	txnID, ok := c.activeTxn(req.TxnID)
-	if !ok || c.runs[txnID] == nil {
+	if !ok || c.txns[txnID].run == nil {
 		c.sendError(msg.ReqID, "TXN_NOT_ACTIVE", "keine aktive Transaktion", nil)
 		return
 	}
-	values, err := c.runs[txnID].Help(ctx, req.Name, req.Query)
+	values, err := c.txns[txnID].run.Help(ctx, req.Name, req.Query)
 	if err != nil {
 		s.sendTxnError(c, msg.ReqID, "ws-valuehelp", err)
 		return

@@ -102,8 +102,9 @@ func clientIP(r *http.Request, trustedProxies []netip.Prefix) string {
 	return host
 }
 
-// attemptLimiter begrenzt Versuche je MFA-Challenge und verhindert deren
-// Wiederverwendung. Zustand im Speicher: Challenges gelten nur 5 Minuten.
+// attemptLimiter begrenzt Versuche je Schlüssel (MFA-Challenge, Benutzer beim
+// Passwortwechsel) und verhindert die Wiederverwendung einer Challenge. Der
+// Zustand liegt im Speicher, die Fristen sind kurz.
 type attemptLimiter struct {
 	mu   sync.Mutex
 	seen map[string]*attempts
@@ -144,6 +145,13 @@ func (l *attemptLimiter) consume(key string) {
 	if a := l.seen[key]; a != nil {
 		a.n = maxMFAAttempts
 	}
+}
+
+// reset vergisst die Versuche eines Schlüssels.
+func (l *attemptLimiter) reset(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.seen, key)
 }
 
 // ---------- Metriken (Prometheus-Textformat, ohne externe Abhängigkeit) ----------

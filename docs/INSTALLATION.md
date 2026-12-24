@@ -195,11 +195,10 @@ Das startet zusätzlich den Proxy Caddy, der das Zertifikat selbst holt und erne
 
 ### Passwort wechseln
 
-Das eigene Passwort lässt sich in TALVIX derzeit nicht ändern, nur ein anderer Verwalter kann es zurücksetzen. Deshalb:
+1. Als `admin` anmelden und „System → Passwort ändern“ wählen. Alle anderen Sitzungen des Benutzers enden dabei.
+2. Empfohlen: in `SU01` einen persönlichen Verwalter mit der Rolle `FULL_ACCESS` anlegen und damit arbeiten.
 
-1. Als `admin` die Transaktion `SU01` starten und einen persönlichen Verwalter mit der Rolle `FULL_ACCESS` anlegen.
-2. Abmelden und mit dem neuen Benutzer anmelden.
-3. In `SU01` den Benutzer `admin` öffnen und „Passwort zurücksetzen“ oder „Sperren“ wählen.
+Ein vergessenes Passwort setzt ein anderer Verwalter in `SU01` zurück.
 
 Danach gilt der Wert in `server/.env` nicht mehr. Erneutes Ausführen der Installation ändert ein vorhandenes Passwort
 nicht. Einzelheiten zu `SU01`: [transactions/benutzer.md](transactions/benutzer.md).

@@ -54,7 +54,7 @@ Einstieg und Suche wie beim Ändern. Alle Felder sind schreibgeschützt.
 | Kundenreferenz | nein | z. B. Bestellnummer des Kunden, höchstens 60 Zeichen |
 | Notiz | nein | höchstens 1000 Zeichen |
 | Gesamtwert | – | Summe der Positionen, höchstens 999.999.999.999,99 |
-| Status | – | nur Ändern und Anzeigen: Offen oder Storniert |
+| Status | – | nur Ändern und Anzeigen, wie im Belegfluss: Offen, Teilweise geliefert, Geliefert (Rechnung offen), Abgeschlossen oder Storniert |
 | Pos | – | 10, 20, 30 …; bleibt beim Ändern je Zeile gleich, neue Zeilen erhalten sie beim Sichern |
 | Material | nein | Wertehilfe F4 |
 | Bezeichnung | ja | aus dem Material oder frei, höchstens 200 Zeichen |

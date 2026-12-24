@@ -9,7 +9,7 @@
 ## 0. Implementierter Stand (maßgeblich für Clients)
 
 Die Abschnitte 1 bis 8 enthalten auch Geplantes. Nicht umgesetzt sind Codegenerierung, `idempotency_key`, OData,
-RFC 7807, der Versions-Handshake und das Wiederaufnehmen offener Transaktionen.
+RFC 7807 und der Versions-Handshake.
 
 ```json
 { "op": "txn.start", "req_id": "1", "channel": "dialog", "payload": { "action_code": "MM.PUR.001" } }
@@ -31,7 +31,10 @@ RFC 7807, der Versions-Handshake und das Wiederaufnehmen offener Transaktionen.
   Transaktionen mit Recht `transaction/<Code>/execute`. `code` wird angezeigt, `alias` ist der andere startbare Code.
 - `txn.start` nimmt vertraute Kürzel und eigene Codes an. Mit `TALVIX_FAMILIAR_CODES=false` ist `alias` leer, Kürzel
   ergeben `TXN_UNKNOWN_CODE` und Masken-IDs tragen den eigenen Code. Rechte hängen immer am registrierten Kürzel.
-- `txn.end` mit `{ "txn_id": "…" }` beendet und entsperrt, auch mehrfach ohne Fehler.
+- Unbekannte Codes ergeben `TXN_UNKNOWN_CODE`, bekannte ohne Recht `AUTHZ_DENIED`. Bekannt ist ein Code mit Programm
+  oder mit einem im Mandanten angelegten Berechtigungsobjekt `transaction/<Code>`.
+- `txn.end` mit `{ "txn_id": "…" }` beendet und entsperrt, auch mehrfach ohne Fehler und auch für wartende Transaktionen
+  derselben Session.
 - Die OK-Codes `CANCEL`, `F12`, `EXIT`, `/N`, `/NEX` beenden ebenfalls; die Antwort enthält
   `"navigate": { "action": "back" }`. `BACK` und `F3` gehen eine Maske zurück und beenden erst auf der ersten.
 - `screen.input` trägt `field_values`, bei editierbaren Tabellen `table_control_data: { "name": [["Zelle", …], …] }`
@@ -39,13 +42,32 @@ RFC 7807, der Versions-Handshake und das Wiederaufnehmen offener Transaktionen.
 - Bedienfehler sind keine Protokollfehler: Die Antwort ist dieselbe Maske mit den Eingaben und einer Meldung vom Typ `E`.
 - `valuehelp.query` mit `{ "txn_id", "name", "query" }` liefert `{ "values": [{ "value", "text" }] }`, höchstens 100.
   Erlaubt sind nur Hilfen der aktuellen Maske, sonst `TXN_REJECTED`.
-- Mit der Verbindung enden alle ihre Transaktionen. Die Session bleibt gültig.
+- `step` zählt die ausgeführten Dialogschritte. `txn.start` liefert 0, jede Antwort auf `screen.input` den neuen Stand.
+  Schickt der Client `step` in `screen.input` mit und weicht er ab, führt der Server nichts aus: `TXN_OUT_OF_SYNC`.
+- Verbindungsabbruch: Offene Transaktionen samt Sperren warten 2 Minuten auf ihre Session, höchstens 50 je Benutzer
+  (die älteste weicht) und 2000 je Server. `txn.resume` mit `{ "txn_ids": ["…"] }` liefert
+  `{ "txns": [{ "txn_id", "screen", "step" }], "missing": ["…"] }`. Mandant, Benutzer und Session müssen übereinstimmen,
+  sonst steht die ID in `missing`. Hält noch eine unbemerkt abgebrochene Verbindung die Transaktion, wird sie getrennt.
+- Der Client wiederholt nie selbst. Gleicher `step`: Die letzte Aktion kam nicht an. Höherer `step`: Sie wurde
+  ausgeführt, es gilt die gelieferte Maske. In `missing`: Das Ergebnis ist unbekannt und vom Benutzer zu prüfen.
+- Sofort enden Transaktionen, wenn der Client mit Code 1000 oder 1001 schließt, bei `auth.logout`, bei ungültiger
+  Session und beim Herunterfahren des Servers. Die Session selbst bleibt beim Trennen gültig.
 - `admin.lock_user` sperrt, `"lock": false` entsperrt. Gelöschte Benutzer ergeben in beiden Fällen
   `CONFLICT_USER_DELETED`, über REST (`/admin/users/{id}/lock` und `/unlock`) mit Status 409.
 
 REST liegt unter `/api/v1` (dazu `/scim/v2/Users`). Fehler: `{ "code", "message", "type" }`. Neu sind
 `CONFLICT_DUPLICATE` (409), `MFA_ALREADY_ENABLED` (409), `VALIDATION_INVALID_VALUE` und `VALIDATION_SECRET_ENV` (400)
-sowie `AUTHZ_SESSION_REQUIRED` (MFA-Verwaltung nicht per API-Key). `server/proto/openapi.yaml` beschreibt nur einen
+sowie `AUTHZ_SESSION_REQUIRED` (MFA-Verwaltung und Passwortwechsel nicht per API-Key).
+
+- `POST /auth/password` mit `{ "current_password", "new_password" }` ändert das eigene Passwort und beendet alle anderen
+  Sessions des Benutzers; Antwort `{ "status": "password_changed" }`. Fehler: `VALIDATION_REQUIRED` und
+  `VALIDATION_PASSWORD_POLICY` (400), `AUTHN_INVALID_CREDENTIALS` (401), `AUTHZ_EXTERNAL_USER` (403, Konto aus OIDC, LDAP
+  oder SCIM ohne lokales Passwort), `RATE_LIMITED` (429, nach 5 Versuchen in 15 Minuten je Benutzer).
+- `GET /admin/audit` und `/admin/audit/export` liefern zu `actor` den Benutzernamen in `actor_name` (CSV: letzte Spalte).
+  Der Filter `actor` nimmt Benutzername oder Kennung. Der Export hat keine Obergrenze; scheitert er unterwegs, bricht der
+  Server die Verbindung ab, statt eine verkürzte Datei zu liefern.
+
+ `server/proto/openapi.yaml` beschreibt nur einen
 Teil der Routen (GAPS G-18).
 
 ## 1. Grundprinzipien
@@ -101,6 +123,7 @@ Jeder WebSocket-Frame ist ein JSON-Objekt:
 | `session.resume` | req→resp | WebSocket-Reconnect mit Session-Resume |
 | `txn.start` | req→resp | Transaktion per Aktionscode starten (`DOMÄNE.OBJEKT.NR`) |
 | `txn.end` | req→resp | Transaktion beenden, Sperre freigeben |
+| `txn.resume` | req→resp | Offene Transaktionen nach einem Verbindungsabbruch fortsetzen |
 | `screen.render` | resp/event | Screen-Modell inkl. Felder, Table Controls, GUI-Status senden |
 | `screen.input` | req→resp | PAI: Feldwerte/OK-Code senden; serverseitige Prüfung |
 | `screen.delta` | event | Delta-Update einzelner Felder (nicht ganzer Screen) |
@@ -147,8 +170,7 @@ Aufrufe).
   erste Nachricht (`auth.login` mit `{token}`) direkt nach dem Upgrade gesendet;
   der Server antwortet mit `auth.ok`. Vorher sind keine Operationen möglich
   (Zeitfenster 5 s). Browser-Origin wird gegen `TALVIX_ALLOWED_ORIGINS` geprüft.
-- WebSocket-Trennung: Session bleibt 5 Minuten bestehen; `session.resume` mit
-  Session-ID stellt die Verbindung wieder her (Roll-in/Roll-out ohne Datenverlust).
+- WebSocket-Trennung: umgesetzt ist `txn.resume`, siehe Abschnitt 0.
 - Server-Neustart (Roll-out): laufende Dialogschritte werden serverseitig
   abgeschlossen oder mit `TXN_ROLLED_BACK` beendet.
 

@@ -87,6 +87,7 @@ func (s *Server) registerAuthExtra() {
 	s.mux.HandleFunc("POST /api/v1/auth/mfa/enroll", RequireSession(s.pool, s.mfaEnroll))
 	s.mux.HandleFunc("POST /api/v1/auth/mfa/enable", RequireSession(s.pool, s.mfaEnable))
 	s.mux.HandleFunc("POST /api/v1/auth/mfa/disable", RequireSession(s.pool, s.mfaDisable))
+	s.mux.HandleFunc("POST /api/v1/auth/password", RequireSession(s.pool, s.changePassword))
 	if s.cfg.OIDCEnabled() {
 		s.mux.HandleFunc("GET /api/v1/auth/oidc/login", s.oidcLogin)
 		s.mux.HandleFunc("GET /api/v1/auth/oidc/callback", s.oidcCallback)

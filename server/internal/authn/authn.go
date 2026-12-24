@@ -147,3 +147,11 @@ func DestroySession(ctx context.Context, q Querier, rawToken string) error {
 	_, err := q.Exec(ctx, `DELETE FROM session WHERE token_hash = $1`, hex.EncodeToString(sum[:]))
 	return err
 }
+
+// DestroyOtherSessions beendet alle Sessions eines Benutzers außer der mit keepToken.
+func DestroyOtherSessions(ctx context.Context, q Querier, tenantID, userID uuid.UUID, keepToken string) error {
+	sum := sha256.Sum256([]byte(keepToken))
+	_, err := q.Exec(ctx, `DELETE FROM session WHERE tenant_id = $1 AND user_id = $2 AND token_hash <> $3`,
+		tenantID, userID, hex.EncodeToString(sum[:]))
+	return err
+}

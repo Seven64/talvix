@@ -11,6 +11,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -538,6 +540,7 @@ type auditRow struct {
 	ID        int64           `json:"id"`
 	TenantID  uuid.UUID       `json:"tenant_id"`
 	Actor     string          `json:"actor"`
+	ActorName string          `json:"actor_name"` // Benutzername, sonst wie actor
 	Action    string          `json:"action"`
 	ObjType   string          `json:"obj_type"`
 	ObjID     string          `json:"obj_id"`
@@ -558,7 +561,12 @@ func auditFilterQuery(r *http.Request, tenantID uuid.UUID) (string, []any) {
 			conditions = append(conditions, column+" = $"+strconv.Itoa(len(args)))
 		}
 	}
-	add("actor", "a.actor")
+	if v := strings.TrimSpace(q.Get("actor")); v != "" { // Benutzername oder gespeicherter Akteur
+		args = append(args, v)
+		n := strconv.Itoa(len(args))
+		conditions = append(conditions, "(a.actor = $"+n+` OR a.actor IN (SELECT id::text FROM user_account
+			WHERE tenant_id = $1 AND lower(username) = lower($`+n+")))")
+	}
 	add("action", "a.action")
 	add("obj_type", "a.obj_type")
 	add("obj_id", "a.obj_id")
@@ -577,53 +585,57 @@ func auditFilterQuery(r *http.Request, tenantID uuid.UUID) (string, []any) {
 	return strings.Join(conditions, " AND "), args
 }
 
-func (s *Server) queryAudit(ctx context.Context, tx pgx.Tx, where string, args []any, limit, offset int) ([]auditRow, error) {
-	args = append(args, limit, offset)
+// eachAudit liest die neuesten Einträge zuerst; limit 0 heißt alle.
+func eachAudit(ctx context.Context, tx pgx.Tx, where string, args []any, limit, offset int, fn func(auditRow) error) error {
 	query := `
-		SELECT a.id, a.tenant_id, a.actor, a.action, a.obj_type, a.obj_id,
+		SELECT a.id, a.tenant_id, a.actor, COALESCE(u.username, a.actor), a.action, a.obj_type, a.obj_id,
 		       a.old_value, a.new_value, a.prev_hash, a.hash, a.created_at
-		FROM audit_log a WHERE ` + where + `
-		ORDER BY a.id DESC LIMIT $` + strconv.Itoa(len(args)-1) + ` OFFSET $` + strconv.Itoa(len(args))
+		FROM audit_log a LEFT JOIN user_account u ON u.tenant_id = a.tenant_id AND u.id::text = a.actor
+		WHERE ` + where + ` ORDER BY a.id DESC`
+	if limit > 0 {
+		args = append(args, limit, offset)
+		query += ` LIMIT $` + strconv.Itoa(len(args)-1) + ` OFFSET $` + strconv.Itoa(len(args))
+	}
 	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	var out []auditRow
 	for rows.Next() {
 		var row auditRow
-		if err := rows.Scan(&row.ID, &row.TenantID, &row.Actor, &row.Action, &row.ObjType, &row.ObjID,
+		if err := rows.Scan(&row.ID, &row.TenantID, &row.Actor, &row.ActorName, &row.Action, &row.ObjType, &row.ObjID,
 			&row.OldValue, &row.NewValue, &row.PrevHash, &row.Hash, &row.CreatedAt); err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, row)
+		if err := fn(row); err != nil {
+			return err
+		}
 	}
-	return out, rows.Err()
+	return rows.Err()
 }
 
 func (s *Server) listAudit(w http.ResponseWriter, r *http.Request) {
 	tenantID := TenantFromCtx(r.Context())
 	limit, offset := pageParams(r, 100, 500)
 	where, args := auditFilterQuery(r, tenantID)
-	var entries []auditRow
+	entries := []auditRow{}
 	err := s.pool.WithTenant(r.Context(), tenantID, func(tx pgx.Tx) error {
 		if err := CheckPermission(r.Context(), tx, "audit", "*", "display"); err != nil {
 			return err
 		}
-		var qerr error
-		entries, qerr = s.queryAudit(r.Context(), tx, where, args, limit, offset)
-		return qerr
+		return eachAudit(r.Context(), tx, where, args, limit, offset, func(row auditRow) error {
+			entries = append(entries, row)
+			return nil
+		})
 	})
 	if err != nil {
 		permErr(w, "list-audit", err)
 		return
 	}
-	if entries == nil {
-		entries = []auditRow{}
-	}
 	writeJSON(w, http.StatusOK, map[string]any{"entries": entries})
 }
 
+// exportAudit schreibt alle passenden Einträge fortlaufend, ohne Obergrenze.
 func (s *Server) exportAudit(w http.ResponseWriter, r *http.Request) {
 	tenantID := TenantFromCtx(r.Context())
 	format := strings.ToLower(r.URL.Query().Get("format"))
@@ -632,37 +644,64 @@ func (s *Server) exportAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	where, args := auditFilterQuery(r, tenantID)
-	var entries []auditRow
-	err := s.pool.WithTenant(r.Context(), tenantID, func(tx pgx.Tx) error {
-		if err := CheckPermission(r.Context(), tx, "audit", "*", "display"); err != nil {
+	cw := csv.NewWriter(w)
+	started := false
+	start := func() error {
+		if started {
+			return nil
+		}
+		started = true
+		w.Header().Set("Content-Disposition", "attachment; filename=audit-log."+format)
+		if format == "json" {
+			w.Header().Set("Content-Type", "application/json")
+			_, err := io.WriteString(w, `{"entries":[`)
 			return err
 		}
-		var qerr error
-		entries, qerr = s.queryAudit(r.Context(), tx, where, args, 1000, 0)
-		return qerr
-	})
-	if err != nil {
-		permErr(w, "export-audit", err)
-		return
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		return cw.Write([]string{"id", "created_at", "tenant_id", "actor", "action", "obj_type", "obj_id", "prev_hash", "hash", "old_value", "new_value", "actor_name"})
 	}
-	if format == "json" {
-		w.Header().Set("Content-Disposition", "attachment; filename=audit-log.json")
-		writeJSON(w, http.StatusOK, map[string]any{"entries": entries})
-		return
-	}
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", "attachment; filename=audit-log.csv")
-	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"id", "created_at", "tenant_id", "actor", "action", "obj_type", "obj_id", "prev_hash", "hash", "old_value", "new_value"})
-	for _, e := range entries {
+	n := 0
+	write := func(e auditRow) error {
+		if err := start(); err != nil {
+			return err
+		}
+		if n++; format == "json" {
+			if n > 1 {
+				if _, err := io.WriteString(w, ","); err != nil {
+					return err
+				}
+			}
+			return json.NewEncoder(w).Encode(e)
+		}
 		prev := ""
 		if e.PrevHash != nil {
 			prev = *e.PrevHash
 		}
-		_ = cw.Write([]string{
+		return cw.Write([]string{
 			strconv.FormatInt(e.ID, 10), e.CreatedAt.Format(time.RFC3339), e.TenantID.String(),
-			e.Actor, e.Action, e.ObjType, e.ObjID, prev, e.Hash, string(e.OldValue), string(e.NewValue),
+			e.Actor, e.Action, e.ObjType, e.ObjID, prev, e.Hash, string(e.OldValue), string(e.NewValue), e.ActorName,
 		})
+	}
+	err := s.pool.WithTenant(r.Context(), tenantID, func(tx pgx.Tx) error {
+		if err := CheckPermission(r.Context(), tx, "audit", "*", "display"); err != nil {
+			return err
+		}
+		return eachAudit(r.Context(), tx, where, args, 0, 0, write)
+	})
+	if err != nil {
+		if started {
+			// Status und Anfang sind schon gesendet: Verbindung abbrechen, damit
+			// niemand eine unvollständige Datei für vollständig hält.
+			log.Printf("export-audit: nach %d Einträgen abgebrochen: %v", n, err)
+			panic(http.ErrAbortHandler)
+		}
+		permErr(w, "export-audit", err)
+		return
+	}
+	_ = start() // auch ohne Treffer eine gültige Datei
+	if format == "json" {
+		_, _ = io.WriteString(w, "]}\n")
+		return
 	}
 	cw.Flush()
 }

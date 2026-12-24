@@ -507,6 +507,41 @@ func TestBelegfluss(t *testing.T) {
 	want(e, "zurück zur Liste", m.S.ID, "MB51.1")
 }
 
+// Auftrag und Belegfluss zeigen denselben Status, in jeder Stufe.
+func TestStatusWieImBelegfluss(t *testing.T) {
+	e := newEnv(t)
+	check := func(codes []string, n, status string) {
+		t.Helper()
+		for _, code := range codes {
+			d := e.Start(code)
+			want(e, code+" Treffer", d.Do("ENTER", fields{"search": n}, nil).Table("hits").Rows[0][6], status)
+			want(e, code+" Beleg", d.Do("ENTER", fields{"number": n}, nil).Field("status"), status)
+		}
+		f := e.Start(codes[1]).Do("ENTER", fields{"number": n}, nil).Do("FLOW", nil, nil)
+		want(e, "Belegfluss", f.Table(txn.FlowTable).Rows[0][4], status)
+	}
+	for _, c := range []struct {
+		n             string
+		codes         []string
+		move, invoice string
+	}{
+		{po(e, pos{material: "M1", quantity: "10", price: "2"}), []string{"ME22N", "ME23N"}, "MIGO", "MIRO"},
+		{so(e, pos{material: "M1", quantity: "10", price: "2"}), []string{"VA02", "VA03"}, "VL01N", "VF01"},
+	} {
+		check(c.codes, c.n, "Offen")
+		book(e, c.move, c.n, nil, 0, "quantity", "4")
+		check(c.codes, c.n, "Teilweise geliefert")
+		book(e, c.move, c.n, nil)
+		check(c.codes, c.n, "Geliefert, Rechnung offen")
+		var head fields
+		if c.invoice == "MIRO" {
+			head = fields{"reference": "X"}
+		}
+		book(e, c.invoice, c.n, head)
+		check(c.codes, c.n, "Abgeschlossen")
+	}
+}
+
 func TestBelegflussRechte(t *testing.T) {
 	e := newEnv(t)
 	n := po(e, pos{material: "M1", quantity: "1", price: "2"})

@@ -101,8 +101,8 @@ Beide Rechte nur an Verwalter vergeben.
 
 ## Grenzen
 
-- Niemand kann sich hier selbst sperren, sich Rollen entziehen oder das eigene Passwort zurücksetzen. Eine Funktion zum
-  Ändern des eigenen Passworts gibt es derzeit nicht.
+- Niemand kann sich hier selbst sperren, sich Rollen entziehen oder das eigene Passwort zurücksetzen. Das eigene
+  Passwort ändert jeder unter „System → Passwort ändern“ (Audit-Eintrag `change_password`).
 - Benutzer mit Status „Gelöscht“ sind nur anzeigbar. Löschen, Umbenennen und 2FA zurücksetzen sind nicht möglich.
 - Gültigkeitszeiträume von Rollen werden angezeigt, lassen sich aber nicht eingeben.
 - Die Rollentabelle zeigt höchstens 500 Rollen.

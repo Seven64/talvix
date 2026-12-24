@@ -53,7 +53,7 @@ Einstieg und Suche wie beim Ändern. Alle Felder sind schreibgeschützt.
 | Währung | ja | EUR, USD, CHF, GBP; beim Anlegen Vorgabe vom Lieferant, solange nicht selbst gewählt |
 | Notiz | nein | höchstens 1000 Zeichen |
 | Gesamtwert | – | Summe der Positionen, höchstens 999.999.999.999,99 |
-| Status | – | nur Ändern und Anzeigen: Offen oder Storniert |
+| Status | – | nur Ändern und Anzeigen, wie im Belegfluss: Offen, Teilweise geliefert, Geliefert (Rechnung offen), Abgeschlossen oder Storniert |
 | Pos | – | 10, 20, 30 …; bleibt beim Ändern je Zeile gleich, neue Zeilen erhalten sie beim Sichern |
 | Material | nein | Wertehilfe F4 |
 | Bezeichnung | ja | aus dem Material oder frei, höchstens 200 Zeichen |
