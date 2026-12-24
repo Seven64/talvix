@@ -1,5 +1,6 @@
-// Package finance enthält die Sachbuchhaltung: Belege erfassen (FB50) sowie
-// Salden, Einzelposten, Beleganzeige und Storno (FBL3N).
+// Package finance enthält die Sachbuchhaltung: Belege erfassen (FB50), Salden,
+// Einzelposten, Beleganzeige und Storno (FBL3N), Zahlungen mit Ausgleich offener
+// Rechnungen (F-28, F-53) und Buchungsperioden (OB52).
 package finance
 
 import (
@@ -32,6 +33,14 @@ var kinds = []txn.Option{
 func Register(r *txn.Registry) {
 	r.Program("FB50", func() txn.Program { return &entry{} })
 	r.Program("FBL3N", func() txn.Program { return &balances{} })
+	r.Program("OB52", func() txn.Program { return &periods{} })
+	for _, k := range []*payKind{incoming, outgoing} {
+		r.Program(k.code, func() txn.Program { return &payment{k: k} })
+	}
+	r.Help(helpMoney, func(c *txn.Ctx, q string) ([]txn.Option, error) {
+		return c.QueryOptions(`SELECT number, name FROM gl_account
+			WHERE NOT blocked AND kind = 'ASSET' AND (number ILIKE $1 OR name ILIKE $1) ORDER BY number LIMIT $2`, q)
+	})
 	r.Help(helpAccount, func(c *txn.Ctx, q string) ([]txn.Option, error) {
 		return c.QueryOptions(`SELECT number, name FROM gl_account
 			WHERE NOT blocked AND (number ILIKE $1 OR name ILIKE $1) ORDER BY number LIMIT $2`, q)
@@ -78,6 +87,9 @@ func (d document) sums() (debit, credit int64) {
 func post(c *txn.Ctx, d *document) error {
 	if debit, credit := d.sums(); len(d.Lines) < 2 || debit != credit {
 		return fmt.Errorf("finance: Beleg nicht ausgeglichen")
+	}
+	if err := checkPeriod(c, d.PostingDate); err != nil {
+		return err
 	}
 	d.Year = d.PostingDate.Year()
 	var err error

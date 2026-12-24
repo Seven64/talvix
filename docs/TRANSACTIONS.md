@@ -11,6 +11,8 @@
 | `VA01`, `VA02`, `VA03` | Kundenauftrag anlegen, ändern, anzeigen | [kundenauftrag.md](transactions/kundenauftrag.md) |
 | `FB50` | Sachkontenbeleg buchen | [buchhaltung.md](transactions/buchhaltung.md) |
 | `FBL3N` | Kontensalden, Einzelposten, Storno | [buchhaltung.md](transactions/buchhaltung.md) |
+| `F-28`, `F-53` | Zahlungseingang, Zahlungsausgang | [buchhaltung.md](transactions/buchhaltung.md) |
+| `OB52` | Buchungsperioden sperren und öffnen | [buchhaltung.md](transactions/buchhaltung.md) |
 | `MIGO`, `MIRO` | Wareneingang, Eingangsrechnung zur Bestellung | [logistik.md](transactions/logistik.md) |
 | `VL01N`, `VF01` | Warenausgang, Faktura zum Kundenauftrag | [logistik.md](transactions/logistik.md) |
 | `MMBE`, `MB51` | Bestandsübersicht, Materialbewegungen | [logistik.md](transactions/logistik.md) |
@@ -26,7 +28,7 @@ Jeder Code braucht das Recht `transaction/<Code> execute`. Grenzen des Umfangs: 
 | Module | `server/internal/modules/*` | je Fachgebiet ein Paket mit `Register` |
 | Gemeinsame Stammdaten | `server/internal/modules/master` | Lieferanten, Kunden, Materialsuche |
 | Belegfluss | `server/internal/modules/flow` | Graph, Rechteprüfung, Anzeige; Programme betten `flow.Pane` ein |
-| Tabellen | `server/db/migrations/00006_business.sql`, `00007_logistics.sql` | alle Fachtabellen mit Mandantentrennung |
+| Tabellen | `server/db/migrations/00006_business.sql`, `00007_logistics.sql`, `00008_payments.sql` | alle Fachtabellen mit Mandantentrennung |
 | Testwerkzeug | `server/internal/txn/txntest` | Dialoge gegen eine echte Datenbank |
 | Darstellung | `client/src/renderer` | allgemeiner Maskenrenderer, kein Fachwissen im Client |
 

@@ -22,6 +22,8 @@ func TestHeaderText(t *testing.T) {
 		"Wareneingang 5000000001 zu Bestellung 4500000001":                     "Goods receipt 5000000001 for Purchase order 4500000001",
 		"Eingangsrechnung 5100000001 zu Bestellung 4500000001 (RE/Bestellung)": "Incoming invoice 5100000001 for Purchase order 4500000001 (RE/Bestellung)",
 		"Storno zu Beleg 12/2026":                                              "Reversal of document 12/2026",
+		"Zahlungseingang von Kunde K1":                                         "Incoming payment from customer K1",
+		"Ausgleich Eingangsrechnung 5100000001 (RE-1)":                         "Clearing of Incoming invoice 5100000001 (RE-1)",
 		"Miete Bestellung":                                                     "Miete Bestellung",
 	} {
 		s := HeaderText(in)

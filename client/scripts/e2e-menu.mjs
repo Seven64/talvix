@@ -105,8 +105,13 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
     await need(`${code} startet nicht`, `document.querySelector('.sap-screen-title')?.innerText.includes(${q(code + ' ·')})`)
   }
   const close = async () => {
+    await need('App kommt nicht zur Ruhe', 'true') // F12 wird während einer laufenden Aktion bewusst abgelehnt
     await press('F12', 123)
-    await need('F12 beendet nicht', `!document.querySelector('.sap-tab')`)
+    if (!await until(`!document.querySelector('.sap-tab') && ${idle}`)) {
+      throw new Error('F12 beendet nicht: ' + await js(`JSON.stringify({ tabs: [...document.querySelectorAll('.sap-tab')].map((e) => e.innerText),
+        status: document.querySelector('.sap-commandrow [role=status]')?.innerText, titel: document.querySelector('.sap-screen-title')?.innerText,
+        dialog: document.querySelector('[role=alertdialog],[role=dialog]')?.innerText, hinweise: [...document.querySelectorAll('.sap-toast')].map((e) => e.innerText) })`))
+    }
   }
 
   const material = `E2E-${run}`
@@ -211,6 +216,7 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
     const sale = await order('VA01', 'Kunde', '3')
     await post('VL01N', sale); await close()
     const invoice = await post('VF01', sale)
+    const customer = await field('partner')
 
     await press1('FLOW'); await screen('FLOW.1')
     const steps = `[...document.querySelectorAll('.sap-flow-row')]`
@@ -225,6 +231,15 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
     await js(`${steps}[0].focus()`); await press('Enter', 13)
     await need('FLOW öffnet den Auftrag nicht', `document.getElementById('fld-number')?.value === ${q(sale)}`)
     await press('F3', 114); await screen('FLOW.1'); await close()
+
+    // Zahlung gleicht die Faktura aus; danach ist sie nicht mehr stornierbar
+    await menu('F-28'); await set('partner', customer); await press1('EXECUTE'); await screen('F-28.2')
+    await press1('ALL'); await says('F-28 schlägt den offenen Betrag vor', 'noch nicht gebucht')
+    check('F-28 summiert den Zahlbetrag', await field('total') === '35,70'); await shot('F-28'); await press1('SAVE')
+    await says('F-28 bucht die Zahlung', 'vollständig ausgeglichene Rechnungen: 1'); await close()
+    await menu('VF01'); await set('document_number', invoice); await enter('fld-document_number'); await screen('VF01.DOC')
+    check('VF01 zeigt die Faktura als bezahlt', await field('paid') === '35,70' && await field('open') === '0,00'); await shot('VF01-bezahlt')
+    await press1('STORNO'); await press1('STORNO_OK'); await says('VF01 sperrt Storno nach Zahlung', 'gleicht sie aus'); await close()
 
     // Teillieferungen und Storno: Verzweigung im Belegfluss der Bestellung
     await menu('MIGO'); await set('document_number', receipt); await enter('fld-document_number'); await screen('MIGO.DOC')
@@ -263,6 +278,11 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
     check('FBL3N zeigt den Beleg', await field('number') === doc)
     await press1('REVERSE'); await screen('FBL3N.4'); await press1('SAVE')
     await says('FBL3N storniert den Beleg', 'storniert'); await close()
+
+    await menu('OB52'); await set('year', '2001'); await enter('fld-year'); await need('OB52 lädt das Jahr nicht', `document.querySelector('.sap-table tbody')?.innerText.includes('01/2001')`)
+    const state = await js(`document.getElementById('cell-periods-0-1').value`)
+    await cell(0, 1, state === 'OPEN' ? 'LOCKED' : 'OPEN', 'periods'); await shot('OB52'); await press1('SAVE')
+    await says('OB52 ändert die Periode', '1 Buchungsperioden geändert'); await close()
   }
 
   // --- Benutzer ---

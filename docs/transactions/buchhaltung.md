@@ -1,11 +1,14 @@
-# Buchhaltung: FB50 und FBL3N
+# Buchhaltung: FB50, FBL3N, F-28, F-53 und OB52
 
-**Stand:** 2026-12-23. Allgemeine Bedienung der Masken: `../TRANSACTIONS.md`.
+**Stand:** 2026-12-24. Allgemeine Bedienung der Masken: `../TRANSACTIONS.md`.
 
 | Code | Name | Zweck |
 |---|---|---|
 | `FB50` | Sachkontenbeleg erfassen | Belege buchen, Konten anlegen |
-| `FBL3N` | Kontensalden | Salden, Einzelposten und Belege anzeigen, Belege stornieren |
+| `FBL3N` | Kontensalden | Salden, Einzelposten und Belege anzeigen, Belege und Zahlungen stornieren |
+| `F-28` | Zahlungseingang buchen | offene Fakturen eines Kunden ausgleichen |
+| `F-53` | Zahlungsausgang buchen | offene Eingangsrechnungen eines Lieferanten ausgleichen |
+| `OB52` | Buchungsperioden pflegen | Monate für Buchungen sperren und öffnen |
 
 ## FB50: Sachkontenbeleg erfassen
 
@@ -86,6 +89,35 @@ Summen und Endsaldo im Kopf enthalten trotzdem alle Posten. Hat eine Position ke
 Das Original zeigt danach „Storniert durch Beleg“, der Gegenbeleg „Storno zu Beleg“. Jeder Beleg ist nur einmal
 stornierbar, ein Stornobeleg gar nicht. Ein Storno ist auch möglich, wenn ein Konto inzwischen gesperrt ist.
 
+## F-28 und F-53: Zahlung buchen
+
+1. Kunde (`F-28`) oder Lieferant (`F-53`) und Währung angeben, dann „Offene Rechnungen“.
+2. Buchungsdatum und Geldkonto prüfen. Vorgeschlagen wird Konto 1020, wenn es ein bebuchbares Aktivkonto ist.
+3. In der Spalte „Zahlung“ je Rechnung den Betrag eintragen. „Alle ausgleichen“ übernimmt alle offenen Beträge.
+4. ENTER prüft und summiert, „Buchen“ bucht einen Beleg für alle Rechnungen.
+
+| Vorgang | Soll | Haben |
+|---|---|---|
+| Zahlungseingang | Geldkonto | Forderungen, je Rechnung eine Position |
+| Zahlungsausgang | Verbindlichkeiten, je Rechnung eine Position | Geldkonto |
+
+- Ein kleinerer Betrag ist eine Teilzahlung, die Rechnung bleibt mit dem Rest offen. Mehr als der offene Betrag wird abgelehnt.
+- Der Ausgleich läuft über das Konto, auf dem die Rechnung gebucht ist, auch wenn die Kontenfindung inzwischen geändert wurde.
+- `VF01` und `MIRO` zeigen an der Rechnung „Bezahlt“ und „Offen“; der Belegfluss zeigt die Zahlung.
+- Eine Zahlung wird in `FBL3N` storniert wie jeder andere Beleg. Danach sind die Rechnungen wieder offen.
+- Eine Rechnung mit wirksamer Zahlung lässt sich nicht stornieren. Zuerst die Zahlung stornieren.
+
+## OB52: Buchungsperioden
+
+Eine Periode ist ein Kalendermonat des Buchungsdatums. Ohne Eintrag ist sie offen.
+
+1. Geschäftsjahr eingeben, ENTER lädt die zwölf Perioden mit Belegzahl und letzter Änderung.
+2. Status auf „Gesperrt“ oder „Offen“ stellen und sichern.
+
+Die Sperre gilt für jede Buchung: `FB50`, Zahlungen, Lieferungen, Rechnungen und alle Stornos. Ein Beleg aus einer gesperrten
+Periode lässt sich mit einem Stornodatum in einer offenen Periode stornieren. Gesperrte Perioden lassen sich wieder öffnen;
+jede Änderung steht im Audit-Protokoll. Das Recht für `OB52` sollten nur wenige Personen haben.
+
 ## Meldungen
 
 | Meldung | Abhilfe |
@@ -99,6 +131,11 @@ stornierbar, ein Stornobeleg gar nicht. Ein Storno ist auch möglich, wenn ein K
 | Es sind bereits Konten vorhanden, es wurde nichts angelegt | jemand anderes hat inzwischen Konten angelegt |
 | Liste gekürzt … | Zeitraum verkleinern |
 | Stornodatum darf nicht vor dem Buchungsdatum des Belegs liegen | späteres Datum angeben |
+| Buchungsperiode … ist gesperrt | Buchungsdatum in einer offenen Periode wählen oder die Periode in `OB52` öffnen lassen |
+| Zahlung … ist höher als der offene Betrag … | Betrag senken; Überzahlungen sind nicht vorgesehen |
+| Konto … ist kein Geldkonto | Bank- oder Kassenkonto (Aktiva) wählen, nicht das Forderungskonto |
+| Rechnung … wurde inzwischen bezahlt oder storniert | zurückgehen und die offenen Rechnungen neu laden |
+| … kann nicht storniert werden: Zahlung mit Beleg … | zuerst diese Zahlung in `FBL3N` stornieren |
 | Der Beleg wurde bereits storniert / Beleg … wurde bereits durch Beleg … storniert | nichts zu tun, Beleg neu anzeigen |
 | Keine Berechtigung (transaction, execute) | Recht für `FB50` bei der Administration anfragen |
 
@@ -108,13 +145,17 @@ stornierbar, ein Stornobeleg gar nicht. Ein Storno ist auch möglich, wenn ein K
 |---|---|
 | Buchen, Konto anlegen, Startkontenplan | `FB50` |
 | Salden, Einzelposten, Belege anzeigen | `FBL3N` |
-| Stornieren | `FBL3N` und `FB50` |
+| Stornieren, auch von Zahlungen | `FBL3N` und `FB50` |
+| Zahlungseingang, Zahlungsausgang | `F-28`, `F-53` |
+| Buchungsperioden sperren und öffnen | `OB52` |
 
 Ohne Recht für `FB50` wird „Stornieren“ nicht angeboten. Buchungen, Stornos und jedes angelegte Konto stehen im Audit-Protokoll.
 
 ## Grenzen
 
-- Keine Periodensperre: Jedes Buchungsdatum von 1900 bis 2199 ist zulässig, auch in vergangenen Jahren.
+- Zahlungen gleichen nur Rechnungen aus `VF01` und `MIRO` aus. Mit `FB50` gebuchte Zahlungen ändern den offenen Betrag nicht.
+- Kein Skonto, keine Überzahlung oder Anzahlung, keine Fälligkeit, keine Mahnung, kein Bankimport und keine Zahlungsdatei.
+- Perioden sperren nur ganze Monate für alle; keine Sonderperioden und keine Sperre je Kontenart.
 - Kein Jahresabschluss: Auch Ertrags- und Aufwandskonten tragen ihren Saldo in das Folgejahr weiter.
 - Keine Steuerautomatik in `FB50`: Vorsteuer und Umsatzsteuer sind als eigene Positionen zu erfassen.
 - Keine Währungsumrechnung; Salden gelten je Währung.

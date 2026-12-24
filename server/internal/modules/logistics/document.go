@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/talvix/server/internal/modules/finance"
 	"github.com/talvix/server/internal/modules/flow"
 	"github.com/talvix/server/internal/txn"
 )
@@ -31,6 +32,7 @@ type doc struct {
 	GLID                 *uuid.UUID
 	GL                   string // „Nummer/Jahr"
 	Net, Tax, Gross      int64
+	Paid                 int64 // durch Zahlungen ausgeglichen, nur Rechnungen
 	Items                []docItem
 	Taxes                []docTax
 }
@@ -105,7 +107,10 @@ func loadDoc(c *txn.Ctx, k *kind, number string) (*doc, error) {
 		WHERE tenant_id = $1 AND invoice_id = $2 ORDER BY tax_code`, c.TenantID, d.ID); err != nil {
 		return nil, err
 	}
-	d.Taxes, err = pgx.CollectRows(rows, pgx.RowToStructByPos[docTax])
+	if d.Taxes, err = pgx.CollectRows(rows, pgx.RowToStructByPos[docTax]); err != nil {
+		return nil, err
+	}
+	d.Paid, err = finance.Paid(c, d.ID)
 	return d, err
 }
 
@@ -212,6 +217,9 @@ func docScreen(d *doc) *txn.Screen {
 	}}
 	if k.invoice {
 		s.Add(show("net", "Netto", txn.Dec, money(d.Net)), show("tax", "Steuer", txn.Dec, money(d.Tax)), show("gross", "Brutto", txn.Dec, money(d.Gross)))
+		if d.ReversalOf == nil && d.By == "" {
+			s.Add(show("paid", "Bezahlt", txn.Dec, money(d.Paid)), show("open", "Offen", txn.Dec, money(d.Gross-d.Paid)))
+		}
 		t.Columns[5].Header = "Netto"
 		t.Columns = append(t.Columns, charCol("tax_code", "Steuer", 80))
 	}

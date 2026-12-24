@@ -11,7 +11,7 @@
 | Client Unit | `pnpm --filter talvix-client test` | nichts | 441 bestanden (Vitest, jsdom) |
 | Typen, Lint | `pnpm --filter talvix-client typecheck`, `… lint` | nichts | 0 Fehler, Lint mit Warnungen |
 | Smoke (WebSocket) | `server/scripts/ws-smoke.mjs`, `server/scripts/ws-verify.mjs` | laufender Server, Token | manuell |
-| E2E Desktop | `client/scripts/e2e-electron.mjs` | laufender Server, gebaute App | 42 Prüfungen bestanden, manuell |
+| E2E Desktop | `client/scripts/e2e-electron.mjs` | laufender Server, gebaute App | alle Gruppen bestanden, manuell |
 | Schwachstellen | `govulncheck ./...`, OSV, Trivy | Internet | 0 Meldungen (CI) |
 
 ## Integrationstests
@@ -34,6 +34,8 @@ Die Tests migrieren selbst und legen je Test eigene Mandanten an; nie gegen eine
 lassen. `regression_integration_test.go` hält die 2026-12 behobenen Fehler fest.
 
 ## Desktop-E2E
+
+`TALVIX_E2E_ONLY=<Gruppen>` teilt den Lauf auf. Gleichzeitige Läufe brauchen je einen eigenen `TALVIX_E2E_PORT`, Server und eine eigene Datenbank.
 
 ```sh
 pnpm --filter talvix-client build:electron

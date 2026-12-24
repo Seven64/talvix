@@ -101,7 +101,8 @@ neuen Rechte über die Rollenpflege. Alle Buchungen und Stornos stehen im Audit-
 
 ## Grenzen
 
-- Keine Zahlung, kein Ausgleich offener Posten, keine Mahnung.
+- Zahlungen bucht die Buchhaltung mit `F-28` und `F-53`, siehe [buchhaltung.md](buchhaltung.md). Keine Mahnung.
+- Eine bezahlte Rechnung ist erst nach Storno der Zahlung stornierbar.
 - Kein Lagerort, keine Charge, keine Inventur, keine Umbuchung, kein Warenausgang ohne Auftrag.
 - Keine Umrechnung von Einheiten oder Währungen.
 - Steuerkennzeichen und Kontenfindung sind nur per SQL änderbar. Keine Skonti, Bezugsnebenkosten oder Steuer nach Land.

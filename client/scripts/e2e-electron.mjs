@@ -7,6 +7,7 @@
 // Visual-Loop: TALVIX_E2E_PHASE=<Name> schreibt nach artifacts/live/<Name>-<Screen>.png (überschreibt) und
 // gibt nur Fehler und eine Tabelle aus. TALVIX_E2E_ONLY=shell,material,orders,logistics,finance,users,language
 // begrenzt den Lauf. shell allein liest nur; logistics bucht Belege und braucht bzw. ergänzt die Standardkonten.
+// TALVIX_E2E_PORT (Vorgabe 18093) trennt gleichzeitige Läufe, z. B. je Gruppe.
 // Braucht nur Node ab 22 (fetch, WebSocket) und das Electron-Binary (client/scripts/setup-electron.ps1).
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -17,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 
 const { TALVIX_E2E_URL: url = 'http://127.0.0.1:8080', TALVIX_E2E_TENANT: tenant = 'DEMO',
   TALVIX_E2E_USER: user = 'admin', TALVIX_E2E_PASSWORD: password, TALVIX_E2E_CODE: code = 'MM.PUR.001',
-  TALVIX_E2E_PHASE: phase, TALVIX_E2E_ONLY: only = '' } = process.env
+  TALVIX_E2E_PHASE: phase, TALVIX_E2E_ONLY: only = '', TALVIX_E2E_PORT: port = '18093' } = process.env
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..')
 const shots = phase ? join(root, 'artifacts', 'live') : process.env.TALVIX_E2E_SHOTS
 const write = phase ? only !== 'shell' : process.env.TALVIX_E2E_WRITE
@@ -27,7 +28,6 @@ if (!password) { console.error('TALVIX_E2E_PASSWORD fehlt'); process.exit(2) }
 const client = join(root, 'client')
 const electron = createRequire(join(client, 'package.json'))('electron')
 const profile = mkdtempSync(join(tmpdir(), 'talvix-e2e-'))
-const port = 18093
 const env = { ...process.env }
 for (const k of ['NODE_ENV', 'BUILD_TARGET', 'ELECTRON_RUN_AS_NODE']) delete env[k]
 const app = spawn(electron, [client, `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`], { stdio: 'ignore', env })

@@ -262,6 +262,11 @@ func reverseDoc(c *txn.Ctx, d *doc, date time.Time) (*doc, error) {
 	if date.Before(d.PostingDate) {
 		return nil, txn.FieldErrorf("reversal_date", "Stornodatum darf nicht vor dem Buchungsdatum des Belegs liegen")
 	}
+	if d.k.invoice {
+		if err := finance.CheckUnpaid(c, d.ID, txn.T("%s %s", d.k.flow.Text(), d.Number)); err != nil {
+			return nil, err
+		}
+	}
 	r := *d
 	r.DocumentDate, r.PostingDate, r.ReversalOf, r.Of, r.GLID, r.GL = date, date, &d.ID, d.Number, nil, ""
 	r.Net, r.Tax, r.Gross = -d.Net, -d.Tax, -d.Gross

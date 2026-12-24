@@ -31,6 +31,7 @@ So hängen die Vorgänge zusammen:
 | `ME21N` Bestellung | `VA01` Kundenauftrag | Absicht, noch keine Buchung |
 | `MIGO` Wareneingang | `VL01N` Warenausgang | Bestand und Buchhaltung ändern sich |
 | `MIRO` Eingangsrechnung | `VF01` Faktura | Forderung oder Verbindlichkeit samt Steuer entsteht |
+| `F-53` Zahlungsausgang | `F-28` Zahlungseingang | Rechnung wird ausgeglichen, das Bankkonto ändert sich |
 
 ## 2. Anmelden
 
@@ -425,6 +426,31 @@ Zeitraum und Währung wählen, „Ausführen“. Doppelklick auf ein Konto zeigt
 Habensalden sind negativ. Belege aus `FB50` lassen sich hier mit „Stornieren“ zurücknehmen, wenn Sie auch das Recht für `FB50`
 haben. Belege aus Lieferung und Rechnung nennen unter „Erzeugt durch“ ihren Ursprung und sind nur dort stornierbar.
 
+### Zahlung buchen: `F-28` und `F-53`
+
+**Zweck:** offene Rechnungen ausgleichen. `F-28` ist der Zahlungseingang vom Kunden, `F-53` der Zahlungsausgang an den
+Lieferanten. Details: [buchhaltung.md](transactions/buchhaltung.md#f-28-und-f-53-zahlung-buchen).
+
+1. Kunde oder Lieferant wählen (`F4`), dann „Offene Rechnungen“.
+2. In der Spalte „Zahlung“ die Beträge eintragen oder „Alle ausgleichen“ wählen. Ein kleinerer Betrag ist eine Teilzahlung.
+3. Buchungsdatum und Geldkonto prüfen, „Buchen“.
+
+An der Rechnung stehen danach „Bezahlt“ und „Offen“. Falsch gebucht? Die Zahlung in `FBL3N` stornieren, dann ist die Rechnung
+wieder offen. Bezahlte Rechnungen lassen sich erst danach stornieren.
+
+| Meldung | Abhilfe |
+|---|---|
+| … hat keine offenen Rechnungen in … | Partner und Währung prüfen |
+| Zahlung … ist höher als der offene Betrag … | Betrag senken |
+| Rechnung … wurde inzwischen bezahlt oder storniert | zurückgehen und neu öffnen |
+
+### Buchungsperioden: `OB52`
+
+**Zweck:** abgeschlossene Monate vor weiteren Buchungen schützen. Geschäftsjahr eingeben, `Enter`, Status je Monat auf
+„Gesperrt“ oder „Offen“ stellen, „Sichern“. Die Sperre gilt für alle Buchungen und Stornos des Mandanten.
+
+„Buchungsperiode … ist gesperrt“: ein Buchungsdatum in einem offenen Monat wählen oder den Monat öffnen lassen.
+
 ### Benutzer pflegen: `SU01`
 
 **Zweck:** Benutzer anlegen, Rollen zuordnen, sperren, Passwort zurücksetzen. Nur für die Administration.
@@ -580,11 +606,11 @@ die letzten Fehlercodes mit Uhrzeit. Nicht enthalten sind Passwörter, Benutzern
 
 ## 10. Grenzen
 
-TALVIX bildet die Kette vom Auftrag bis zur gebuchten Rechnung ab und ersetzt **keine geprüfte Buchhaltung**. Eine Aussage zur
+TALVIX bildet die Kette vom Auftrag bis zur bezahlten Rechnung ab und ersetzt **keine geprüfte Buchhaltung**. Eine Aussage zur
 GoBD-Konformität gibt es nicht. Klären Sie den Einsatz mit Ihrer Steuerberatung. Es fehlen:
 
-- Zahlungen, Ausgleich offener Posten und Mahnungen
-- Periodensperre und Jahresabschluss; jedes Buchungsdatum ist möglich
+- Skonto, Anzahlungen, Fälligkeiten, Mahnungen und Bankimport
+- Jahresabschluss
 - Freigaben, Inventur, Lagerorte und Chargen
 - Umrechnung von Einheiten und Währungen
 - Rechnungsformular und Versand von Belegen

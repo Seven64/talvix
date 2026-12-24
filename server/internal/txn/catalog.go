@@ -31,6 +31,9 @@ var catalog = []CatalogEntry{
 	{"FB50", "FI.BEL.010", "Sachkontenbeleg erfassen", "Buchhaltung"},
 	{"FBL3N", "FI.KTO.010", "Kontensalden", "Buchhaltung"},
 	{"MIRO", "FI.REC.010", "Eingangsrechnung", "Buchhaltung"},
+	{"F-28", "FI.ZAH.010", "Zahlungseingang buchen", "Buchhaltung"},
+	{"F-53", "FI.ZAH.020", "Zahlungsausgang buchen", "Buchhaltung"},
+	{"OB52", "FI.PER.010", "Buchungsperioden pflegen", "Buchhaltung"},
 	{"SU01", "SY.BEN.010", "Benutzer pflegen", "Verwaltung"},
 }
 

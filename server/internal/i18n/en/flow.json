@@ -18,5 +18,8 @@
   "Geliefert, Rechnung offen": "Delivered, invoice open",
   "Teilweise geliefert": "Partially delivered",
   "Offen": "Open",
-  "Preisdifferenz aus Storno %s": "Price difference from reversal %s"
+  "Preisdifferenz aus Storno %s": "Price difference from reversal %s",
+  "Ausgleich %s %s": "Clearing of %s %s",
+  "Zahlungseingang von Kunde": "Incoming payment from customer",
+  "Zahlungsausgang an Lieferant": "Outgoing payment to vendor"
 }

@@ -213,8 +213,8 @@ hier mit Begründung und bestmöglicher Näherung.
 | | |
 |---|---|
 | **Bereich** | `internal/modules`, `docs/transactions` |
-| **Abweichung** | Bestellung und Kundenauftrag sind mit Bestand, Rechnung, Steuer und Buchhaltung verbunden (`MIGO`, `MIRO`, `VL01N`, `VF01`, Migration 00007). Es fehlen Zahlung und Ausgleich offener Posten, Periodensperre, Jahresabschluss, Freigaben, Inventur, Umrechnung von Einheiten und Währungen sowie Belegdruck mit eigenem Formular. Steuerkennzeichen und Kontenfindung sind nur per SQL änderbar. Konten, Lieferanten und Kunden lassen sich anlegen, aber noch nicht ändern oder sperren. SU01 löst keine Webhooks aus. |
-| **Begründung** | Umgesetzt ist die Kette vom Auftrag bis zur gebuchten Rechnung. |
+| **Abweichung** | Bestellung und Kundenauftrag sind mit Bestand, Rechnung, Steuer und Buchhaltung verbunden (`MIGO`, `MIRO`, `VL01N`, `VF01`, Migration 00007), Zahlungen gleichen Rechnungen aus, und Buchungsperioden sind sperrbar (`F-28`, `F-53`, `OB52`, Migration 00008). Es fehlen Jahresabschluss, Skonto, Anzahlung, Fälligkeit und Mahnung, Freigaben, Inventur, Umrechnung von Einheiten und Währungen sowie Belegdruck mit eigenem Formular. Steuerkennzeichen und Kontenfindung sind nur per SQL änderbar. Konten, Lieferanten und Kunden lassen sich anlegen, aber noch nicht ändern oder sperren. SU01 löst keine Webhooks aus. |
+| **Begründung** | Umgesetzt ist die Kette vom Auftrag bis zur bezahlten Rechnung. |
 | **Näherung** | Grenzen stehen je Transaktion in `docs/transactions`. |
 | **Status** | offen — kein Ersatz für eine geprüfte Buchhaltung |
 

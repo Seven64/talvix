@@ -15,7 +15,7 @@ Server in Go mit PostgreSQL, Client als Windows-App und im Browser, Oberfläche 
 | Material und Bestand | `MM01`–`MM03`, `MIGO` Wareneingang, `MMBE` Bestand, `MB51` Bewegungen |
 | Einkauf | `ME21N`–`ME23N` Bestellung, `MIRO` Eingangsrechnung mit Vorsteuer |
 | Verkauf | `VA01`–`VA03` Auftrag, `VL01N` Warenausgang, `VF01` Faktura mit Umsatzsteuer |
-| Buchhaltung | `FB50` Beleg erfassen, `FBL3N` Kontensalden und Einzelposten |
+| Buchhaltung | `FB50` Beleg erfassen, `FBL3N` Kontensalden und Einzelposten, `F-28`/`F-53` Zahlungen, `OB52` Buchungsperioden |
 | Verwaltung | `SU01` Benutzer, Rollen, Audit-Log mit Hashkette, API-Keys, Webhooks, Connectoren |
 
 Belege sind verknüpft: Der Belegfluss zeigt den Weg von der Bestellung bis zur Buchung. Mandanten sind in der
