@@ -1,13 +1,14 @@
 # Installationshandbuch
 
-**Stand:** 2026-12-24. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
+**Stand:** 2026-12-25. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
 Betrieb und Fehlersuche: [RUNBOOK.md](RUNBOOK.md) · [Bekannte Grenzen](#bekannte-grenzen)
 
 TALVIX besteht aus zwei Teilen:
 
 - **Server** mit PostgreSQL-Datenbank. Er wird einmal installiert, [mit Docker](#weg-a-server-mit-docker) oder
   [ohne Docker](#weg-b-server-ohne-docker).
-- **Desktop-App** für Windows. Sie wird auf jedem Arbeitsplatz installiert und verbindet sich mit dem Server.
+- **Oberfläche**: entweder die **Desktop-App** für Windows, auf jedem Arbeitsplatz installiert, oder der
+  [Browser](#im-browser-öffnen) ohne Installation.
 
 > Vor dem produktiven Einsatz auf einem Testrechner ausprobieren. Welche Wege noch nicht erprobt sind, steht unter
 > [Bekannte Grenzen](#bekannte-grenzen).
@@ -271,13 +272,45 @@ nicht. Einzelheiten zu `SU01`: [transactions/benutzer.md](transactions/benutzer.
 
 ## Update
 
+Zuerst den Server, dann die Arbeitsplätze.
+
+### Server
+
+Kurzfassung für Linux mit Docker, wenn der Projektordner mit `git clone` angelegt wurde. Im Projektordner ausführen:
+
+```sh
+bash server/scripts/backup.sh
+git pull --ff-only
+bash server/scripts/docker-install.sh
+```
+
+Port und Domain merkt sich das Skript in `server/.env`, die Schalter sind beim Update nicht nötig. Kontrolle: Die Adresse
+des Servers zeigt im Browser die Anmeldeseite, `/readyz` meldet `{"status":"ready"}`.
+
+Im Einzelnen:
+
 1. Backup erstellen (nächster Abschnitt).
 2. Die Dateien im Projektordner durch den neuen Stand ersetzen. `server/.env` behalten.
 3. Weg A: Installationsskript erneut ausführen. Es baut neu, startet neu, passt die Datenbank an und ergänzt Rechte
    für neue Transaktionen.
 4. Weg B: den Prozess `talvix-server` beenden, dann `server\scripts\install.ps1 -NoDocker` bzw.
    `bash server/scripts/install.sh --no-docker` erneut ausführen. Wirkung wie bei Weg A.
-5. Desktop-App: neue Setup-Datei über die alte installieren. Automatische Updates sind nicht eingerichtet.
+
+### Desktop-App
+
+Neue Setup-Datei über die alte installieren, Verbindungen und Einstellungen bleiben erhalten. Automatische Updates sind nicht
+eingerichtet. Offene Eingaben vorher sichern: `/S` beendet eine laufende App ohne Rückfrage. In PowerShell, mit der Version
+aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest):
+
+```powershell
+$v = '0.3.0'
+$setup = "$env:TEMP\TALVIX-Setup-$v.exe"
+Invoke-WebRequest "https://github.com/Seven64/talvix/releases/download/v$v/TALVIX-Setup-$v.exe" -OutFile $setup -UseBasicParsing
+Start-Process $setup -Wait -ArgumentList '/S /currentuser'
+```
+
+Wurde die App für alle Benutzer oder in einen eigenen Ordner installiert, dieselben Schalter wie bei der
+[ersten Installation](#stille-installation) verwenden. Der Browser braucht kein Update, er lädt die Oberfläche vom Server.
 
 Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5](RUNBOOK.md#4-deployment).
 
@@ -338,8 +371,8 @@ Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5]
 |---|---|
 | Docker unter Linux | Installation, Anmeldung, Wiederholung und Deinstallation laufen bei jeder Änderung automatisch mit echtem Docker |
 | Docker unter Windows | PowerShell-Skripte nur mit nachgestelltem Docker geprüft |
-| HTTPS mit Caddy | Weiterleitung, Anmeldung und WebSocket automatisch geprüft, mit internem Zertifikat; ein öffentliches Zertifikat (Let's Encrypt) nicht |
-| HTTPS per IP | Installation unter Ubuntu 24.04 und Abruf von `/readyz` über die IP von Hand geprüft; Anmeldung mit der App noch nicht bestätigt |
+| HTTPS mit Caddy | Weiterleitung, Startseite im Browser, Anmeldung und WebSocket automatisch geprüft, mit internem Zertifikat; ein öffentliches Zertifikat (Let's Encrypt) nicht |
+| HTTPS per IP | Installation unter Ubuntu 24.04 und Abruf von `/readyz` über die IP von Hand geprüft; Anmeldung und Buchungen mit der App über eine IP im eigenen Netz von Hand geprüft |
 | Kubernetes (Helm) | Installation, Aktualisierung und Anmeldung mit zwei Instanzen automatisch in einem Testcluster geprüft; Ingress und Lastskalierung nicht |
 | Windows-Dienst | startet voraussichtlich nicht, siehe [RUNBOOK, Abschnitt 7](RUNBOOK.md#7-windows-dienst) |
 | Setup-EXE | stille Installation, Start und Deinstallation automatisch geprüft, nicht der Weg durch die Fenster |

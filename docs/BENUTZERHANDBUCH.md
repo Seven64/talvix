@@ -1,6 +1,6 @@
 # Benutzerhandbuch TALVIX ERP
 
-**Stand:** 2026-12-24, Version 0.3.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
+**Stand:** 2026-12-25, Version 0.3.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
 
 **Wichtig:** TALVIX ist keine geprüfte Buchhaltung. Was fehlt, steht unter [Grenzen](#10-grenzen).
 
@@ -34,6 +34,9 @@ So hängen die Vorgänge zusammen:
 | `F-53` Zahlungsausgang | `F-28` Zahlungseingang | Rechnung wird ausgeglichen, das Bankkonto ändert sich |
 
 ## 2. Anmelden
+
+Starten Sie die Desktop-App oder öffnen Sie die Adresse des Servers im Browser, zum Beispiel `https://erp.firma.de`. Beides
+zeigt dieselbe Oberfläche. Im Browser ist das System schon eingetragen.
 
 ![Anmeldemaske](images/anmeldung.png)
 
