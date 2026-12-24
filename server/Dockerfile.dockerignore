@@ -1,0 +1,19 @@
+# Nur Quelltext in den Build-Kontext (Projektordner), keine Secrets und lokalen Erzeugnisse
+*
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!client
+!server
+**/node_modules
+**/.env
+**/.env.*
+**/*.log
+**/*.exe
+client/dist
+server/talvix-server
+server/bin
+server/import
+server/scripts
+server/infra
+server/proto
+server/docker-compose.yml

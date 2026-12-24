@@ -163,6 +163,20 @@ Start-Process .\TALVIX-Setup-0.3.0.exe -Wait -ArgumentList '/S /currentuser /D=D
 
 Getestet ist die stille Installation der EXE mit `/currentuser`. `/allusers` und die MSI sind gebaut, aber nicht erprobt.
 
+## Im Browser öffnen
+
+Mit Docker liefert der Server die Oberfläche gleich mit: seine Adresse im Browser öffnen, zum Beispiel
+`http://localhost:8080` oder mit [HTTPS](#tls-und-domain) `https://erp.firma.de`. Das System ist dort schon eingetragen.
+Bei [HTTPS per IP](#https-ohne-domain-direkt-per-ip) muss der Arbeitsplatz zuerst dem Stammzertifikat vertrauen.
+
+Ohne Docker (Weg B) die Oberfläche einmal bauen (Node.js und pnpm nötig), in `server/.env` den vollständigen Pfad
+des Ordners `client/dist/web` als `TALVIX_WEB_DIR` eintragen und den Server neu starten:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter talvix-client build:web
+```
+
 ## Verbindung einrichten
 
 1. App starten, im Anmeldefenster „Verbindungen“ öffnen.

@@ -39,21 +39,29 @@ interface SystemsState {
   selected: () => SystemEntry | null
 }
 
+/** Im Browser liefert der Server die Oberfläche selbst aus: Dann ist er auch das vorgegebene System. Die Desktop-App (file:) und der Dev-Server kennen ihren Server nicht. */
+export function ownServer(page: Pick<Location, 'protocol' | 'origin' | 'hostname'>, built: boolean): Partial<SystemEntry> {
+  if (!built || !/^https?:$/.test(page.protocol)) return {}
+  return { name: page.hostname, description: '', url: page.origin, folder: '' }
+}
+
 const DEFAULT_SYSTEM: SystemEntry = {
   id: 'talvix-01',
   name: 'TALVIX-01',
   description: dictionary.de.defaultSystemDescription,
-  url: import.meta.env.VITE_API_BASE ?? 'http://localhost:8080',
+  url: 'http://localhost:8080',
   tenant: 'DEMO',
   env: 'DEV',
   folder: dictionary.de.defaultSystemFolder,
   favorite: true,
   lastUsedAt: null,
+  ...ownServer(window.location, import.meta.env.PROD),
+  ...(import.meta.env.VITE_API_BASE ? { url: import.meta.env.VITE_API_BASE } : {}),
 }
 
 // Nur der unveränderte Text des mitgelieferten Systems wird übersetzt, nie Angaben des Benutzers.
 const shipped = (s: SystemEntry, field: 'description' | 'folder', key: UiKey) =>
-  s.id === DEFAULT_SYSTEM.id && s[field] === DEFAULT_SYSTEM[field] ? t(key) : s[field]
+  s.id === DEFAULT_SYSTEM.id && s[field] === dictionary.de[key] ? t(key) : s[field]
 export const systemDescription = (s: SystemEntry) => shipped(s, 'description', 'defaultSystemDescription')
 export const systemFolder = (s: SystemEntry) => shipped(s, 'folder', 'defaultSystemFolder')
 

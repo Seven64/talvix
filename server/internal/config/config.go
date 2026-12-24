@@ -22,6 +22,7 @@ type Config struct {
 	SessionTTL     time.Duration
 	BcryptCost     int
 	MigrationsDir  string
+	WebDir         string // gebaute Weboberfläche; leer = nicht ausliefern
 	AllowedOrigins []string
 
 	// Passwort-Policy (Mindestlänge neuer Passwörter; Obergrenze fix 128)
@@ -192,6 +193,7 @@ func Load() (Config, error) {
 		SessionTTL:          ttl,
 		BcryptCost:          cost,
 		MigrationsDir:       env("TALVIX_MIGRATIONS_DIR", "db/migrations"),
+		WebDir:              os.Getenv("TALVIX_WEB_DIR"),
 		AllowedOrigins:      origins,
 		PasswordMinLength:   pwMin,
 		RateLimitPerMinute:  rateLimit,

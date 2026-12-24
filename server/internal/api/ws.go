@@ -106,7 +106,7 @@ func NewWSServer(cfg config.Config, pool *db.Pool) *WSServer {
 		pool: pool,
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool {
-				return originAllowed(r.Header.Get("Origin"), cfg.AllowedOrigins)
+				return sameOrigin(r) || originAllowed(r.Header.Get("Origin"), cfg.AllowedOrigins)
 			},
 			ReadBufferSize:  4096,
 			WriteBufferSize: 4096,

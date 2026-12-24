@@ -12,6 +12,7 @@ on:
       - "client/build/**"
       - "pnpm-lock.yaml"
       - "server/Dockerfile"
+      - "server/Dockerfile.dockerignore"
       - "server/docker-compose.yml"
       - "server/infra/**"
       - "server/scripts/**"
@@ -69,12 +70,13 @@ jobs:
           c() { curl -sS --cacert root.crt --resolve erp.localhost:443:127.0.0.1 --resolve erp.localhost:80:127.0.0.1 "$@"; }
           for i in $(seq 30); do c -f -o /dev/null $base/readyz && break; sleep 1; done
           c -f -o /dev/null $base/readyz
+          c -f $base/ | grep -q '<div id="root">'
           test "$(c -o /dev/null -w '%{http_code}' http://erp.localhost/readyz)" = 308
           token=$(jq -n '{tenant: env.TALVIX_BOOTSTRAP_TENANT, username: env.TALVIX_BOOTSTRAP_USERNAME, password: env.TALVIX_BOOTSTRAP_PASSWORD}' |
             c -f -H 'Content-Type: application/json' -d @- $base/api/v1/auth/login | jq -er .token)
           echo "::add-mask::$token"
           code=$(c --http1.1 -m 5 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
-            -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" "$base/ws" || true)
+            -H "Origin: $base" -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" "$base/ws" || true)
           echo "WebSocket-Aufbau: $code"
           test "$code" = 101
       - if: failure()
@@ -93,7 +95,7 @@ jobs:
           cluster_name: talvix
       - name: Image bauen und laden
         run: |
-          docker build -q -t talvix/server:ci server
+          docker build -q -t talvix/server:ci -f server/Dockerfile .
           kind load docker-image talvix/server:ci --name talvix
       - name: PostgreSQL und Secret anlegen
         run: |

@@ -36,7 +36,7 @@ Jede Nachricht ist ein JSON-Objekt, höchstens 1 MiB groß. Der Client vergibt `
 
 ### Regeln
 
-- Das Token steht nie in der Adresse, sondern in der ersten Nachricht. Browser-Origins müssen in `TALVIX_ALLOWED_ORIGINS` stehen.
+- Das Token steht nie in der Adresse, sondern in der ersten Nachricht. Fremde Browser-Origins müssen in `TALVIX_ALLOWED_ORIGINS` stehen, die eigene Adresse des Servers ist immer erlaubt.
 - Anmeldung innerhalb von 5 s: `auth.login` mit `{ "token": "…", "language": "de" }`, Antwort `auth.ok` mit
   `{ "scripting": false }` (Schalter `TALVIX_UI_SCRIPTING`).
 - Sprache: `de` (Vorgabe) oder `en`, je Verbindung. `session.language` mit `{ "language": "en" }` schaltet um; danach
