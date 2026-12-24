@@ -418,7 +418,7 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
           await tabs('Verwaltung', `document`); await shot('Verwaltung-EN')
           await js(`${menuButtons}[${m}].click()`); await wait(100)
           await js(`document.querySelectorAll('.sap-menu-dropdown button')[${i}].click()`)
-        }
+        } else if (await js(`!!document.querySelector('.sap-tab')`)) await close() // Der Punkt hat eine Transaktion geöffnet
       }
     }
     await language('de')
