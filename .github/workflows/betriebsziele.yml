@@ -4,7 +4,7 @@ name: Installationsziele
 on:
   workflow_dispatch:
   push:
-    branches: [main, ci/betriebsziele]
+    branches: [main]
     paths:
       - ".github/workflows/betriebsziele.yml"
       - "client/package.json"
