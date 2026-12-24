@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Go Unit | `cd server && go test ./...` | nichts | Integrationstests werden übersprungen |
 | Go Integration | wie oben mit `TALVIX_TEST_DB_DSN` | PostgreSQL | alle Pakete bestanden; Abdeckung zuletzt 63,1 % (CI) |
-| Client Unit | `pnpm --filter talvix-client test` | nichts | 440 bestanden (Vitest, jsdom) |
+| Client Unit | `pnpm --filter talvix-client test` | nichts | 441 bestanden (Vitest, jsdom) |
 | Typen, Lint | `pnpm --filter talvix-client typecheck`, `… lint` | nichts | 0 Fehler, Lint mit Warnungen |
 | Smoke (WebSocket) | `server/scripts/ws-smoke.mjs`, `server/scripts/ws-verify.mjs` | laufender Server, Token | manuell |
 | E2E Desktop | `client/scripts/e2e-electron.mjs` | laufender Server, gebaute App | 42 Prüfungen bestanden, manuell |

@@ -315,7 +315,8 @@ export const useTransactionStore = create<TransactionState>((set, get) => {
     // Lokale Statusmeldung anzeigen (z. B. Hinweise zu Befehlen, Aktionsfehler)
     showMessage: (text, type = 'I', code) => {
       const message = localMessage(text, type, code)
-      set((state) => ({ messages: [...state.messages, message] }))
+      // Die neue Meldung löst eine frühere eigene Fehlermeldung ab.
+      set((state) => ({ error: null, messages: [...withoutLocalErrors(state.messages), message] }))
       log([message], get().actionCode)
     },
 

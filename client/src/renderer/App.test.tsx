@@ -384,6 +384,15 @@ describe('App: Masken bedienen', () => {
     })
   })
 
+  it('eine neue Meldung löst die Fehlermeldung eines unbekannten Codes ab', async () => {
+    await openScreen(makeScreen())
+    replies['txn.start'] = () => { throw new Error('unbekannter Aktionscode') }
+    await command('xyz')
+    await command('/q')
+    expect($('.sap-statusbar, [role=status]')!.textContent).toContain('Diesen Befehl gibt es nicht')
+    expect(host.textContent).not.toContain('unbekannter Aktionscode')
+  })
+
   it('Fehler eines unbekannten Codes verschwindet mit der nächsten erfolgreichen Aktion', async () => {
     await openScreen(makeScreen())
     replies['txn.start'] = () => { throw new Error('unbekannter Aktionscode') }

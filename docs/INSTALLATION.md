@@ -72,8 +72,16 @@ Eigene Compose-Befehle immer mit der Konfiguration aufrufen, zum Beispiel
 `docker compose -f server/docker-compose.yml logs -f server`.
 
 Einstellungen in `server/.env` wirken nur, wenn `docker-compose.yml` sie an den Server weitergibt. Das gilt zum
-Beispiel für `TALVIX_SESSION_TTL`, `TALVIX_PASSWORD_MIN_LENGTH` und `TALVIX_FAMILIAR_CODES`, nicht aber für OIDC,
+Beispiel für `TALVIX_SESSION_TTL`, `TALVIX_PASSWORD_MIN_LENGTH`, `TALVIX_FAMILIAR_CODES` und `TALVIX_UI_SCRIPTING`, nicht aber für OIDC,
 LDAP, `TALVIX_IMPORT_DIR` und `TALVIX_CONN_*`. Nach einer Änderung das Installationsskript erneut ausführen.
+
+### UI-Scripting freigeben
+
+Ab Werk können Benutzer keine Eingaben aufzeichnen und abspielen. `TALVIX_UI_SCRIPTING=true` in `server/.env` erlaubt es für
+alle Mandanten des Servers; danach den Server neu starten. Zusätzlich muss jeder Benutzer die Funktion in seinen Optionen
+einschalten. Ein Skript hat dieselben Rechte wie der Benutzer, die Benutzerpflege ist ausgenommen. Beginn und Ende jedes Laufs
+stehen im Audit-Log (`script_start`, `script_end`) mit Name, Schrittzahl und Ergebnis. Lassen Sie den Schalter aus, wenn niemand
+die Funktion braucht.
 
 ## Weg B: Server ohne Docker
 
@@ -143,14 +151,14 @@ beendet das Setup sie nach Rückfrage. Vorher offene Eingaben sichern.
 ### Stille Installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.1.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.2.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installiert ohne Fenster, eine laufende App im Zielordner wird ohne Rückfrage beendet.
 - `/currentuser` installiert für den eigenen, `/allusers` für alle Benutzer (als Administrator ausführen).
 - `/D=` legt den Zielordner fest: letzter Schalter, ohne Anführungszeichen. Einen eigenen, leeren Ordner angeben, in dem
   der Benutzer schreiben darf, denn die Deinstallation löscht den ganzen Ordner. Ohne `/D=` gilt der Standardordner.
-- MSI: `msiexec /i TALVIX-0.1.0.msi /qn` als Administrator.
+- MSI: `msiexec /i TALVIX-0.2.0.msi /qn` als Administrator.
 
 Getestet ist die stille Installation der EXE mit `/currentuser`. `/allusers` und die MSI sind gebaut, aber nicht erprobt.
 

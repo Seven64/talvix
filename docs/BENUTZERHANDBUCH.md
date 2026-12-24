@@ -1,6 +1,6 @@
 # Benutzerhandbuch TALVIX ERP
 
-**Stand:** 2026-12-24. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
+**Stand:** 2026-12-24, Version 0.2.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
 
 **Wichtig:** TALVIX ist keine geprüfte Buchhaltung. Was fehlt, steht unter [Grenzen](#10-grenzen).
 
@@ -11,10 +11,10 @@
 3. [Oberfläche](#3-oberfläche)
 4. [Arbeiten mit Masken](#4-arbeiten-mit-masken)
 5. [Meldungen](#5-meldungen)
-6. [Bildschirmsperre und Abmelden](#6-bildschirmsperre-und-abmelden)
+6. [Passwort, Bildschirmsperre und Abmelden](#6-passwort-bildschirmsperre-und-abmelden)
 7. [Transaktionen](#7-transaktionen)
 8. [Verwaltung](#8-verwaltung)
-9. [Einstellungen](#9-einstellungen)
+9. [Optionen, Scripting und Diagnose](#9-optionen-scripting-und-diagnose)
 10. [Grenzen](#10-grenzen)
 11. [Glossar](#11-glossar)
 
@@ -68,6 +68,7 @@ REST-Schnittstelle. Wenden Sie sich dafür an Ihre Administration.
 | Funktion | Wirkung |
 |---|---|
 | System hinzufügen | Name und Server-URL sind Pflicht; Mandant, Umgebung (DEV, QA, PROD) und Ordner helfen beim Sortieren |
+| Farbkennung | Stein, Schiefer, Lagune oder Ton; „nach Umgebung“ wählt die Farbe selbst |
 | Anmelden | wählt das System aus; die eigentliche Anmeldung folgt in der Anmeldemaske |
 | Ping | prüft, ob der Server antwortet |
 | Stern | hält ein System oben in der Liste |
@@ -75,7 +76,7 @@ REST-Schnittstelle. Wenden Sie sich dafür an Ihre Administration.
 | Export, Importieren … | Liste als JSON, XML oder CSV sichern oder einlesen |
 
 Die Liste liegt nur auf Ihrem Rechner. Wechseln Sie das System während einer Sitzung, gilt das ab der nächsten Anmeldung.
-Schließen Sie das Fenster mit dem Kreuz oben rechts.
+`Esc` oder das Kreuz oben rechts schließt das Fenster.
 
 ## 3. Oberfläche
 
@@ -83,18 +84,21 @@ Schließen Sie das Fenster mit dem Kreuz oben rechts.
 
 | Bereich | Zweck |
 |---|---|
-| Titelzeile | aktuelle Transaktion, System, Mandant und Benutzer |
+| Streifen ganz oben | Farbe des Systems, damit Sie Test und Echtbetrieb nicht verwechseln |
+| Titelzeile | aktuelle Transaktion, System und Umgebung; ein Echtsystem heißt dort „Produktivsystem“ |
 | Menüs | Menü, Bearbeiten, Springen, System, Hilfe |
 | Symbolleiste | Zurück, Beenden, Abbrechen, Sichern, Drucken, Hilfe, Verwaltung |
-| Befehl | Transaktion über ihren Code starten |
+| Befehl | Transaktionen und Befehle eintippen |
 | Tabs | offene Transaktionen, erscheinen ab der ersten |
-| Easy Access | Baum aller Transaktionen; ein- und ausblenden über den Knopf rechts oben |
+| Easy Access | Favoriten und alle Transaktionen, für die Sie ein Recht haben; ein- und ausblenden über den Knopf rechts oben |
 | Arbeitsbereich | Maske mit Feldern, Tabellen und Meldungen |
 | Fußleiste der Maske | Funktionen der Maske, etwa „Buchen“ |
-| Statuszeile | letzte Meldung |
+| Statuszeile | links die letzte Meldung, rechts Mandant, Benutzer, System und Maske |
 
-„Drucken“ druckt die aktuelle Ansicht über den Browser oder die App. Ein eigenes Belegformular gibt es nicht. Die Favoriten sind
-fest vorgegeben.
+„Drucken“ in der Symbolleiste druckt die ganze Maske. Ein eigenes Belegformular gibt es nicht.
+
+**Favoriten:** Fahren Sie im Baum über eine Transaktion und klicken Sie auf den Stern, um sie aufzunehmen oder zu entfernen. Mit der
+Tastatur erreicht `Pfeil rechts` den Stern. Die Favoriten gelten je Benutzer und Mandant und liegen nur auf diesem Rechner.
 
 ### Transaktion starten
 
@@ -103,26 +107,30 @@ suchen. Die Suche findet auch Funktionen wie „Verbindungen“ und das Wechseln
 
 ### Befehlsfeld
 
-Groß- und Kleinschreibung ist egal. `F4` zeigt die zuletzt verwendeten Eingaben.
+Groß- und Kleinschreibung ist egal. `Pfeil hoch` holt frühere Befehle zurück, `F4` zeigt sie als Liste. Gemerkt wird je Benutzer auf
+diesem Rechner und nur, was auch ausgeführt wurde.
 
 | Eingabe | Wirkung |
 |---|---|
-| `ME21N` | startet die Transaktion in einem neuen Tab |
-| `/NME21N` | schließt den aktuellen Tab und startet die Transaktion |
-| `/N`, `/NEX` | schließt den aktuellen Tab; andere Tabs bleiben offen |
+| `ME21N`, `/oME21N` | startet die Transaktion in einem neuen Modus |
+| `/nME21N` | schließt den aktuellen Modus und startet die Transaktion |
+| `/n` | beendet die aktuelle Transaktion; andere Modi bleiben offen |
+| `/o` | zeigt die Liste der offenen Modi: wechseln oder schließen |
+| `/i` | löscht den aktuellen Modus |
+| `/nend` | meldet ab und fragt vorher, wenn Eingaben nicht gesichert sind |
+| `/nex` | meldet sofort ab, **ohne** Rückfrage |
 | `SAVE`, `BACK`, `FLOW` … | führt die Funktion der offenen Maske aus, sofern sie dort angeboten wird |
 
-`/O`, `/I` und `/H` kennt das Feld, führt sie aber nicht aus, sondern zeigt nur einen Hinweis.
+Einen Debugger (`/h`) gibt es nicht.
 
 Jede Transaktion hat zusätzlich einen eigenen Code, zum Beispiel `MM.MAT.010` für `MM01`. Ihre Administration kann einstellen,
 dass nur diese eigenen Codes gelten.
 
-### Tabs
+### Tabs und Modi
 
-Sie können mehrere Transaktionen gleichzeitig offen halten, auch dieselbe mehrfach. Ein Klick wechselt den Tab, das Kreuz schließt
-ihn. Je Verbindung sind höchstens 50 Transaktionen offen, danach erscheint „zu viele offene Transaktionen“.
-
-**Achtung:** Neu laden des Browsers, Abmelden und Schließen des Fensters verwerfen alle offenen Tabs samt Eingaben ohne Rückfrage.
+Jede offene Transaktion ist ein **Modus** und hat einen Tab mit Nummer. Höchstens sechs sind gleichzeitig offen, auch dieselbe
+Transaktion mehrfach. Ein Klick oder `Alt` und die Nummer wechselt, das Kreuz schließt. Ein Stift im Tab heißt: Hier sind Eingaben noch
+nicht gesichert. Neu laden und Abmelden schließen alle Modi.
 
 ### Tastatur
 
@@ -130,10 +138,15 @@ ihn. Je Verbindung sind höchstens 50 Transaktionen offen, danach erscheint „z
 |---|---|
 | `Enter` im Feld | prüfen und ergänzen, ohne zu speichern |
 | `Strg+S` | Sichern oder Buchen |
-| `F1` | Tastenübersicht |
-| `F3` | eine Maske zurück |
-| `F4` | Wertehilfe im Feld, im Befehlsfeld der Verlauf |
-| `F12` | Transaktion beenden |
+| `F1` | im Feld: Beschreibung, technischer Name, Typ, Länge und Pflicht; sonst Tasten und Befehle |
+| `F3` | eine Maske zurück; in der Verwaltung: Verwaltung schließen |
+| `Shift+F3` | Transaktion beenden, wie der Knopf „Beenden“ |
+| `F4` | Wertehilfe in Feldern und Tabellen, bei Datumsfeldern der Kalender, im Befehlsfeld der Verlauf |
+| `F8` | „Ausführen“, in Suchmasken „Suchen“ |
+| `F12` | Transaktion abbrechen |
+| `Alt+1` bis `Alt+6` | Modus nach seiner Nummer |
+| `Strg+Tab`, `Strg+Shift+Tab` | nächster oder voriger Modus, nur in der Desktop-App |
+| `Strg+Y` | Block in einer Tabelle markieren, siehe [Listen und Tabellen](#listen-und-tabellen) |
 | `Strg+K` | Suche nach Transaktionen und Funktionen |
 | Pfeiltasten, `Enter` | Zeile in einer Liste wählen und öffnen |
 
@@ -149,22 +162,55 @@ ihn. Je Verbindung sind höchstens 50 Transaktionen offen, danach erscheint „z
 oder Bezeichnung tippen, mit den Pfeiltasten wählen, `Enter` übernimmt. Bitte die markierte Zeile vor dem Übernehmen prüfen: Oben
 steht nicht immer der gesuchte Eintrag. Die Hilfe zeigt höchstens 100 Treffer.
 
+**Frühere Eingaben:** Beim Tippen schlägt ein Feld vor, was Sie dort schon erfolgreich verwendet haben. `Pfeil runter` wählt, `Enter`
+übernimmt, `Esc` blendet aus. Gemerkt wird je Mandant und Benutzer nur auf diesem Rechner, nie bei Passwörtern und nicht in Tabellen.
+Abschalten und löschen: siehe [Optionen](#9-optionen-scripting-und-diagnose).
+
 ![Wertehilfe für das Material](images/wertehilfe.png)
-
-**Listen:** Ein Doppelklick öffnet eine Zeile. Die Zeile unter der Überschrift filtert. Bei sortierbaren Spalten sortiert ein
-Klick auf die Überschrift, der Spaltenrand lässt sich ziehen. Breite Tabellen lassen sich waagerecht verschieben.
-
-**Eingabetabellen:** „Zeile hinzufügen“ ergänzt eine Zeile, das Kreuz am Zeilenende entfernt sie. Leere Zeilen werden übergangen.
-
-**Ungesicherte Eingaben:** Beim Zurückgehen aus einer Erfassungsmaske und beim Schließen eines Tabs fragt TALVIX: „Ihre Eingaben
-sind noch nicht gesichert und gehen verloren. Trotzdem fortfahren?“ „Weiter bearbeiten“ behält sie, „Verwerfen“ löscht sie.
 
 **Gleichzeitiges Arbeiten:** Wer einen Beleg zum Ändern oder Buchen öffnet, sperrt ihn für andere. Sie sehen dann „… wird gerade
 von einem anderen Benutzer bearbeitet“. Zurück oder Beenden gibt ihn frei.
 
+### Listen und Tabellen
+
+Ein Doppelklick oder `Enter` öffnet eine Zeile, wenn es dazu einen Beleg gibt. Über jeder Tabelle stehen ihre Werkzeuge, dieselben
+Funktionen bietet ein Rechtsklick. Zeigen Sie auf ein Symbol, erscheint sein Name.
+
+![Materialbewegungen, gruppiert nach Vorgang mit Zwischensummen](images/alv-grid.png)
+
+| Aufgabe | So geht es |
+|---|---|
+| Sortieren | Überschrift anklicken, erneut für die Gegenrichtung. Mit `Umschalt` kommt eine weitere Stufe dazu |
+| Filtern | Feld unter der Überschrift. Text wirkt beim Tippen, bei Zahlen und Daten geben Sie „Von“ und „Bis“ an. „Filter zurücksetzen“ zeigt wieder alles |
+| Gruppieren | „Sortieren und gruppieren“, dann unter „Gruppieren nach“ eine Spalte wählen. Ein Klick auf die Gruppe klappt sie zu |
+| Summen | „Summen ein-/ausblenden“. Mit Gruppierung kommen Zwischensummen dazu |
+| Spalten | „Spalten“ blendet aus, fixiert, ändert Breite und Platz. Mit der Maus: Überschrift verschieben, Rand ziehen |
+| Exportieren | „Als CSV exportieren“ oder „Als Excel-Datei exportieren“, mit den gefilterten Zeilen und sichtbaren Spalten, ohne Summen |
+| Drucken | „Liste drucken“ druckt nur diese Tabelle, mit Gruppen und Summen |
+| Kopieren | „Kopieren“ nimmt die aktuelle Zeile oder den markierten Block |
+
+**Summen:** Addiert wird getrennt nach Währung oder Einheit, damit sich EUR und USD nicht mischen. Preise und laufende Salden
+bekommen keine Summe.
+
+**Block markieren (`Strg+Y`):** Bereich mit der Maus oder `Umschalt` und Pfeiltasten wählen, `Strg+C` kopiert ihn, zum Beispiel für
+Excel. `Esc` beendet die Auswahl.
+
+**Layouts:** Ihre Einstellungen gelten nur, solange die Maske offen ist. „Layouts“ speichert Spalten, Sortierung, Gruppierung,
+Filter und Summen unter einem Namen. Mit „Standard“ gilt ein Layout beim nächsten Öffnen von selbst, „Ausgangslayout“ stellt die
+Vorgabe wieder her. Layouts gelten je Benutzer, Mandant und Tabelle und liegen nur auf diesem Rechner.
+
+**Tabellen mit Eingabefeldern** bieten nur Spalten, Blockauswahl und Kopieren. „Zeile hinzufügen“ ergänzt eine Zeile, das Kreuz am
+Zeilenende entfernt sie. Leere Zeilen werden übergangen.
+
+### Ungesicherte Eingaben
+
+Gehen Eingaben verloren, fragt TALVIX vorher nach: beim Zurückgehen aus einer Erfassungsmaske, beim Schließen eines Modus, beim
+Abmelden, Neuladen und Schließen des Fensters. „Weiter bearbeiten“ behält die Eingaben, „Verwerfen“ löscht sie. Nur `/nex` fragt nie.
+
 ## 5. Meldungen
 
-Meldungen stehen in der Maske und in der Statuszeile. Bei Feldfehlern springt der Cursor in das Feld.
+Meldungen stehen in der Maske und in der Statuszeile. Bei Feldfehlern springt der Cursor in das Feld. Ein Klick auf die Statuszeile
+zeigt den ganzen Text, den Fehlercode, einen Rat und die letzten Meldungen seit der Anmeldung.
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -178,23 +224,35 @@ Diese Meldungen können überall vorkommen:
 | Meldung | Abhilfe |
 |---|---|
 | … ist Pflicht | Feld ausfüllen |
-| keine Berechtigung für Transaktion | Erscheint auch bei einem Tippfehler im Code. Stimmt er, das Recht bei der Administration anfragen |
+| Es sind schon 6 Modi offen | einen Modus schließen, `/o` zeigt die Liste |
+| unbekannter Aktionscode | Den Code gibt es nicht; Schreibweise prüfen |
+| keine Berechtigung für Transaktion | das Recht bei der Administration anfragen |
 | Für … ist noch keine Funktion hinterlegt | Der Code ist nur ein Platzhalter |
 | … wurde inzwischen geändert | zurückgehen und den Beleg neu öffnen; Ihre Änderung wurde nicht gespeichert |
-| keine aktive Transaktion | Die Verbindung zum Server war unterbrochen. Eingaben notieren, Tab schließen, Transaktion neu starten |
-| WebSocket not connected | keine Verbindung zum Server; kurz warten und wiederholen |
+| Keine Verbindung zum Server | kurz warten und wiederholen; Ihre Eingaben bleiben stehen |
+| Der Server kennt diese Transaktion nicht mehr | „Mit Eingaben neu öffnen“ wählen, siehe unten |
 
-War die Verbindung während des Buchens unterbrochen, prüfen Sie vor einem zweiten Versuch in der Liste „Gebucht“, ob der Beleg
-schon vorhanden ist.
+**Verbindung unterbrochen:** TALVIX verbindet sich von selbst wieder. Bis zu zwei Minuten lang geht es an derselben Stelle weiter,
+auch die Sperre des Belegs bleibt. War gerade eine Aktion unterwegs, zeigt die Maske danach, ob sie ausgeführt wurde. TALVIX
+wiederholt nie eine Aktion von selbst.
 
-## 6. Bildschirmsperre und Abmelden
+Nach längerer Unterbrechung oder einem Neustart des Servers bleiben Ihre Eingaben sichtbar. „Mit Eingaben neu öffnen“ startet die
+Transaktion neu und übernimmt sie, ohne zu sichern. Hat inzwischen jemand den Beleg geändert, bleibt der alte Tab zum Abgleich
+offen. Passwörter müssen Sie neu eintragen. Heißt es, das Ergebnis der letzten Aktion sei unbekannt, prüfen Sie zuerst in der
+Liste „Gebucht“, ob der Beleg schon vorhanden ist.
 
-Die automatische Sperre ist anfangs aus. „System → Auto-Lock“ schaltet bei jedem Klick weiter: aus, 1, 5 und 15 Minuten ohne
+## 6. Passwort, Bildschirmsperre und Abmelden
+
+„System → Passwort ändern“ verlangt das aktuelle und zweimal das neue Passwort. Ihre anderen Sitzungen enden dabei. Nach fünf
+Fehlversuchen ist der Wechsel für 15 Minuten gesperrt. Melden Sie sich über den Anmeldedienst Ihres Unternehmens an, ändern Sie
+das Passwort dort.
+
+Die automatische Sperre ist anfangs aus. Unter „System → Optionen“ wählen Sie 1, 5 oder 15 Minuten ohne
 Eingabe. Danach erscheint „Sitzung gesperrt“. Mit Ihrem Passwort und „Entsperren“ arbeiten Sie an derselben Stelle weiter. Neu
 laden hebt die Sperre nicht auf. Von Hand auslösen lässt sie sich nicht; sperren Sie beim Verlassen des Platzes Windows oder
 melden Sie sich ab.
 
-„Abmelden“ oben rechts beendet die Sitzung und schließt alle Tabs ohne Rückfrage.
+„Abmelden“ oben rechts beendet die Sitzung und schließt alle Modi. Vorher nennt TALVIX die Modi mit ungesicherten Eingaben.
 
 ## 7. Transaktionen
 
@@ -318,8 +376,10 @@ gebuchten Belegen und in Buchungsbelegen aus `FBL3N`. `FLOW` im Befehlsfeld wirk
 
 ![Belegfluss einer Faktura](images/belegfluss.png)
 
-Doppelklick öffnet einen Beleg zum Lesen. Fehlen Ihnen Rechte, werden Belege ausgelassen und die Maske weist darauf hin. Der
-Belegfluss zeigt vollständig gelieferte und berechnete Aufträge als „Abgeschlossen“; in der Bestellung selbst steht weiter „Offen“.
+Oben steht der Betrag des Belegs, von dem Sie kommen; er ist auch in der Liste hervorgehoben. Folgebelege stehen eingerückt unter
+ihrem Vorgänger. Bei Stornos ist der alte Betrag durchgestrichen, und der Stornobeleg nennt, was er aufhebt. Klick oder `Enter`
+öffnet einen Beleg zum Lesen, „Als Tabelle“ zeigt dieselben Belege als Liste. Fehlen Ihnen Rechte, werden Belege ausgelassen und die Maske weist
+darauf hin. Vollständig gelieferte und berechnete Aufträge stehen auf „Abgeschlossen“.
 
 ### Bestandsübersicht: `MMBE`
 
@@ -334,7 +394,8 @@ Ohne Eingabe erscheinen alle Materialien außer Dienstleistungen. Zum Eingrenzen
 ### Materialbewegungen: `MB51`
 
 **Zweck:** alle Zu- und Abgänge nachvollziehen. Zeitraum und bei Bedarf Material eintragen, „Ausführen“. Abgänge sind negativ.
-Doppelklick öffnet den Beleg zum Lesen. „Keine Bewegungen in dieser Auswahl“: Zeitraum oder Material ändern.
+Doppelklick öffnet den Beleg zum Lesen. Wie Sie nach Material oder Vorgang gruppieren, steht unter
+[Listen und Tabellen](#listen-und-tabellen). „Keine Bewegungen in dieser Auswahl“: Zeitraum oder Material ändern.
 
 ### Sachkontenbeleg: `FB50`
 
@@ -382,11 +443,11 @@ Nach einer Fehlermeldung sind die Passwortfelder leer und neu auszufüllen.
 | Die Passwörter stimmen nicht überein | beide Felder neu ausfüllen |
 | Eigener Benutzer: Sperren, Rollenentzug und Passwort zurücksetzen sind hier nicht möglich | eine andere Person mit Verwaltungsrechten bitten |
 
-Das eigene Passwort können Sie derzeit nicht selbst ändern.
+Das eigene Passwort ändern Sie unter „System → Passwort ändern“.
 
 ## 8. Verwaltung
 
-„Verwaltung“ in der Symbolleiste öffnet die Bereiche für die Administration, ein weiterer Klick schließt sie. Ohne Recht bleibt
+„Verwaltung“ in der Symbolleiste öffnet die Bereiche für die Administration, ein weiterer Klick oder `F3` schließt sie. Ohne Recht bleibt
 der Bereich leer und „keine Berechtigung“ erscheint. Rückfragen gibt es hier nicht: „Sperren“, „Beenden“, „Widerrufen“ und
 „Löschen“ wirken sofort.
 
@@ -439,22 +500,83 @@ Details: [CONNECTOR_API.md](CONNECTOR_API.md).
 
 ### Audit-Log
 
-Die Ansicht zeigt die neuesten 100 Einträge zur Auswahl. Filter müssen genau passen; „Akteur“ erwartet die interne Kennung, die
-in der Spalte steht, nicht den Benutzernamen. „Export JSON“ und „Export CSV“ liefern höchstens 1000 Einträge ohne Hinweis auf eine Kürzung.
+Die Ansicht zeigt die neuesten 100 Einträge zur Auswahl. Filter müssen genau passen; „Akteur“ ist
+der Benutzername, Groß- und Kleinschreibung ist egal. „Export JSON“ und „Export CSV“ liefern alle Einträge zum Filter. Bricht
+ein Export ab, erscheint eine Meldung und es wird keine Datei gespeichert.
 Anmeldungen, Fehlversuche und das Starten von Transaktionen werden nicht aufgezeichnet.
 
-## 9. Einstellungen
+## 9. Optionen, Scripting und Diagnose
 
-Alle Einstellungen stehen im Menü „System“ und gelten für diesen Browser oder diese App. Jeder Klick schaltet einen Wert weiter.
+„System → Optionen“ öffnet alle Einstellungen. Jede Änderung wirkt sofort und gilt nur für diesen Browser oder diese App.
 
-| Einstellung | Werte |
+![Optionen](images/optionen.png)
+
+| Option | Werte |
 |---|---|
 | Design | System, Hell, Dunkel |
 | Akzent | Teal, Blau, Orange, Graphit |
-| Sprache | Deutsch, English. Übersetzt sind Anmeldung, Menüs und Symbolleiste; Baum, Masken und Meldungen bleiben deutsch |
-| Auto-Lock | aus, 1, 5, 15 Minuten |
+| Schriftgröße | Klein, Normal, Groß, Sehr groß |
+| Sprache | Deutsch, English; auch offene Masken wechseln sofort, Ihre Daten bleiben unverändert |
+| Ansicht nach der Anmeldung | Startseite, Startseite ohne Easy Access, Verwaltung |
+| Automatisch sperren | aus, 1, 5, 15 Minuten |
+| Eingaben merken und vorschlagen | an oder aus; „Historie löschen“ entfernt gemerkte Eingaben und den Befehlsverlauf |
+| Skripte aufzeichnen und abspielen | nur sichtbar, wenn Ihre Administration es erlaubt |
 
-„Benutzerinformationen“ zeigt Benutzer, Mandant und System.
+„Zurücksetzen“ stellt den Standard wieder her. Sprache und Historie bleiben. „System → Benutzerinformationen“ zeigt Benutzer,
+Mandant und System.
+
+### Scripting
+
+Ein Skript wiederholt Eingaben, die Sie sonst von Hand machen. Es ist ab Werk aus und braucht zwei Schalter: Die Administration
+erlaubt es am Server, Sie schalten es in den Optionen ein. Danach gibt es „System → Skripte“.
+
+1. „Aufzeichnen“ wählen und auf der Startseite beginnen. Unten steht, wie viele Schritte aufgezeichnet sind.
+2. Transaktion starten, Felder ausfüllen, Funktion auslösen. Danach „Aufzeichnung beenden“.
+3. Das Skript erscheint als Text. „Als Datei speichern“ hebt es auf, sonst ist es nach dem Abmelden weg.
+4. „Prüfen und abspielen“ zeigt eine Zusammenfassung. Erst „Abspielen“ startet den Lauf.
+
+Während des Laufs ist nur „Stopp“ bedienbar, auch mit `Esc`. Ein bereits gesendeter Schritt wird noch ausgeführt.
+
+**Achtung:** Ein Skript arbeitet mit Ihren Rechten und bucht echte Belege. Öffnen Sie nur Dateien, deren Herkunft Sie kennen.
+Skriptdateien enthalten die eingegebenen Werte.
+
+Ein Lauf bricht ab, wenn eine andere Maske erscheint, der Server einen Fehler meldet oder die Verbindung abreißt. Er wiederholt nie
+eine Buchung. Prüfen Sie nach einem Abbruch, was schon gebucht ist. Nicht möglich sind geheime Felder wie Passwörter, die
+Benutzerpflege, die Verwaltung und das Öffnen von Listenzeilen. Name, Schrittzahl und Ergebnis jedes Laufs stehen im Audit-Log.
+
+Das Format ist JSON. Unbekannte Angaben werden abgelehnt; erlaubt sind höchstens 200 Schritte und 64 KB.
+
+```json
+{
+  "talvix_script": 1,
+  "name": "Material anlegen",
+  "steps": [
+    { "do": "start", "code": "MM01" },
+    { "do": "expect", "screen": "MM01.1" },
+    { "do": "set", "field": "description", "value": "Schraube" },
+    { "do": "press", "code": "SAVE" },
+    { "do": "expect", "message": "S" }
+  ]
+}
+```
+
+| Schritt | Angaben | Wirkung |
+|---|---|---|
+| `start` | `code` | Transaktion starten |
+| `set` | `field`, `value` | Feld setzen |
+| `cell` | `table`, `row` (ab 1), `column`, `value` | Tabellenzelle setzen; die Zeile nach der letzten wird angelegt |
+| `press` | `code` | Funktion auslösen, etwa `ENTER`, `SAVE` oder `CANCEL` |
+| `expect` | `screen` und/oder `message` (`S`, `I`, `W`, `E`) | Maske oder Meldungsart prüfen; nach jedem Maskenwechsel nötig |
+| `read` | `field` | Wert am Ende im Ergebnis anzeigen |
+| `pause` | `ms` (höchstens 10000) | warten |
+
+### Diagnosepaket
+
+„Hilfe → Diagnosepaket“ hilft bei der Fehlersuche. Sie sehen zuerst den vollständigen Inhalt, „Datei speichern“ legt ihn als
+`talvix-diagnose.json` ab. TALVIX versendet nichts; Sie entscheiden, wem Sie die Datei geben.
+
+Enthalten sind Versionen von App und Betriebssystem, Serveradresse, Verbindungsstatus, Antwortzeit des Servers, Ihre Optionen und
+die letzten Fehlercodes mit Uhrzeit. Nicht enthalten sind Passwörter, Benutzernamen, Mandant, Feldwerte und Belege.
 
 ## 10. Grenzen
 
@@ -483,8 +605,10 @@ Die vollständige Liste steht in [GAPS.md](GAPS.md), der fachliche Umfang unter 
 | Faktura | Rechnung an den Kunden |
 | Gleitender Durchschnitt | Bestandswert geteilt durch Menge; damit werden Abgänge bewertet |
 | Kontenfindung | Zuordnung, welcher Vorgang auf welches Konto bucht |
+| Layout | gespeicherte Darstellung einer Tabelle |
 | Mandant | abgeschlossener Datenbereich, meist ein Unternehmen |
 | Maske | Bildschirmseite einer Transaktion |
+| Modus | eine offene Transaktion mit eigenem Tab |
 | Rolle | Bündel von Rechten, das Benutzern zugeordnet wird |
 | Soll und Haben | die zwei Seiten einer Buchung; ihre Summen müssen gleich sein |
 | Storno | Gegenbeleg, der eine Buchung aufhebt |
