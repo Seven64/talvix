@@ -136,6 +136,14 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/auth/verify", RequireAuth(s.pool, s.verify))
 	s.mux.HandleFunc("GET /ws", s.wsServer.HandleWebSocket)
 	s.registerAuthExtra()
+	if s.cfg.WebDir != "" {
+		web, err := webHandler(s.cfg.WebDir)
+		if err != nil {
+			log.Printf("Weboberfläche wird nicht ausgeliefert: %v", err)
+			return
+		}
+		s.mux.Handle("GET /", web)
+	}
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {

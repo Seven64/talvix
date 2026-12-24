@@ -32,7 +32,8 @@ Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb les
 | Connector/Webhook meldet `VALIDATION_SECRET_ENV` oder fehlendes Secret | Nur Variablen mit Präfix `TALVIX_CONN_` sind erlaubt | Variable umbenennen, Connector-Konfiguration anpassen, Server neu starten |
 | Datei-Connector scheitert ohne `TALVIX_IMPORT_DIR` | Verzeichnis ist Pflicht | Variable setzen; Dateien müssen darin liegen |
 | Client erreicht ein entferntes System nicht | Die CSP erlaubt entfernte Systeme nur über `https`/`wss` | TLS vorschalten, auch ohne Domain möglich: [INSTALLATION, HTTPS per IP](INSTALLATION.md#https-ohne-domain-direkt-per-ip). `TALVIX_BIND=0.0.0.0` hilft nicht |
-| Browser: CORS- oder WebSocket-Fehler | Origin fehlt | `TALVIX_ALLOWED_ORIGINS` ergänzen |
+| Browser: CORS- oder WebSocket-Fehler | Oberfläche kommt von einer anderen Adresse als der Server, oder ein eigener Proxy ändert den Header `Host` | `TALVIX_ALLOWED_ORIGINS` ergänzen |
+| Browser zeigt „404 page not found“ auf `/` | Server älter als die Weboberfläche oder `TALVIX_WEB_DIR` nicht gesetzt (ohne Docker) | [Update](INSTALLATION.md#update) bzw. [INSTALLATION, Im Browser öffnen](INSTALLATION.md#im-browser-öffnen) |
 
 ## 3. Datenbankrolle
 
@@ -133,7 +134,8 @@ fehlende Rechte und lässt ein vorhandenes Passwort unverändert.
 | `TALVIX_RATE_LIMIT_PER_MINUTE` | `120` | Anfragen je Client-Adresse und Minute |
 | `TALVIX_TRUSTED_PROXIES` | — | CIDR-Liste; nur von dort gilt `X-Forwarded-For` |
 | `TALVIX_METRICS_TOKEN` | — | Bearer-Token für `/metrics`; leer = offen |
-| `TALVIX_ALLOWED_ORIGINS` | Dev-Defaults | Kommagetrennte Browser-Origins für REST und `/ws` |
+| `TALVIX_WEB_DIR` | — (Docker: `/app/web`) | Ordner der gebauten Weboberfläche; leer = nicht ausliefern |
+| `TALVIX_ALLOWED_ORIGINS` | Dev-Defaults | Kommagetrennte weitere Browser-Origins für REST und `/ws`; die eigene Adresse des Servers ist immer erlaubt |
 | `TALVIX_BOOTSTRAP_TENANT`, `_USERNAME`, `_PASSWORD` | — | Erster Admin für `bootstrap` |
 | `TALVIX_IMPORT_DIR` | — | Pflicht für Datei-Connectoren |
 | `TALVIX_CONN_*` | — | Secrets für Connectoren und Webhooks ([CONNECTOR_API.md](CONNECTOR_API.md)) |

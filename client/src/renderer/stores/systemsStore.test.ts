@@ -1,6 +1,6 @@
 // Tests für System-Import/Export (JSON/XML/CSV-Roundtrip)
 import { describe, it, expect } from 'vitest'
-import { exportSystems, parseSystemsImport, systemColor, type SystemEntry } from './systemsStore'
+import { exportSystems, ownServer, parseSystemsImport, systemColor, type SystemEntry } from './systemsStore'
 
 const sample: SystemEntry[] = [
   {
@@ -12,6 +12,17 @@ const sample: SystemEntry[] = [
     tenant: 'QAS', env: 'QA', folder: 'Externe', favorite: false, lastUsedAt: '2026-12-18T10:00:00Z',
   },
 ]
+
+describe('ownServer', () => {
+  const page = { protocol: 'https:', origin: 'https://192.168.1.50', hostname: '192.168.1.50' }
+  it('ist im Browser der Server, der die Seite ausliefert', () => {
+    expect(ownServer(page, true)).toMatchObject({ name: '192.168.1.50', url: 'https://192.168.1.50' })
+  })
+  it('gilt nicht für Desktop-App und Dev-Server', () => {
+    expect(ownServer({ protocol: 'file:', origin: 'null', hostname: '' }, true)).toEqual({})
+    expect(ownServer(page, false)).toEqual({})
+  })
+})
 
 describe('systems export/import', () => {
   it('JSON roundtrip', () => {

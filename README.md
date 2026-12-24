@@ -85,6 +85,7 @@ Administrator an. Nur prüfen, ohne etwas zu ändern: `-Check` bzw. `--check`.
 `TALVIX-Setup-<Version>.exe`. Die Datei ist nicht signiert, Windows zeigt deshalb eine Warnung.
 
 **3. Verbinden:** unter „Verbindungen“ `http://localhost:8080` eintragen und mit den Angaben aus `server/.env` anmelden.
+Ohne App geht es auch: `http://localhost:8080` im Browser öffnen.
 
 Danach führt der [Schnellstart in 10 Minuten](docs/GUIDE.md) von der ersten Bestellung bis zur Rechnung. Installation ohne
 Docker, HTTPS und Verteilung auf viele Arbeitsplätze: [Installationshandbuch](docs/INSTALLATION.md).
