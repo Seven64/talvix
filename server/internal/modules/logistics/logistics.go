@@ -5,7 +5,6 @@
 package logistics
 
 import (
-	"math/big"
 	"time"
 
 	"github.com/talvix/server/internal/modules/finance"
@@ -77,12 +76,7 @@ func Register(r *txn.Registry) {
 	r.Program("MB51", func() txn.Program { return &movementList{} })
 }
 
-// share = total · part / whole, kaufmännisch gerundet; alle Werte nicht negativ, whole > 0.
-func share(total, part, whole int64) int64 {
-	p := new(big.Int).Mul(big.NewInt(total), big.NewInt(part))
-	p.Add(p.Lsh(p, 1), big.NewInt(whole)).Quo(p, new(big.Int).Lsh(big.NewInt(whole), 1))
-	return p.Int64()
-}
+func share(total, part, whole int64) int64 { return finance.Share(total, part, whole) }
 
 func today() time.Time {
 	y, m, d := time.Now().Date()

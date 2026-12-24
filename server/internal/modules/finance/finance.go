@@ -1,11 +1,12 @@
 // Package finance enthält die Sachbuchhaltung: Belege erfassen (FB50), Salden,
 // Einzelposten, Beleganzeige und Storno (FBL3N), Zahlungen mit Ausgleich offener
-// Rechnungen (F-28, F-53) und Buchungsperioden (OB52).
+// Rechnungen (F-28, F-53), offene Posten (FBL5N, FBL1N) und Buchungsperioden (OB52).
 package finance
 
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"strconv"
 	"time"
 
@@ -36,6 +37,7 @@ func Register(r *txn.Registry) {
 	r.Program("OB52", func() txn.Program { return &periods{} })
 	for _, k := range []*payKind{incoming, outgoing} {
 		r.Program(k.code, func() txn.Program { return &payment{k: k} })
+		r.Program(k.list, func() txn.Program { return &openItems{k: k} })
 	}
 	r.Help(helpMoney, func(c *txn.Ctx, q string) ([]txn.Option, error) {
 		return c.QueryOptions(`SELECT number, name FROM gl_account
@@ -143,6 +145,13 @@ func parseDate(in txn.Input, field, label string) (time.Time, error) {
 		return d, txn.FieldErrorf(field, "%s", err)
 	}
 	return d, nil
+}
+
+// Share = total · part / whole, kaufmännisch gerundet; alle Werte nicht negativ, whole > 0.
+func Share(total, part, whole int64) int64 {
+	p := new(big.Int).Mul(big.NewInt(total), big.NewInt(part))
+	p.Add(p.Lsh(p, 1), big.NewInt(whole)).Quo(p, new(big.Int).Lsh(big.NewInt(whole), 1))
+	return p.Int64()
 }
 
 func money(v int64) string { return txn.FormatDecimal(v, 2) }

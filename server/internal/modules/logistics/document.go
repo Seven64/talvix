@@ -32,6 +32,8 @@ type doc struct {
 	GLID                 *uuid.UUID
 	GL                   string // „Nummer/Jahr"
 	Net, Tax, Gross      int64
+	Due, DiscountUntil   *time.Time
+	DiscountRate         int64 // Hundertstel Prozent
 	Paid                 int64 // durch Zahlungen ausgeglichen, nur Rechnungen
 	Items                []docItem
 	Taxes                []docTax
@@ -64,9 +66,9 @@ func (d *doc) status() string {
 }
 
 func loadDoc(c *txn.Ctx, k *kind, number string) (*doc, error) {
-	table, extra := "goods_movement", "x.posting_date, 0::bigint, 0::bigint, 0::bigint"
+	table, extra := "goods_movement", "x.posting_date, 0::bigint, 0::bigint, 0::bigint, NULL::date, NULL::date, 0::bigint"
 	if k.invoice {
-		table, extra = "invoice", "x.document_date, (x.net*100)::bigint, (x.tax*100)::bigint, (x.gross*100)::bigint"
+		table, extra = "invoice", "x.document_date, (x.net*100)::bigint, (x.tax*100)::bigint, (x.gross*100)::bigint, coalesce(x.due_date, x.document_date), x.discount_date, (x.discount_rate*100)::bigint"
 	}
 	d := &doc{k: k}
 	err := c.Tx.QueryRow(c, `SELECT x.id, x.seq, x.number, o.id, o.number, p.id, p.number, p.name, x.posting_date, x.reference, x.note, x.currency,
@@ -79,7 +81,7 @@ func loadDoc(c *txn.Ctx, k *kind, number string) (*doc, error) {
 		LEFT JOIN gl_document g ON g.tenant_id = x.tenant_id AND g.id = x.gl_document_id
 		WHERE x.tenant_id = $1 AND x.kind = $2 AND x.number = $3`, c.TenantID, k.db, number).
 		Scan(&d.ID, &d.Seq, &d.Number, &d.OrderID, &d.Order, &d.PartnerID, &d.Partner, &d.PartnerName, &d.PostingDate, &d.Reference, &d.Note, &d.Currency,
-			&d.ReversalOf, &d.Of, &d.By, &d.GLID, &d.GL, &d.DocumentDate, &d.Net, &d.Tax, &d.Gross)
+			&d.ReversalOf, &d.Of, &d.By, &d.GLID, &d.GL, &d.DocumentDate, &d.Net, &d.Tax, &d.Gross, &d.Due, &d.DiscountUntil, &d.DiscountRate)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, txn.FieldErrorf("document_number", "%s %s ist nicht vorhanden", k.flow.Text(), number)
 	}
@@ -149,10 +151,11 @@ func (d *doc) insert(c *txn.Ctx) error {
 	b := &pgx.Batch{}
 	if d.k.invoice {
 		if err := c.Tx.QueryRow(c, `INSERT INTO invoice (tenant_id, number, kind, `+d.k.orderCol+`, partner_id, document_date, posting_date, reference, note,
-				currency, net, tax, gross, reversal_of, gl_document_id, created_by)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::text::numeric,$12::text::numeric,$13::text::numeric,$14,$15,$16) RETURNING id`,
+				currency, net, tax, gross, reversal_of, gl_document_id, created_by, due_date, discount_date, discount_rate)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::text::numeric,$12::text::numeric,$13::text::numeric,$14,$15,$16,$17,$18,$19::text::numeric) RETURNING id`,
 			c.TenantID, d.Number, d.k.db, d.OrderID, d.PartnerID, d.DocumentDate, d.PostingDate, d.Reference, d.Note, d.Currency,
-			txn.SQLDecimal(d.Net, 2), txn.SQLDecimal(d.Tax, 2), txn.SQLDecimal(d.Gross, 2), d.ReversalOf, d.GLID, c.UserID.String()).Scan(&d.ID); err != nil {
+			txn.SQLDecimal(d.Net, 2), txn.SQLDecimal(d.Tax, 2), txn.SQLDecimal(d.Gross, 2), d.ReversalOf, d.GLID, c.UserID.String(),
+			d.Due, d.DiscountUntil, txn.SQLDecimal(d.DiscountRate, 2)).Scan(&d.ID); err != nil {
 			return err
 		}
 		for _, it := range d.Items {
@@ -218,6 +221,10 @@ func docScreen(d *doc) *txn.Screen {
 	if k.invoice {
 		s.Add(show("net", "Netto", txn.Dec, money(d.Net)), show("tax", "Steuer", txn.Dec, money(d.Tax)), show("gross", "Brutto", txn.Dec, money(d.Gross)))
 		if d.ReversalOf == nil && d.By == "" {
+			s.Add(show("due_date", "Fällig am", txn.Date, txn.FormatDate(*d.Due)))
+			if d.DiscountUntil != nil {
+				s.Add(show("discount_date", "Skonto bis", txn.Date, txn.FormatDate(*d.DiscountUntil)), show("discount_rate", "Skonto %", txn.Dec, money(d.DiscountRate)))
+			}
 			s.Add(show("paid", "Bezahlt", txn.Dec, money(d.Paid)), show("open", "Offen", txn.Dec, money(d.Gross-d.Paid)))
 		}
 		t.Columns[5].Header = "Netto"

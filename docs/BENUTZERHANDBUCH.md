@@ -426,6 +426,20 @@ Zeitraum und Währung wählen, „Ausführen“. Doppelklick auf ein Konto zeigt
 Habensalden sind negativ. Belege aus `FB50` lassen sich hier mit „Stornieren“ zurücknehmen, wenn Sie auch das Recht für `FB50`
 haben. Belege aus Lieferung und Rechnung nennen unter „Erzeugt durch“ ihren Ursprung und sind nur dort stornierbar.
 
+### Geschäftspartner pflegen: `BP`
+
+**Zweck:** Kunden und Lieferanten ändern oder sperren und Zahlungsbedingungen hinterlegen. Rolle wählen, „Ausführen“,
+Doppelklick, ändern, „Sichern“. Zahlungsziel und Skonto gelten für neue Rechnungen, gebuchte bleiben unverändert.
+
+„… wurde inzwischen geändert“: zurückgehen, den Partner neu öffnen und die Änderung wiederholen.
+
+### Offene Posten: `FBL5N` und `FBL1N`
+
+**Zweck:** sehen, wer was bis wann zahlen muss. `FBL5N` zeigt Kunden, `FBL1N` Lieferanten. Details:
+[buchhaltung.md](transactions/buchhaltung.md#fbl5n-und-fbl1n-offene-posten).
+
+Partner freilassen für alle, Stichtag wählen, „Ausführen“. Anzahlungen stehen mit Minus. Doppelklick öffnet den Belegfluss.
+
 ### Zahlung buchen: `F-28` und `F-53`
 
 **Zweck:** offene Rechnungen ausgleichen. `F-28` ist der Zahlungseingang vom Kunden, `F-53` der Zahlungsausgang an den
@@ -433,7 +447,11 @@ Lieferanten. Details: [buchhaltung.md](transactions/buchhaltung.md#f-28-und-f-53
 
 1. Kunde oder Lieferant wählen (`F4`), dann „Offene Rechnungen“.
 2. In der Spalte „Zahlung“ die Beträge eintragen oder „Alle ausgleichen“ wählen. Ein kleinerer Betrag ist eine Teilzahlung.
-3. Buchungsdatum und Geldkonto prüfen, „Buchen“.
+3. Skonto prüfen: Innerhalb der Frist schlägt „Alle ausgleichen“ es vor, die Steuer wird mit berichtigt.
+4. Buchungsdatum und Geldkonto prüfen, „Buchen“.
+
+Geld ohne Rechnung oder mehr als offen? Den Mehrbetrag in „Anzahlung (ohne Rechnung)“ eintragen. Später steht er unter „Offene
+Anzahlungen“ und wird in der Spalte „Verrechnung“ mit Rechnungen verrechnet. Umsatzsteuer auf Anzahlungen bucht TALVIX nicht.
 
 An der Rechnung stehen danach „Bezahlt“ und „Offen“. Falsch gebucht? Die Zahlung in `FBL3N` stornieren, dann ist die Rechnung
 wieder offen. Bezahlte Rechnungen lassen sich erst danach stornieren.
@@ -441,7 +459,8 @@ wieder offen. Bezahlte Rechnungen lassen sich erst danach stornieren.
 | Meldung | Abhilfe |
 |---|---|
 | … hat keine offenen Rechnungen in … | Partner und Währung prüfen |
-| Zahlung … ist höher als der offene Betrag … | Betrag senken |
+| Zahlung … ist höher als der offene Betrag … | Betrag senken, Rest als Anzahlung eintragen |
+| Die Anzahlung ist mit Beleg … verrechnet | zuerst den genannten Beleg stornieren |
 | Rechnung … wurde inzwischen bezahlt oder storniert | zurückgehen und neu öffnen |
 
 ### Buchungsperioden: `OB52`
@@ -609,12 +628,12 @@ die letzten Fehlercodes mit Uhrzeit. Nicht enthalten sind Passwörter, Benutzern
 TALVIX bildet die Kette vom Auftrag bis zur bezahlten Rechnung ab und ersetzt **keine geprüfte Buchhaltung**. Eine Aussage zur
 GoBD-Konformität gibt es nicht. Klären Sie den Einsatz mit Ihrer Steuerberatung. Es fehlen:
 
-- Skonto, Anzahlungen, Fälligkeiten, Mahnungen und Bankimport
+- Umsatzsteuer auf Anzahlungen, mehrere Skontostufen, Mahnungen und Bankimport
 - Jahresabschluss
 - Freigaben, Inventur, Lagerorte und Chargen
 - Umrechnung von Einheiten und Währungen
 - Rechnungsformular und Versand von Belegen
-- Ändern oder Sperren von Konten, Lieferanten und Kunden nach dem Anlegen
+- Ändern oder Sperren von Konten nach dem Anlegen
 - Pflege von Steuerkennzeichen und Kontenfindung in der Oberfläche
 
 Die vollständige Liste steht in [GAPS.md](GAPS.md), der fachliche Umfang unter G-20.

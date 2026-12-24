@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -332,8 +333,8 @@ func load(c *txn.Ctx, ref Ref) (*graph, error) {
 var (
 	logisticsText = regexp.MustCompile(`^(Wareneingang|Eingangsrechnung|Warenausgang|Faktura) ([0-9]+) zu (Bestellung|Kundenauftrag) (\S+)( \(.*\))?$`)
 	priceDiffText = regexp.MustCompile(`^Preisdifferenz aus Storno (\S+)$`)
-	paymentText   = regexp.MustCompile(`^(Zahlungseingang von Kunde|Zahlungsausgang an Lieferant) (\S+)$`)
-	clearingText  = regexp.MustCompile(`^Ausgleich (Faktura|Eingangsrechnung) ([0-9]+)( \(.*\))?$`)
+	paymentText   = regexp.MustCompile(`^(Zahlungseingang von Kunde|Zahlungsausgang an Lieferant|Anzahlung von Kunde|Anzahlung an Lieferant|Verrechnung Kunde|Verrechnung Lieferant|Verrechnung Anzahlung) (\S+)$`)
+	clearingText  = regexp.MustCompile(`^(Ausgleich|Skonto) (Faktura|Eingangsrechnung) ([0-9]+)( \(.*\))?$`)
 	reversalText  = regexp.MustCompile(`^Storno zu Beleg ([0-9]+/[0-9]{4})$`)
 )
 
@@ -350,7 +351,7 @@ func HeaderText(s string) string {
 		return txn.T("%s %s", txn.Label(m[1]), m[2])
 	}
 	if m := clearingText.FindStringSubmatch(s); m != nil {
-		return txn.T("Ausgleich %s %s", txn.Label(m[1]), m[2]) + m[3]
+		return txn.T("%s %s %s", txn.Label(m[1]), txn.Label(m[2]), m[3]) + m[4]
 	}
 	if m := priceDiffText.FindStringSubmatch(s); m != nil {
 		return txn.T("Preisdifferenz aus Storno %s", m[1])
@@ -523,18 +524,29 @@ func (g *graph) chain(c *txn.Ctx, s side, order uuid.UUID) error {
 	if _, err = pgx.ForEachRow(rows, []any{&l.from, &l.to}, func() error { links = append(links, l); return nil }); err != nil {
 		return err
 	}
-	// Zahlungen folgen der Rechnung, ihr Storno hängt an der Zahlung.
-	rows, err = c.Tx.Query(c, `SELECT DISTINCT v.id, p.gl_document_id, r.id
+	// Zahlungen folgen der Rechnung und einer verrechneten Anzahlung, ihr Storno hängt an der Zahlung.
+	rows, err = c.Tx.Query(c, `SELECT DISTINCT v.id, p.gl_document_id, r.id, a.gl_document_id
 		FROM invoice v JOIN payment_item pi ON pi.tenant_id = v.tenant_id AND pi.invoice_id = v.id
 		JOIN payment p ON p.tenant_id = pi.tenant_id AND p.id = pi.payment_id
 		LEFT JOIN gl_document r ON r.tenant_id = p.tenant_id AND r.reversal_of = p.gl_document_id
+		LEFT JOIN payment_advance pa ON pa.tenant_id = p.tenant_id AND pa.payment_id = p.id
+		LEFT JOIN payment a ON a.tenant_id = pa.tenant_id AND a.id = pa.advance_id
 		WHERE v.tenant_id = $1 AND v.`+s.orderCol+` = $2`, c.TenantID, order)
 	if err != nil {
 		return err
 	}
-	var reversal *uuid.UUID
-	if _, err = pgx.ForEachRow(rows, []any{&l.from, &l.to, &reversal}, func() error {
-		links, glIDs = append(links, l), append(glIDs, l.to)
+	var reversal, advance *uuid.UUID
+	if _, err = pgx.ForEachRow(rows, []any{&l.from, &l.to, &reversal, &advance}, func() error {
+		if !slices.Contains(links, l) { // mehrere Anzahlungen ergeben mehrere Zeilen
+			links = append(links, l)
+		}
+		glIDs = append(glIDs, l.to)
+		if advance != nil {
+			glIDs = append(glIDs, *advance)
+			if a := (link{*advance, l.to}); !slices.Contains(links, a) {
+				links = append(links, a)
+			}
+		}
 		if reversal != nil {
 			glIDs = append(glIDs, *reversal)
 		}

@@ -19,7 +19,13 @@
   "Teilweise geliefert": "Partially delivered",
   "Offen": "Open",
   "Preisdifferenz aus Storno %s": "Price difference from reversal %s",
-  "Ausgleich %s %s": "Clearing of %s %s",
   "Zahlungseingang von Kunde": "Incoming payment from customer",
-  "Zahlungsausgang an Lieferant": "Outgoing payment to vendor"
+  "Zahlungsausgang an Lieferant": "Outgoing payment to vendor",
+  "%s %s %s": "%s %s %s",
+  "Ausgleich": "Clearing of",
+  "Anzahlung von Kunde": "Down payment from customer",
+  "Anzahlung an Lieferant": "Down payment to vendor",
+  "Verrechnung Kunde": "Application customer",
+  "Verrechnung Lieferant": "Application vendor",
+  "Verrechnung Anzahlung": "Application of down payment"
 }
