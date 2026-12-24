@@ -7,7 +7,6 @@ Server in Go mit PostgreSQL, Client als Windows-App und im Browser, Oberfläche 
 
 > **Stand:** Version 0.2, in Entwicklung. Die Buchhaltung ist nicht geprüft oder zertifiziert, es fehlen unter anderem
 > Zahlungsausgleich, Periodensperre und Jahresabschluss. Offene Punkte: [docs/GAPS.md](docs/GAPS.md).
-> TALVIX ist ein Arbeitsname ohne abgeschlossene Markenprüfung und steht in keiner Verbindung zu SAP.
 
 ## Was es kann
 
