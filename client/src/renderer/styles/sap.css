@@ -207,7 +207,12 @@ textarea.sap-field.sap-mono { min-height: 112px; }
 
 /* ---------- Easy Access ---------- */
 .sap-body { flex: 1; display: flex; min-height: 0; }
-.sap-easyaccess { width: 280px; flex: none; overflow-y: auto; padding: var(--space-3) var(--space-2); border-right: 1px solid var(--line); }
+.sap-easyaccess { width: 280px; max-width: 60vw; flex: none; overflow-y: auto; padding: var(--space-3) var(--space-2); border-right: 1px solid var(--line); }
+/* Greifzone über der Trennlinie; nimmt selbst keinen Platz ein */
+.sap-ea-resize { position: relative; z-index: 1; flex: none; width: 7px; margin: 0 -5px 0 -2px; cursor: col-resize; touch-action: none; }
+.sap-ea-resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; }
+.sap-ea-resize:hover::after, .sap-ea-resize:active::after, .sap-ea-resize:focus-visible::after { background: var(--accent); }
+.sap-ea-resize:focus-visible { outline: none; }
 .sap-ea-title { padding: 0 var(--space-2) var(--space-2); font-size: var(--text-sm); color: var(--ink-muted); }
 .sap-tree-node-btn {
   display: flex;
@@ -609,7 +614,7 @@ textarea.sap-field.sap-mono { min-height: 112px; }
 /* ---------- Drucken: nur die aktuelle Maske, immer hell ---------- */
 @media print {
   :root, :root[data-theme] { color-scheme: light; }
-  .sap-system-strip, .sap-titlebar, .sap-menubar, .sap-toolbar, .sap-commandrow, .sap-tabs, .sap-easyaccess, .sap-fkeybar, .sap-statusbar,
+  .sap-system-strip, .sap-titlebar, .sap-menubar, .sap-toolbar, .sap-commandrow, .sap-tabs, .sap-easyaccess, .sap-ea-resize, .sap-fkeybar, .sap-statusbar,
   .sap-toasts, .sap-palette-backdrop, .sap-modal-backdrop, .sap-no-print, .sap-f4-btn, .sap-table-filter, .sap-table-actions { display: none !important; }
   /* Gesperrte Sitzung: Inhalt darf auch nicht über den Druck sichtbar werden */
   .sap-shell:has(.sap-lock-overlay) .sap-body { display: none !important; }

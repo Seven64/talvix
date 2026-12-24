@@ -5,7 +5,10 @@ import React, { useRef, useState } from 'react'
 import type { CatalogItem } from '@shared/types'
 import { tx, useT } from '../i18n'
 import { groupItems, isCode, stableCode, useCatalogStore, useFavorites } from '../stores/catalogStore'
+import { TREE_WIDTH, useUiStore } from '../stores/uiStore'
 import { Icon } from './Icon'
+
+const WIDTH_STEP = 10
 
 /** Ladezustand, Fehler oder leerer Katalog; null, wenn es Transaktionen gibt. */
 export function CatalogNote() {
@@ -30,6 +33,17 @@ export function EasyAccess({ activeCode, onStart }: { activeCode: string | null;
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [stop, setStop] = useState('')
   const box = useRef<HTMLElement>(null)
+  const treeWidth = useUiStore((s) => s.treeWidth)
+  const setTreeWidth = useUiStore((s) => s.setTreeWidth)
+  const drag = useRef<{ x: number; width: number } | null>(null)
+  const shownWidth = () => box.current!.getBoundingClientRect().width
+
+  const onResizeKey = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowLeft' ? -WIDTH_STEP : e.key === 'ArrowRight' ? WIDTH_STEP : 0
+    if (step === 0 || e.ctrlKey || e.altKey || e.metaKey) return
+    e.preventDefault()
+    setTreeWidth(shownWidth() + step)
+  }
 
   // Schlüssel ohne Text, damit der Zustand einen Sprachwechsel übersteht
   const folders = items.length === 0 ? [] : [
@@ -78,7 +92,8 @@ export function EasyAccess({ activeCode, onStart }: { activeCode: string | null;
   }
 
   return (
-    <aside className="sap-easyaccess" ref={box} onKeyDown={onKeyDown} aria-label={t('easyAccess')}>
+    <>
+    <aside className="sap-easyaccess" ref={box} style={treeWidth === null ? undefined : { width: treeWidth }} onKeyDown={onKeyDown} aria-label={t('easyAccess')}>
       <div className="sap-ea-title">{t('easyAccess')}</div>
       <CatalogNote />
       {folders.map((folder) => {
@@ -132,5 +147,29 @@ export function EasyAccess({ activeCode, onStart }: { activeCode: string | null;
         )
       })}
     </aside>
+    <div
+      className="sap-ea-resize"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t('resizeEasyAccess')}
+      aria-valuemin={TREE_WIDTH.min}
+      aria-valuemax={TREE_WIDTH.max}
+      aria-valuenow={treeWidth ?? 280}
+      title={t('resizeEasyAccess')}
+      tabIndex={0}
+      onKeyDown={onResizeKey}
+      onDoubleClick={() => setTreeWidth(null)}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        e.preventDefault() // sonst markiert das Ziehen Text
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = { x: e.clientX, width: shownWidth() }
+      }}
+      onPointerMove={(e) => {
+        if (drag.current && e.clientX !== drag.current.x) setTreeWidth(drag.current.width + e.clientX - drag.current.x)
+      }}
+      onLostPointerCapture={() => { drag.current = null }}
+    />
+    </>
   )
 }

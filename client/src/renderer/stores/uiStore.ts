@@ -47,6 +47,8 @@ interface UiState {
   rememberPassword: boolean
   /** Eingaben in Feldern merken und vorschlagen */
   fieldHistory: boolean
+  /** Breite von Easy Access in px; null = Standard */
+  treeWidth: number | null
   toasts: ToastItem[]
   /** Neueste zuerst */
   log: LogEntry[]
@@ -56,6 +58,7 @@ interface UiState {
   setAutoLockMinutes: (m: number) => void
   setRememberPassword: (v: boolean) => void
   setFieldHistory: (v: boolean) => void
+  setTreeWidth: (px: number | null) => void
   logMessage: (entry: Omit<LogEntry, 'id' | 'time'>) => void
   clearLog: () => void
   toast: (text: UiText, type?: ToastItem['type']) => void
@@ -65,9 +68,12 @@ interface UiState {
 /** Auswahl für Auto-Lock; 0 = aus */
 export const AUTO_LOCK_MINUTES = [0, 1, 5, 15]
 
+/** Grenzen für die Breite von Easy Access */
+export const TREE_WIDTH = { min: 180, max: 600 }
+
 export const UI_DEFAULTS = {
   theme: 'system' as ThemeMode, accent: DEFAULT_ACCENT, language: 'de' as UiLanguage,
-  autoLockMinutes: 0, rememberPassword: false, fieldHistory: true,
+  autoLockMinutes: 0, rememberPassword: false, fieldHistory: true, treeWidth: null as number | null,
 }
 
 /** Gespeichertes kann alt oder beschädigt sein: Übernommen wird nur, was gültig ist. */
@@ -83,6 +89,7 @@ function cleanSettings(saved: unknown): typeof UI_DEFAULTS {
     autoLockMinutes: pick('autoLockMinutes', (v) => AUTO_LOCK_MINUTES.includes(v as number)),
     rememberPassword: pick('rememberPassword', isFlag),
     fieldHistory: pick('fieldHistory', isFlag),
+    treeWidth: pick('treeWidth', (v) => typeof v === 'number' && v >= TREE_WIDTH.min && v <= TREE_WIDTH.max),
   }
 }
 
@@ -101,6 +108,7 @@ export const useUiStore = create<UiState>()(
       setAutoLockMinutes: (autoLockMinutes) => set({ autoLockMinutes }),
       setRememberPassword: (rememberPassword) => set({ rememberPassword }),
       setFieldHistory: (fieldHistory) => set({ fieldHistory }),
+      setTreeWidth: (px) => set({ treeWidth: px === null ? null : Math.round(Math.min(TREE_WIDTH.max, Math.max(TREE_WIDTH.min, px))) }),
       logMessage: (entry) => set((s) => {
         // Derselbe Fehler kann über zwei Wege gemeldet werden; einmal reicht.
         const last = s.log[0]
@@ -136,6 +144,7 @@ export const useUiStore = create<UiState>()(
         autoLockMinutes: s.autoLockMinutes,
         rememberPassword: s.rememberPassword,
         fieldHistory: s.fieldHistory,
+        treeWidth: s.treeWidth,
         toasts: [],
       }),
     },

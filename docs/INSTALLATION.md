@@ -152,14 +152,14 @@ beendet das Setup sie nach Rückfrage. Vorher offene Eingaben sichern.
 ### Stille Installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.2.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.2.1.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installiert ohne Fenster, eine laufende App im Zielordner wird ohne Rückfrage beendet.
 - `/currentuser` installiert für den eigenen, `/allusers` für alle Benutzer (als Administrator ausführen).
 - `/D=` legt den Zielordner fest: letzter Schalter, ohne Anführungszeichen. Einen eigenen, leeren Ordner angeben, in dem
   der Benutzer schreiben darf, denn die Deinstallation löscht den ganzen Ordner. Ohne `/D=` gilt der Standardordner.
-- MSI: `msiexec /i TALVIX-0.2.0.msi /qn` als Administrator.
+- MSI: `msiexec /i TALVIX-0.2.1.msi /qn` als Administrator.
 
 Getestet ist die stille Installation der EXE mit `/currentuser`. `/allusers` und die MSI sind gebaut, aber nicht erprobt.
 

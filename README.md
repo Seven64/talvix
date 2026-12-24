@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://github.com/Seven64/talvix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.2.0-0E7569" alt="Release 0.2.0"></a>
+  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.2.1-0E7569" alt="Release 0.2.1"></a>
   <img src="https://img.shields.io/badge/Status-in%20Entwicklung-FF6B4A" alt="Status: in Entwicklung">
   <img src="https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch%20%7C%20English-555555" alt="Oberfläche: Deutsch und Englisch">
 </p>

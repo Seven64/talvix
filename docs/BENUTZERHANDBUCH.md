@@ -1,6 +1,6 @@
 # Benutzerhandbuch TALVIX ERP
 
-**Stand:** 2026-12-24, Version 0.2.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
+**Stand:** 2026-12-24, Version 0.2.1. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
 
 **Wichtig:** TALVIX ist keine geprüfte Buchhaltung. Was fehlt, steht unter [Grenzen](#10-grenzen).
 
@@ -91,7 +91,7 @@ Die Liste liegt nur auf Ihrem Rechner. Wechseln Sie das System während einer Si
 | Symbolleiste | Zurück, Beenden, Abbrechen, Sichern, Drucken, Hilfe, Verwaltung |
 | Befehl | Transaktionen und Befehle eintippen |
 | Tabs | offene Transaktionen, erscheinen ab der ersten |
-| Easy Access | Favoriten und alle Transaktionen, für die Sie ein Recht haben; ein- und ausblenden über den Knopf rechts oben |
+| Easy Access | Favoriten und alle Transaktionen, für die Sie ein Recht haben; ein- und ausblenden über den Knopf rechts oben; Breite am rechten Rand ziehen, Doppelklick stellt sie zurück |
 | Arbeitsbereich | Maske mit Feldern, Tabellen und Meldungen |
 | Fußleiste der Maske | Funktionen der Maske, etwa „Buchen“ |
 | Statuszeile | links die letzte Meldung, rechts Mandant, Benutzer, System und Maske |
