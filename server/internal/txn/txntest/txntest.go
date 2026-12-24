@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -145,10 +146,15 @@ func (l locks) Release(ctx context.Context, k txn.LockKey) {
 	})
 }
 
+// missingMu: i18n.OnMissing gilt für den ganzen Prozess, Dialoge laufen auch parallel.
+var missingMu sync.Mutex
+
 // german liefert die Maske auf Deutsch und verlangt, dass jeder feste Text auch
 // eine englische Übersetzung hat.
 func (e *Env) german(s *txn.Screen) *txn.Screen {
 	e.T.Helper()
+	missingMu.Lock()
+	defer missingMu.Unlock()
 	i18n.OnMissing = func(key string) {
 		if e.Untranslated {
 			return

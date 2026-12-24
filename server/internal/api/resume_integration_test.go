@@ -130,6 +130,11 @@ func TestIntegrationWSFortsetzen(t *testing.T) {
 
 func TestIntegrationWSParkenEndet(t *testing.T) {
 	e := newEnv(t)
+	setGrace := func(d time.Duration) {
+		e.srv.wsServer.txnMu.Lock()
+		defer e.srv.wsServer.txnMu.Unlock()
+		e.srv.wsServer.parkGrace = d
+	}
 	token := e.login("admin", testPassword)
 	open := func() (*wsClient, any) {
 		c := e.dialToken(token)
@@ -145,13 +150,13 @@ func TestIntegrationWSParkenEndet(t *testing.T) {
 	e.waitLocks(0, "Fenster geschlossen")
 
 	c, id := open()
-	e.srv.wsServer.parkGrace = 100 * time.Millisecond
+	setGrace(100 * time.Millisecond)
 	c.Close()
 	e.waitLocks(0, "Frist abgelaufen")
 	if _, missing := e.dialToken(token).resume(id); len(missing) != 1 {
 		t.Fatal("abgelaufene Transaktion fortgesetzt")
 	}
-	e.srv.wsServer.parkGrace = time.Minute
+	setGrace(time.Minute)
 
 	// Höchstmenge je Benutzer: Die älteste weicht, ihre Sperre wird mitgezählt.
 	for range 2 {
