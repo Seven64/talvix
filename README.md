@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://github.com/Seven64/talvix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.2.1-0E7569" alt="Release 0.2.1"></a>
+  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.3.0-0E7569" alt="Release 0.3.0"></a>
   <img src="https://img.shields.io/badge/Status-in%20Entwicklung-FF6B4A" alt="Status: in Entwicklung">
   <img src="https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch%20%7C%20English-555555" alt="Oberfläche: Deutsch und Englisch">
 </p>
@@ -22,7 +22,7 @@ Transaktionscodes und Tastatur, als Windows-App oder im Browser. Der Server läu
 ![Startseite von TALVIX](docs/images/startseite.png)
 
 > [!IMPORTANT]
-> Version 0.2, in Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
+> Version 0.3, in Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
 > Vor dem Einsatz lesen: [fachliche Grenzen](docs/BENUTZERHANDBUCH.md#10-grenzen) und
 > [Grenzen im Betrieb](docs/RUNBOOK.md#9-bekannte-grenzen).
 

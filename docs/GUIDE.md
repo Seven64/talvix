@@ -1,6 +1,6 @@
 # Schnellstart: vom Anmelden bis zur gebuchten Rechnung
 
-**Stand:** 2026-12-24, Version 0.2.1. Dauer: etwa 10 Minuten. Alles Weitere steht im [Benutzerhandbuch](BENUTZERHANDBUCH.md).
+**Stand:** 2026-12-24, Version 0.3.0. Dauer: etwa 10 Minuten. Alles Weitere steht im [Benutzerhandbuch](BENUTZERHANDBUCH.md).
 
 Sie kaufen 100 Schrauben für 2,50 EUR ein, verkaufen 40 davon für 4,00 EUR und sehen am Ende die Buchungen.
 Bitte in einem Testmandanten üben: Gebuchte Belege lassen sich nicht löschen, nur stornieren.
