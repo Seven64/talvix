@@ -24,7 +24,7 @@ import (
 
 const (
 	maxRows     = 500
-	maxFieldLen = 4000
+	maxFieldLen = 4000 // ohne Angabe am Feld
 	maxHelpRows = 100
 	maxDecimals = 6 // ohne Angabe am Feld; die genaue Prüfung macht das Programm
 )
@@ -290,7 +290,7 @@ func validValue(label, v, typ string, maxLen, decimals int) error {
 }
 
 func validText(label, v string, maxLen int) error {
-	if maxLen <= 0 || maxLen > maxFieldLen {
+	if maxLen <= 0 {
 		maxLen = maxFieldLen
 	}
 	if !utf8.ValidString(v) || strings.ContainsRune(v, 0) {
@@ -392,7 +392,7 @@ func (r *Run) echo(raw RawInput, ue *UserError) *Screen {
 	s := *r.last
 	s.Fields = append([]Field{}, r.last.Fields...)
 	for i, f := range s.Fields {
-		if v, sent := raw.Fields[f.Name]; sent && !f.ReadOnly && validText("", v, 0) == nil {
+		if v, sent := raw.Fields[f.Name]; sent && !f.ReadOnly && validText("", v, max(f.Length, maxFieldLen)) == nil {
 			s.Fields[i].Value = v
 		}
 		if f.Secret {

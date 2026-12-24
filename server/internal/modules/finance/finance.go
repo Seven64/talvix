@@ -1,6 +1,7 @@
 // Package finance enthält die Sachbuchhaltung: Belege erfassen (FB50), Salden,
 // Einzelposten, Beleganzeige und Storno (FBL3N), Zahlungen mit Ausgleich offener
-// Rechnungen (F-28, F-53), offene Posten (FBL5N, FBL1N) und Buchungsperioden (OB52).
+// Rechnungen (F-28, F-53), offene Posten (FBL5N, FBL1N), Mahnungen (F150),
+// Kontoauszüge (FF_5) und Buchungsperioden (OB52).
 package finance
 
 import (
@@ -35,6 +36,8 @@ func Register(r *txn.Registry) {
 	r.Program("FB50", func() txn.Program { return &entry{} })
 	r.Program("FBL3N", func() txn.Program { return &balances{} })
 	r.Program("OB52", func() txn.Program { return &periods{} })
+	r.Program("F150", func() txn.Program { return &dunning{} })
+	r.Program("FF_5", func() txn.Program { return &bank{} })
 	for _, k := range []*payKind{incoming, outgoing} {
 		r.Program(k.code, func() txn.Program { return &payment{k: k} })
 		r.Program(k.list, func() txn.Program { return &openItems{k: k} })

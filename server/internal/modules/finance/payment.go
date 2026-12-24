@@ -220,6 +220,10 @@ type payment struct {
 	items    []openItem // wie angezeigt
 	advances []advance
 	more     bool // Liste gekürzt
+
+	// bank ist der Kontoumsatz, den die Zahlung bucht (FF_5), sonst nil. Betrag
+	// und Geldkonto stehen damit fest.
+	bank *bankLine
 }
 
 func (p *payment) Start(c *txn.Ctx) (*txn.Screen, error) {
@@ -310,11 +314,14 @@ func (p *payment) payScreen(f map[string]string, a allocation) *txn.Screen {
 		show("partner_name", "Name", txn.Char, p.partner.Name),
 		show("currency", "Währung", txn.Char, p.currency),
 		txn.Field{Name: "posting_date", Label: "Buchungsdatum", Type: txn.Date, Required: true, Value: f["posting_date"]},
-		txn.Field{Name: "account", Label: "Geldkonto", Type: txn.Numc, Length: 10, Help: helpMoney, Value: f["account"]},
+		txn.Field{Name: "account", Label: "Geldkonto", Type: txn.Numc, Length: 10, Help: helpMoney, Value: f["account"], ReadOnly: p.bank != nil},
 		txn.Field{Name: "reference", Label: "Referenz", Type: txn.Char, Length: 30, Value: f["reference"]},
 		txn.Field{Name: "advance", Label: "Anzahlung (ohne Rechnung)", Type: txn.Dec, Decimals: 2, Length: 17, Value: amountOrEmpty(a.advance)},
 		show("total", "Zahlbetrag", txn.Dec, money(a.cash())),
 	)
+	if p.bank != nil {
+		s.Add(show("bank_amount", "Kontoumsatz", txn.Dec, money(p.k.sign*p.bank.Amount)))
+	}
 	if len(p.items) > 0 {
 		t := txn.Table{Name: "items", Title: "Offene Rechnungen", Editable: true, FixedRows: true, Rows: [][]string{}, Columns: []txn.Column{
 			{Field: "number", Header: "Rechnung", Type: txn.Char, Width: 110},
@@ -409,11 +416,22 @@ func (p *payment) payInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 				s.Msg("W", "Rechnung %s: Skonto %s ist höher als das vereinbarte Skonto %s", o.Number, money(a.discount[i]), money(offer))
 			}
 		}
+		if p.bank != nil && cash != p.k.sign*p.bank.Amount {
+			s.Msg("W", "Zahlbetrag %s und Kontoumsatz %s sind verschieden", money(cash), money(p.k.sign*p.bank.Amount))
+		}
 		return s.Msg("I", "Eingaben geprüft, noch nicht gebucht"), nil
+	}
+	if p.bank != nil && cash != p.k.sign*p.bank.Amount {
+		return nil, txn.Errorf("Zahlbetrag %s und Kontoumsatz %s sind verschieden", money(cash), money(p.k.sign*p.bank.Amount))
 	}
 	b, err := p.book(c, date, bank, in.Get("reference"), a)
 	if err != nil {
 		return nil, err
+	}
+	if p.bank != nil {
+		if err := linkBank(c, p.bank, b.id); err != nil {
+			return nil, err
+		}
 	}
 	currency := p.currency
 	s := p.reset()

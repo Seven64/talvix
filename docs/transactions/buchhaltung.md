@@ -10,6 +10,8 @@
 | `F-53` | Zahlungsausgang buchen | offene Eingangsrechnungen eines Lieferanten ausgleichen, Skonto, Anzahlungen |
 | `FBL5N` | Offene Posten Kunden | offene Fakturen und Anzahlungen zum Stichtag, mit Fälligkeit |
 | `FBL1N` | Offene Posten Lieferanten | dasselbe für Eingangsrechnungen |
+| `F150` | Mahnlauf | überfällige Fakturen mahnen, Mahnungen anzeigen und drucken |
+| `FF_5` | Kontoauszug einlesen | CAMT.053 einlesen, Umsätze Rechnungen zuordnen und buchen |
 | `BP` | Geschäftspartner pflegen | Kunden und Lieferanten ändern, sperren, Zahlungsbedingungen |
 | `OB52` | Buchungsperioden pflegen | Monate für Buchungen sperren und öffnen |
 
@@ -146,6 +148,32 @@ Zahlungen und Stornos nach dem Stichtag bleiben außer Betracht. „Auch ausgegl
 - Eine Zahlung wird in `FBL3N` storniert wie jeder andere Beleg. Danach sind die Rechnungen wieder offen.
 - Eine Rechnung mit wirksamer Zahlung lässt sich nicht stornieren. Zuerst die Zahlung stornieren.
 
+## F150: Mahnlauf
+
+1. Mahndatum und Mindestabstand prüfen (Vorgabe heute, 14 Tage), bei Bedarf einen Kunden angeben, „Vorschlag erstellen“.
+2. Je Kunde und Währung entsteht ein Vorschlag, darunter stehen die überfälligen Rechnungen. „Mahnen“ auf „Nein“ lässt einen Kunden aus.
+3. „Mahnungen erstellen“ speichert die Briefe. Doppelklick öffnet einen Brief, „Drucken“ in der Symbolleiste druckt ihn.
+
+- Jede Rechnung steigt je Mahnung eine Stufe: Zahlungserinnerung, 2. Mahnung, letzte Mahnung. Der Brief trägt die höchste Stufe
+  seiner Rechnungen. Danach wird die Rechnung nicht erneut gemahnt.
+- Vor Ablauf des Mindestabstands erscheint eine gemahnte Rechnung nicht im Vorschlag.
+- Hat sich seit dem Vorschlag etwas geändert, etwa durch eine Zahlung, wird der Lauf abgelehnt.
+- Mahnungen sind unveränderlich. „Mahnungen anzeigen“ listet frühere. Der Brief ist immer deutsch und setzt eine Frist von 10 Tagen.
+- Offene Anzahlungen werden nicht abgezogen: vorher in `F-28` verrechnen.
+
+## FF_5: Kontoauszug einlesen
+
+1. Die CAMT.053-Datei (XML) der Bank mit einem Texteditor öffnen, alles kopieren und in das Feld einfügen.
+2. Geldkonto wählen, „Einlesen“. Die IBAN wird diesem Konto fest zugeordnet; berichtigen lässt sich das, bis darüber gebucht ist.
+3. Umsatz per Doppelklick öffnen, Partner prüfen, „Zuordnen“. Die Zahlungsmaske von `F-28` oder `F-53` erscheint vorbelegt.
+4. Verteilung prüfen, „Buchen“. Erst jetzt entsteht ein Beleg. Zahlbetrag und Kontoumsatz müssen übereinstimmen.
+
+- Vorgeschlagen werden offene Rechnungen, deren Nummer im Verwendungszweck steht, bei Lieferanten auch deren Rechnungsnummer
+  ab 4 Zeichen. Passt der Betrag mit Skonto genau, wird es angesetzt; ein Mehrbetrag wird Anzahlung.
+- Erneutes Einlesen legt vorhandene Umsätze nicht noch einmal an. Vorgemerkte Umsätze werden übersprungen.
+- Gebühren und Umbuchungen: mit `FB50` buchen und den Umsatz „Ohne Zahlung erledigen“.
+- Wird die Zahlung in `FBL3N` storniert, ist der Umsatz wieder offen.
+
 ## OB52: Buchungsperioden
 
 Eine Periode ist ein Kalendermonat des Buchungsdatums. Ohne Eintrag ist sie offen.
@@ -173,6 +201,9 @@ jede Änderung steht im Audit-Protokoll. Das Recht für `OB52` sollten nur wenig
 | Buchungsperiode … ist gesperrt | Buchungsdatum in einer offenen Periode wählen oder die Periode in `OB52` öffnen lassen |
 | Zahlung … ist höher als der offene Betrag … | Betrag senken; den Mehrbetrag als Anzahlung eintragen |
 | Konto … ist kein Geldkonto | Bank- oder Kassenkonto (Aktiva) wählen, nicht das Forderungskonto |
+| Der Text ist kein gültiger CAMT.053-Kontoauszug | Datei vollständig kopieren; über 400.000 Zeichen einen kürzeren Zeitraum abrufen |
+| Zahlbetrag … und Kontoumsatz … sind verschieden | Beträge anpassen oder den Rest als Anzahlung eintragen |
+| Die offenen Rechnungen von Kunde … haben sich geändert | zurückgehen, Mahnvorschlag neu erstellen |
 | Skonto … ist höher als das vereinbarte Skonto … | nur ein Hinweis: Betrag prüfen, Buchen bleibt möglich |
 | Die Anzahlung ist mit Beleg … verrechnet | zuerst den genannten Beleg in `FBL3N` stornieren |
 | … wurde inzwischen geändert | Partner in `BP` neu öffnen und Änderung wiederholen |
@@ -190,6 +221,9 @@ jede Änderung steht im Audit-Protokoll. Das Recht für `OB52` sollten nur wenig
 | Stornieren, auch von Zahlungen | `FBL3N` und `FB50` |
 | Zahlungseingang, Zahlungsausgang | `F-28`, `F-53` |
 | Offene Posten Kunden, Lieferanten | `FBL5N`, `FBL1N` |
+| Mahnen, Mahnungen anzeigen | `F150` |
+| Kontoauszug einlesen, Umsätze sehen und erledigen | `FF_5` |
+| Umsätze zuordnen und buchen | `FF_5` und `F-28` bzw. `F-53` |
 | Partner ändern und sperren | `BP` |
 | Buchungsperioden sperren und öffnen | `OB52` |
 
@@ -202,7 +236,10 @@ Ohne Recht für `FB50` wird „Stornieren“ nicht angeboten. Buchungen, Stornos
   Anzahlungsrechnung von Hand zu erfassen, etwa mit `FB50`, und bei der Schlussrechnung zurückzunehmen.
 - Ein Partner hat genau eine Skontostufe. Eine Anzahlung lässt sich nicht an eine bestimmte Rechnung oder einen Auftrag binden.
 - Rückzahlung einer Anzahlung: als Storno in `FBL3N`; eine Teilrückzahlung ist nicht vorgesehen.
-- Keine Mahnung, kein Bankimport und keine Zahlungsdatei.
+- Mahnungen: keine Gebühren und Verzugszinsen, kein Versand, keine Mahnsperre, keine Rücknahme, fester deutscher Text.
+- Kontoauszug: nur CAMT.053, höchstens 400.000 Zeichen und ein Konto je Einlesen, keine Anbindung an die Bank. Je Umsatz ein Partner.
+  Nennt die Bank keine eigene Referenz, gelten zwei völlig gleiche Umsätze eines Tages aus **verschiedenen** Dateien als einer.
+- Keine Zahlungsdatei.
 - Perioden sperren nur ganze Monate für alle; keine Sonderperioden und keine Sperre je Kontenart.
 - Kein Jahresabschluss: Auch Ertrags- und Aufwandskonten tragen ihren Saldo in das Folgejahr weiter.
 - Keine Steuerautomatik in `FB50`: Vorsteuer und Umsatzsteuer sind als eigene Positionen zu erfassen.

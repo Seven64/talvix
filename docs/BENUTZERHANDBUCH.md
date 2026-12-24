@@ -463,6 +463,23 @@ wieder offen. Bezahlte Rechnungen lassen sich erst danach stornieren.
 | Die Anzahlung ist mit Beleg … verrechnet | zuerst den genannten Beleg stornieren |
 | Rechnung … wurde inzwischen bezahlt oder storniert | zurückgehen und neu öffnen |
 
+### Mahnlauf: `F150`
+
+**Zweck:** Kunden an überfällige Rechnungen erinnern. „Vorschlag erstellen“, Kunden bei Bedarf auf „Nein“ stellen, „Mahnungen
+erstellen“. Doppelklick öffnet den Brief, „Drucken“ druckt ihn. Details: [buchhaltung.md](transactions/buchhaltung.md#f150-mahnlauf).
+
+TALVIX bucht keine Mahngebühren oder Zinsen und versendet nichts.
+
+### Kontoauszug einlesen: `FF_5`
+
+**Zweck:** Zahlungen aus dem Kontoauszug der Bank buchen. Details: [buchhaltung.md](transactions/buchhaltung.md#ff_5-kontoauszug-einlesen).
+
+1. CAMT.053-Datei (XML) im Texteditor öffnen, alles kopieren, einfügen, „Einlesen“.
+2. Umsatz per Doppelklick öffnen, Partner prüfen, „Zuordnen“.
+3. Vorschlag prüfen, „Buchen“. Ohne diese Bestätigung wird nichts gebucht.
+
+Umsätze ohne Rechnung, etwa Gebühren, mit `FB50` buchen und „Ohne Zahlung erledigen“ wählen.
+
 ### Buchungsperioden: `OB52`
 
 **Zweck:** abgeschlossene Monate vor weiteren Buchungen schützen. Geschäftsjahr eingeben, `Enter`, Status je Monat auf
@@ -628,7 +645,8 @@ die letzten Fehlercodes mit Uhrzeit. Nicht enthalten sind Passwörter, Benutzern
 TALVIX bildet die Kette vom Auftrag bis zur bezahlten Rechnung ab und ersetzt **keine geprüfte Buchhaltung**. Eine Aussage zur
 GoBD-Konformität gibt es nicht. Klären Sie den Einsatz mit Ihrer Steuerberatung. Es fehlen:
 
-- Umsatzsteuer auf Anzahlungen, mehrere Skontostufen, Mahnungen und Bankimport
+- Umsatzsteuer auf Anzahlungen, mehrere Skontostufen, Mahngebühren, Verzugszinsen und Zahlungsdateien
+- Direkte Anbindung an die Bank; Kontoauszüge werden als CAMT.053 eingefügt
 - Jahresabschluss
 - Freigaben, Inventur, Lagerorte und Chargen
 - Umrechnung von Einheiten und Währungen
