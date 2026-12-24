@@ -44,6 +44,13 @@ export default tseslint.config(
     },
   },
   {
+    // Node-Skripte für E2E-Tests und Live-Entwicklung
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: Object.fromEntries(['Buffer', 'URL', 'WebSocket', 'clearTimeout', 'console', 'fetch', 'process', 'setTimeout'].map((n) => [n, 'readonly'])),
+    },
+  },
+  {
     ignores: ['dist/', 'node_modules/', '*.config.*', '*.d.ts'],
   }
 )
