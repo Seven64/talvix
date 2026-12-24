@@ -306,7 +306,43 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
     await js(`[...document.querySelectorAll('.sap-tree-folder')].filter((b) => b.getAttribute('aria-expanded') === 'false').forEach((b) => b.click())`)
     const codes = [...new Set(await js(`[...document.querySelectorAll('.sap-tree-leaf .sap-tree-code')].map((e) => e.innerText)`))]
     await language('en')
-    const start = await leftovers(); check(`Startseite ohne deutsche Texte${start && ': ' + start}`, !start); await shot('Start-EN'); await language('de')
+    const start = await leftovers(); check(`Startseite ohne deutsche Texte${start && ': ' + start}`, !start); await shot('Start-EN')
+    // Alle Menüs samt Dialogen, ihren Reitern und der Verwaltung
+    const clean = async (where) => { const rest = await leftovers(); check(`${where} ohne deutsche Texte${rest && ': ' + rest}`, !rest) }
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const modal = `[...document.querySelectorAll('[aria-modal="true"]')].at(-1)`
+    const tabs = async (where, scope) => {
+      const all = `[...(${scope})?.querySelectorAll('.sap-admin-nav button') ?? []]`
+      for (let i = 0; i < await js(`${all}.length`); i++) {
+        const name = await js(`${all}[${i}].innerText`)
+        await js(`${all}[${i}].click()`); await wait(400)
+        await clean(`${where} ${name}`)
+      }
+    }
+    const menuButtons = `[...document.querySelectorAll('.sap-menubar .sap-menu-item')]`
+    for (let m = 0; m < await js(`${menuButtons}.length`); m++) {
+      await js(`${menuButtons}[${m}].click()`); await wait(100)
+      const top = await js(`${menuButtons}[${m}].innerText`)
+      await clean(`Menü ${top}`)
+      const items = await js(`[...document.querySelectorAll('.sap-menu-dropdown button')].map((b) => b.disabled ? '' : b.querySelector('span').innerText)`)
+      await js(`${menuButtons}[${m}].click()`)
+      for (const [i, item] of items.entries()) {
+        // Abmelden, Darstellung, Sprache und Favoriten prüfen eigene Tests
+        if (!item || /^(Log|Theme|Appearance|Language|Easy|Show|Hide|Toggle|Create|Change p?u|Maintain)/.test(item) && !/password/i.test(item)) continue
+        await js(`${menuButtons}[${m}].click()`); await wait(100)
+        await js(`document.querySelectorAll('.sap-menu-dropdown button')[${i}].click()`); await wait(400)
+        await clean(`${top} → ${item}`)
+        if (await js(`!!${modal}`)) {
+          await shot(`Dialog-${item.replace(/\W+/g, '-')}-EN`)
+          await press('Escape', 27); await need(`Dialog ${item} schließt nicht`, `!${modal}`)
+        } else if (/^Administration/.test(item)) {
+          await tabs('Verwaltung', `document`); await shot('Verwaltung-EN')
+          await js(`${menuButtons}[${m}].click()`); await wait(100)
+          await js(`document.querySelectorAll('.sap-menu-dropdown button')[${i}].click()`)
+        }
+      }
+    }
+    await language('de')
     for (const c of codes) {
       await menu(c)
       const before = await title()
