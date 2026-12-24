@@ -36,7 +36,7 @@ describe('DateInput', () => {
 
   it('Platzhalter, Kalender und Hinweis folgen der Sprache', () => {
     expect(input().placeholder).toBe('TT.MM.JJJJ')
-    act(() => button('Kalender öffnen (Alt+Pfeil unten)').click())
+    act(() => button('Kalender öffnen (F4)').click())
     expect(host.querySelector('.sap-calendar strong')!.textContent).toBe('Januar 2026')
     act(() => useUiStore.getState().setLanguage('en'))
     expect(input().placeholder).toBe('DD.MM.YYYY')
@@ -44,7 +44,7 @@ describe('DateInput', () => {
   })
 
   it('Monatswechsel bleibt im Monat, Auswahl meldet JJJJMMTT', () => {
-    act(() => button('Kalender öffnen (Alt+Pfeil unten)').click())
+    act(() => button('Kalender öffnen (F4)').click())
     act(() => button('Nächster Monat').click())
     act(() => host.querySelector<HTMLButtonElement>('.sap-calendar [tabindex="0"]')!.click())
     expect(last).toBe('20260228')

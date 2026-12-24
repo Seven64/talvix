@@ -20,5 +20,5 @@
     },
     "composite": true
   },
-  "include": ["src/main", "vite.config.main.ts", "vite.config.ts"]
+  "include": ["src/main", "src/shared/diagnostics.ts", "vite.config.main.ts", "vite.config.ts"]
 }

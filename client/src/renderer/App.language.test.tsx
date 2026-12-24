@@ -10,7 +10,7 @@ import { useUiStore } from './stores/uiStore'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/services/websocket', () => ({
-  getWebSocketService: () => ({ request, notify: () => {}, onEvent: () => () => {}, onError: () => () => {} }),
+  getWebSocketService: () => ({ request, notify: () => {}, onEvent: () => () => {}, onError: () => () => {}, onConnect: () => () => {} }),
 }))
 
 let root: Root
@@ -65,6 +65,10 @@ describe('Sprachumschaltung', () => {
       if (op === 'session.language') serverLanguage = payload.language
       if (op === 'txn.start') return { txn_id: `t${++started}`, screen: screenIn(serverLanguage) }
       if (op === 'screen.render') return screenIn(serverLanguage)
+      if (op === 'txn.catalog') {
+        const say = (de: string, en: string) => (serverLanguage === 'de' ? de : en)
+        return { familiar: true, items: [{ code: 'ME21N', alias: 'MM.PUR.010', title: say('Bestellung anlegen', 'Create purchase order'), group: say('Einkauf', 'Purchasing') }] }
+      }
       return {}
     })
     store().clearTransaction()
@@ -90,11 +94,11 @@ describe('Sprachumschaltung', () => {
     expect(text()).toContain('Transaktion finden')
     expect(text()).toContain('Debug-Modus ist')
     await switchTo('en')
-    for (const english of ['Find a transaction', 'Logistics', 'Create purchase order', 'Log Off', 'Debug mode is not enabled', 'Please wait']) {
+    for (const english of ['Find a transaction', 'Purchasing', 'Create purchase order', 'Log Off', 'Debug mode is not enabled', 'Please wait']) {
       expect(text()).toContain(english)
     }
     expect(text()).not.toMatch(/Bestellung|Abmelden|Favoriten|Debug-Modus|Bitte|[äöüß]/)
-    expect($('#command-field').placeholder).toBe('Action code, e.g. ME21N or /NEX')
+    expect($('#command-field').placeholder).toBe('Action code, e.g. ME21N or /oVA01')
     expect(document.documentElement.lang).toBe('en')
     expect(setLanguage).toHaveBeenLastCalledWith('en')
     await switchTo('de')
@@ -134,7 +138,7 @@ describe('Sprachumschaltung', () => {
     act(() => store().updateTable('items', (rows) => [...rows.slice(1), ['3', '']])) // Zeile 1 entfernt, neue angehängt
     $('#command-field').focus()
     await switchTo('en')
-    expect(request.mock.calls.map(([op, payload]) => [op, payload]).slice(2)).toEqual([
+    expect(request.mock.calls.filter(([op]) => op !== 'txn.catalog').slice(2)).toEqual([
       ['session.language', { language: 'en' }], ['screen.render', { txn_id: 't1' }], ['screen.render', { txn_id: 't2' }],
     ])
     expect(store()).toMatchObject({

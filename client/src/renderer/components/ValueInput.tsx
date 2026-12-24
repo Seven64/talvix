@@ -3,6 +3,7 @@
 import React from 'react'
 import type { ValueOption } from '@shared/types'
 import { useT } from '../i18n'
+import { matches } from '../shortcuts'
 import { asText, displayText, isNumeric } from './format'
 import { DateInput } from './DateInput'
 import { NumberInput } from './NumberInput'
@@ -10,6 +11,7 @@ import { NumberInput } from './NumberInput'
 interface ValueInputProps extends React.AriaAttributes {
   id: string
   name?: string
+  role?: React.AriaRole
   type: string
   value: unknown
   options?: ValueOption[]
@@ -36,10 +38,10 @@ export const ValueInput: React.FC<ValueInputProps> = ({
   const multiline = MULTILINE.includes(type)
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'F4' && onHelp && !readOnly) {
+    if (matches('valueHelp', e) && onHelp && !readOnly) {
       e.preventDefault()
       onHelp()
-    } else if (e.key === 'Enter' && !multiline && !e.nativeEvent.isComposing) {
+    } else if (matches('check', e) && !multiline && !e.nativeEvent.isComposing) {
       e.preventDefault()
       onEnter?.()
     }

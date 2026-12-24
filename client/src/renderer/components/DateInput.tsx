@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useUiStore } from '../stores/uiStore'
 import { useT } from '../i18n'
+import { matches } from '../shortcuts'
 import { asText, dateText, filterDate, isoDate, realDate } from './format'
 import { Icon } from './Icon'
 
@@ -97,7 +98,7 @@ export const DateInput: React.FC<DateInputProps> = ({ value, onChange, readOnly,
           onChange(realDate(date) ? date.replace(/-/g, '') : next)
         }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' && e.altKey && !readOnly) { e.preventDefault(); open() } else onKeyDown?.(e)
+          if (((e.key === 'ArrowDown' && e.altKey) || matches('valueHelp', e)) && !readOnly) { e.preventDefault(); open() } else onKeyDown?.(e)
         }}
       />
       {!readOnly && (

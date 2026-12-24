@@ -2,6 +2,13 @@
 import { UiError } from '../i18n'
 import { useUiStore } from '../stores/uiStore'
 
+/** Vom Server gemeldeter Fehler mit seinem Code (Vertrag, siehe docs/PROTOCOL.md). */
+export class ServerError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message)
+  }
+}
+
 export async function apiFetch(url: string, init: RequestInit & { headers?: Record<string, string> } = {}): Promise<Response> {
   try {
     return await fetch(url, { ...init, headers: { ...init.headers, 'Accept-Language': useUiStore.getState().language } })

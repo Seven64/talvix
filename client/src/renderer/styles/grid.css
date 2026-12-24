@@ -1,0 +1,97 @@
+/* Tabellenwerkzeuge: ergänzt „Tabellen“ in sap.css. Farben und Abstände nur über theme.css. */
+
+/* ---------- Kopf mit Werkzeugleiste ---------- */
+.sap-grid-head { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control); padding-bottom: var(--space-1); }
+.sap-grid-head .sap-table-title { padding-bottom: 0; }
+.sap-grid-info { font-size: var(--text-sm); color: var(--ink-muted); }
+.sap-grid-tools { display: flex; align-items: center; margin-left: auto; color: var(--ink-muted); }
+.sap-grid-tools .sap-f4-btn:hover, .sap-grid-tools .sap-f4-btn[aria-pressed="true"], .sap-grid-tools .sap-f4-btn[aria-expanded="true"] { background: var(--sunken); color: var(--ink); }
+
+/* ---------- Tabelle ---------- */
+.sap-table.sap-grid thead { z-index: 2; }
+/* Mehrere Summenzeilen kleben gemeinsam unten, nicht jede für sich. */
+.sap-table.sap-grid tfoot { position: sticky; bottom: 0; z-index: 2; }
+.sap-table.sap-grid tfoot td { position: static; border-top: none; }
+.sap-table.sap-grid tfoot tr:first-child td { border-top: 1px solid var(--line); }
+/* Feste Zeilenhöhe für Listen: Die Fensterung rechnet mit GRID_ROW (28 px) aus TableControl.tsx. */
+.sap-table.sap-grid-list tbody td { height: 28px; padding-top: 0; padding-bottom: 0; line-height: 19px; }
+.sap-table.sap-grid-list tbody .sap-table-empty { height: auto; padding: var(--space-5); }
+.sap-table.sap-grid tbody .sap-grid-gap td { height: auto; padding: 0; border: none; background: none; }
+.sap-table.sap-grid tbody tr:focus td { background: var(--accent-soft); }
+
+.sap-table.sap-grid .sap-grid-fixed { position: sticky; z-index: 1; }
+.sap-grid tbody td.sap-grid-fixed { background: var(--surface); }
+.sap-table.sap-grid .sap-grid-fixed-last { border-right: 1px solid var(--line); }
+.sap-table.sap-grid tfoot td.sap-grid-fixed { position: sticky; }
+
+.sap-grid th[data-drop="true"] { background: var(--accent-soft); }
+.sap-grid .sap-table-sort { max-width: 100%; padding: 0; }
+.sap-grid .sap-table-sort > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.sap-grid-level { font-weight: 400; color: var(--ink-muted); }
+.sap-grid .sap-table-resize { width: 6px; }
+.sap-table-filter .sap-grid-filter { display: block; width: 100%; color: var(--ink-muted); text-align: inherit; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.sap-table-filter .sap-grid-filter[data-active="true"] { color: var(--ink); font-weight: 600; }
+
+.sap-table.sap-grid .sap-grid-group td { background: var(--bg); font-weight: 600; }
+/* overflow: sonst klebt die Beschriftung beim waagerechten Scrollen nicht links. */
+.sap-table.sap-grid .sap-grid-group td { overflow: visible; }
+.sap-grid-group button { position: sticky; left: var(--space-2); display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: none; background: transparent; font-weight: inherit; cursor: pointer; }
+.sap-grid-count { font-weight: 400; color: var(--ink-muted); }
+.sap-table.sap-grid .sap-grid-subtotal td { background: var(--bg); font-weight: 600; }
+
+/* „Summe“ darf aus einer schmalen Spalte in die leere daneben ragen. */
+.sap-table.sap-grid td.sap-grid-total { overflow: visible; }
+
+/* ---------- Blockauswahl ---------- */
+.sap-grid-block tbody { cursor: cell; user-select: none; }
+.sap-grid-block tbody :is(input, select, textarea) { pointer-events: none; }
+.sap-table.sap-grid.sap-grid-block tbody tr.sap-table-pickable:hover td:not([aria-selected="true"]) { background: var(--surface); }
+.sap-table.sap-grid.sap-grid-block tbody tr td[aria-selected="true"] { background: var(--accent-soft); }
+.sap-table.sap-grid.sap-grid-block tbody tr:focus-within td:not([aria-selected="true"]) { background: var(--surface); }
+.sap-grid-block tbody td:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ---------- Menü und Dialoge ---------- */
+.sap-grid-menu { position: fixed; max-height: calc(100vh - 2 * var(--space-2)); overflow: auto; }
+.sap-grid-menu button { justify-content: flex-start; gap: var(--space-2); }
+.sap-grid-menu button:focus { background: var(--sunken); outline-offset: -2px; }
+.sap-grid-menu button > span:only-child { padding-left: var(--space-4); }
+.sap-grid-menu hr { margin: var(--space-1) 0; border: none; border-top: 1px solid var(--line); }
+
+.sap-modal:has(.sap-grid-columns) { width: 600px; }
+.sap-grid-dialog { max-height: 56vh; overflow: auto; }
+.sap-grid-columns { width: 100%; border-collapse: collapse; }
+.sap-grid-columns th { padding: var(--space-1) var(--space-2); font-size: var(--text-sm); font-weight: 400; color: var(--ink-muted); text-align: left; }
+.sap-grid-columns td { padding: 2px var(--space-2); }
+.sap-grid-columns .sap-field { width: 72px; height: 24px; }
+.sap-grid-columns td:last-child { white-space: nowrap; }
+.sap-grid-columns .sap-f4-btn:disabled { opacity: 0.45; cursor: default; }
+.sap-grid-levels { display: flex; flex-direction: column; gap: var(--space-2); }
+.sap-grid-level-row { display: flex; align-items: center; gap: var(--space-2); }
+.sap-grid-level-row > .sap-btn { flex: 1; justify-content: flex-start; overflow: hidden; }
+/* Speichern-Knopf neben dem Namensfeld */
+.sap-grid-level-row > .sap-btn-primary { flex: none; }
+.sap-grid-label { display: flex; flex-direction: column; font-size: var(--text-sm); color: var(--ink-muted); }
+.sap-grid-label .sap-field { font-size: var(--text-md); }
+
+/* ---------- Drucken ---------- */
+.sap-grid-print { display: none; }
+
+@page sap-list { size: A4 landscape; margin: 12mm; }
+
+@media print {
+  .sap-grid-head .sap-grid-tools, .sap-grid-info { display: none !important; }
+  .sap-table.sap-grid tfoot, .sap-table.sap-grid .sap-grid-fixed { position: static; }
+  /* Eigene Druckansicht einer Liste: alles andere auf der Seite entfällt. */
+  body[data-grid-print] > :not(.sap-grid-print) { display: none !important; }
+  .sap-grid-print { display: block; page: sap-list; background: Canvas; color: CanvasText; font-size: var(--text-sm); }
+  /* Gesperrte Sitzung: auch hier nichts zeigen */
+  body:has(.sap-lock-overlay) .sap-grid-print { display: none !important; }
+  .sap-grid-print h1 { font-size: var(--text-lg); font-weight: 600; }
+  .sap-grid-print p { margin-bottom: var(--space-3); }
+  .sap-grid-print table { width: 100%; border-collapse: collapse; }
+  .sap-grid-print thead { display: table-header-group; }
+  .sap-grid-print tr { break-inside: avoid; }
+  .sap-grid-print th, .sap-grid-print td { padding: 2px var(--space-1); border-bottom: 1px solid; vertical-align: top; overflow-wrap: anywhere; }
+  .sap-grid-print td { border-bottom-color: var(--line); }
+  .sap-grid-print .sap-grid-strong td { font-weight: 600; }
+}

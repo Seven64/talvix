@@ -133,7 +133,7 @@ describe('WebSocketService Verbindung', () => {
   })
 
   describe('Reconnect', () => {
-    it('verbindet nach Abbruch mit exponentieller Wartezeit und gibt nach 5 Versuchen auf', async () => {
+    it('verbindet nach Abbruch mit exponentieller Wartezeit, meldet sich nach 5 Versuchen einmal und versucht es weiter', async () => {
       const svc = await connected()
       const onError = vi.fn()
       svc.onError(onError)
@@ -149,8 +149,12 @@ describe('WebSocketService Verbindung', () => {
         last().serverClose()
       }
       expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'RECONNECT_FAILED' }))
-      await vi.advanceTimersByTimeAsync(120_000)
-      expect(sockets().length).toBe(6)
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(16_000)
+        expect(sockets().length).toBe(7 + i)
+        last().serverClose()
+      }
+      expect(onError).toHaveBeenCalledTimes(1)
     })
 
     it('meldet sich neu an und setzt den Zähler nach Erfolg zurück', async () => {
@@ -197,6 +201,29 @@ describe('WebSocketService Verbindung', () => {
       expect(old.readyState).toBe(FakeWebSocket.CLOSING)
       svc.connect().catch(() => {})
       expect(last().url).toBe('wss://neu/ws')
+    })
+
+    it('ruft onConnect nach jeder Anmeldung, bevor etwas anderes gesendet werden kann', async () => {
+      const svc = await connected()
+      const onConnect = vi.fn(() => { void svc.request('txn.resume', { txn_ids: ['t'] }).catch(() => {}) })
+      const off = svc.onConnect(onConnect)
+      last().serverClose()
+      await vi.advanceTimersByTimeAsync(1000)
+      last().open()
+      expect(onConnect).not.toHaveBeenCalled()
+      last().receive({ op: 'auth.ok' })
+      expect(last().sent.map((m) => m.op)).toEqual(['auth.login', 'txn.resume'])
+      off()
+    })
+
+    it('verwirft eine Verbindung, auf der eine Anfrage ohne Antwort bleibt', async () => {
+      const svc = await connected()
+      const p = expect(svc.request('txn.start', { action_code: 'A' })).rejects.toThrow('nicht rechtzeitig')
+      await vi.advanceTimersByTimeAsync(30_000)
+      await p
+      expect(svc.connected).toBe(false)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(sockets().length).toBe(2)
     })
 
     it('verbindet nach disconnect() nicht neu', async () => {
@@ -266,7 +293,7 @@ describe('WebSocketService Verbindung', () => {
       const p = svc.request('txn.start', { action_code: 'A' })
       const error = { code: 'LOCK_CONFLICT', message: 'gesperrt' }
       last().receive({ op: 'error', req_id: last().sent[1].req_id, error })
-      await expect(p).rejects.toThrow('gesperrt')
+      await expect(p).rejects.toMatchObject({ code: 'LOCK_CONFLICT', message: 'gesperrt' })
       expect(onError).toHaveBeenCalledWith(error)
       off()
       last().receive({ op: 'error', req_id: 'x', error })

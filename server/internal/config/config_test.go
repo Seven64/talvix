@@ -19,12 +19,19 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("TALVIX_SESSION_TTL", "")
 	t.Setenv("TALVIX_BCRYPT_COST", "")
 	t.Setenv("TALVIX_ALLOWED_ORIGINS", "")
+	t.Setenv("TALVIX_UI_SCRIPTING", "")
 	c, err := Load()
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	if c.HTTPAddr != ":8080" || c.SessionTTL != 8*time.Hour || c.BcryptCost != 12 {
 		t.Fatalf("unerwartete Defaults: %+v", c)
+	}
+	for value, want := range map[string]bool{"": false, "vielleicht": false, "false": false, "true": true} {
+		t.Setenv("TALVIX_UI_SCRIPTING", value)
+		if c, err := Load(); err != nil || c.UIScripting != want {
+			t.Errorf("TALVIX_UI_SCRIPTING=%q: %v (%v)", value, c.UIScripting, err)
+		}
 	}
 }
 

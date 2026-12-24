@@ -1,6 +1,63 @@
 // Spielt jeden Menüeintrag in der laufenden App durch (aufgerufen von e2e-electron.mjs).
 // Legt Daten an: nur gegen eine Testdatenbank verwenden.
-// on(gruppe): material, orders, finance, users, language — begrenzt den Lauf auf geänderte Abläufe.
+// on(gruppe): material, orders, logistics, finance, users, language — begrenzt den Lauf auf geänderte Abläufe.
+// shellTests (Gruppe shell) prüft Befehlsfeld, Modi, Tasten, Hilfe und Favoriten und sichert nichts.
+
+export async function shellTests({ js, until, press, check, shot, fill }) {
+  const q = JSON.stringify
+  const command = async (text) => { await fill('#command-field', text); await press('Enter', 13) }
+  const tabs = (n) => until(`document.querySelectorAll('.sap-tab').length === ${n} && !document.querySelector('.sap-commandrow [role=status]')`)
+  const current = (code) => until(`document.querySelector('.sap-tab[data-active="true"], .sap-tab[aria-selected="true"], .sap-tab-active')?.innerText.includes(${q(code)})`)
+  const dialog = `document.querySelector('[role=dialog]')`
+  const noDialog = () => until(`!${dialog}`)
+
+  check('Katalog füllt den Baum', await until(`document.querySelectorAll('.sap-tree-leaf').length > 10`))
+  check('Favoriten aus dem Katalog', await js(`document.querySelectorAll('.sap-fav-tile').length > 0`))
+
+  await command('/ome21n'); check('/oCODE öffnet einen Modus', await tabs(1))
+  await fill('#fld-partner', 'x')
+  check('ungesicherter Modus ist markiert', await until(`!!document.querySelector('.sap-tab-unsaved')`))
+  await js(`document.getElementById('fld-partner').focus()`); await press('F1', 112)
+  check('F1 beschreibt das Feld', await until(`${dialog}?.innerText.includes('partner')`)); await shot('F1-Feld')
+  await press('Escape', 27); await noDialog()
+  await command('/ommbe'); check('zweiter Modus', await tabs(2))
+  await press('1', 49, 1); check('Alt+1 wechselt', await current('ME21N'))
+  await press('Tab', 9, 2); check('Strg+Tab wechselt', await current('MMBE'))
+  await press('F8', 119)
+  check('F8 führt aus', await until(`!document.querySelector('.sap-commandrow [role=status]') && document.querySelectorAll('.sap-table tbody tr').length > 0`))
+  await command('/o'); check('/o zeigt die Modi', await until(`document.querySelectorAll('[role=dialog] .sap-list-row').length === 2`)); await shot('Modusliste')
+  await press('Escape', 27); await noDialog()
+
+  for (const n of [3, 4, 5, 6]) { await command('/omm03'); check(`Modus ${n} öffnet`, await tabs(n)) }
+  await command('/omm03')
+  check('siebter Modus wird abgelehnt', await until(`document.querySelector('.sap-status-msg')?.innerText.includes('6 Modi')`)); await shot('Modi-Grenze')
+  await js(`document.querySelector('.sap-status-msg').click()`)
+  check('Statuszeile zeigt Einzelheiten', await until(`!!document.querySelector('.sap-msg-detail')`)); await shot('Meldungen')
+  await press('Escape', 27); await noDialog()
+  for (const n of [5, 4, 3, 2, 1]) { await command('/i'); if (!await tabs(n)) check(`/i löscht bis auf ${n}`, false) }
+  check('/i löscht den Modus', await tabs(1))
+
+  await js(`document.activeElement?.blur()`); await press('F1', 112)
+  check('F1 zeigt Tasten und Befehle', await until(`${dialog}?.innerText.includes('/nend')`)); await shot('F1-Tasten')
+  await press('Escape', 27); await noDialog()
+  await js(`document.getElementById('command-field').focus()`); await press('F4', 115)
+  check('F4 zeigt den Befehlsverlauf', await until(`document.querySelectorAll('.sap-command-entry').length > 1`)); await shot('Befehlsverlauf')
+  await press('Escape', 27)
+
+  await command('/n')
+  const discard = `[...document.querySelectorAll('[role=alertdialog] button')].find((b) => b.innerText === 'Verwerfen')`
+  check('/n fragt vor dem Verlust', await until(`!!${discard}`)); await js(`${discard}?.click()`)
+  check('/n beendet', await until(`!document.querySelector('.sap-tab')`))
+
+  const tiles = () => js(`document.querySelectorAll('.sap-fav-tile').length`)
+  const before = await tiles()
+  const star = `[...document.querySelectorAll('.sap-tree-star')].find((b) => b.getAttribute('aria-pressed') === 'false')`
+  const label = await js(`${star}.getAttribute('aria-label')`)
+  await js(`${star}.click()`); check(`Favorit hinzugefügt (${label})`, await until(`document.querySelectorAll('.sap-fav-tile').length === ${before + 1}`)); await shot('Favoriten')
+  await js(`[...document.querySelectorAll('.sap-fav-tile')].length && [...document.querySelectorAll('.sap-tree-star[aria-pressed="true"]')].at(-1).click()`)
+  check('Favorit entfernt', await until(`document.querySelectorAll('.sap-fav-tile').length === ${before}`))
+}
+
 export async function menuTests({ js, until, press, insert, check, shot, on = () => true }) {
   const q = JSON.stringify
   const run = Date.now().toString(36).toUpperCase()
@@ -116,6 +173,79 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
     }
   }
 
+  // --- Bestand, Lieferung, Rechnung, Belegfluss ---
+  if (on('logistics')) {
+    await menu('FB50')
+    for (const code of ['ACCOUNTS_INIT', 'ACCOUNTS_ADD']) {
+      if (await js(`!!document.querySelector(${q(fnSel(code))})`)) { await press1(code); await says(`FB50 ${code}`, code === 'ACCOUNTS_ADD' ? 'Standardkonten ergänzt' : 'Startkontenplan') }
+    }
+    await close()
+    const goods = `LOG-${run}`
+    await menu('MM01'); await set('number', goods); await set('description', 'Schraube M8'); await set('price', '10,00'); await press1('SAVE')
+    await says('Material für Logistik', goods); await close()
+
+    const order = async (code, partner, quantity) => {
+      await menu(code); await press1('PARTNER_NEW'); await set('name', `${partner} ${run}`); await press1('SAVE'); await says(`${partner} für Logistik`, 'angelegt')
+      await cell(0, 1, goods); await cell(0, 3, quantity); await press1('SAVE')
+      const number = / (\d+) angelegt/.exec(await says(`${code} für Logistik`, 'Gesamtwert'))?.[1]
+      await close()
+      return number
+    }
+    const shots = new Set()
+    let seen = 0
+    // Vorgang zum Auftrag buchen; liefert die Belegnummer, die Maske <CODE>.DOC bleibt offen
+    const post = async (code, number, fill = async () => {}) => {
+      await menu(code); await set('order_number', number); await enter('fld-order_number'); await screen(`${code}.POST`)
+      await fill(); await enter('fld-posting_date'); await says(`${code} prüft`, 'noch nicht gebucht')
+      if (shots.add(code).size > seen) { seen = shots.size; await shot(code) }
+      await press1('SAVE'); await screen(`${code}.DOC`)
+      const text = await says(`${code} bucht`, 'gebucht')
+      check(`${code} nennt den Buchungsbeleg`, text.includes('Buchungsbeleg'))
+      return field('document_number')
+    }
+
+    const purchase = await order('ME21N', 'Lieferant', '10')
+    const receipt = await post('MIGO', purchase, () => cell(0, 6, '4')); await close()
+    await post('MIGO', purchase); await close()
+    await post('MIRO', purchase, () => set('reference', `RE-${run}`)); await close()
+    const sale = await order('VA01', 'Kunde', '3')
+    await post('VL01N', sale); await close()
+    const invoice = await post('VF01', sale)
+
+    await press1('FLOW'); await screen('FLOW.1')
+    const steps = `[...document.querySelectorAll('.sap-flow-row')]`
+    check('FLOW zeichnet alle Belege', await js(`${steps}.length`) === 5)
+    check('FLOW hebt die Faktura hervor', await js(`document.querySelector('.sap-flow-row[aria-current=true]')?.innerText.includes(${q(invoice)})`))
+    check('FLOW setzt den Fokus auf den aktuellen Beleg', await js(`document.activeElement?.getAttribute('aria-current') === 'true'`))
+    await new Promise((r) => setTimeout(r, 400)); await shot('FLOW')
+    await js(`[...document.querySelectorAll('.sap-screen-scroll button')].find((b) => b.innerText.trim() === 'Als Tabelle').click()`)
+    check('FLOW als Tabelle', await until(`document.querySelectorAll('.sap-table-pickable').length === 5`)); await shot('FLOW-Tabelle')
+    await js(`[...document.querySelectorAll('.sap-screen-scroll button')].find((b) => b.innerText.trim() === 'Als Belegfluss').click()`)
+    await until(`${steps}.length === 5`)
+    await js(`${steps}[0].focus()`); await press('Enter', 13)
+    await need('FLOW öffnet den Auftrag nicht', `document.getElementById('fld-number')?.value === ${q(sale)}`)
+    await press('F3', 114); await screen('FLOW.1'); await close()
+
+    // Teillieferungen und Storno: Verzweigung im Belegfluss der Bestellung
+    await menu('MIGO'); await set('document_number', receipt); await enter('fld-document_number'); await screen('MIGO.DOC')
+    await press1('STORNO'); await says('MIGO sperrt Storno nach Rechnung', 'ist nachgefolgt'); await close()
+    const second = await order('ME21N', 'Lieferant B', '10')
+    const wrong = await post('MIGO', second, () => cell(0, 6, '4'))
+    await press1('STORNO'); await press1('STORNO_OK'); await says('MIGO storniert', 'storniert'); await close()
+    await post('MIGO', second, () => cell(0, 6, '6')); await close()
+    await menu('ME23N'); await set('number', second); await enter('fld-number'); await press1('FLOW'); await screen('FLOW.1')
+    check('FLOW benennt den Storno', await js(`document.querySelector('.sap-flow-list').innerText.includes(${q('Storniert Wareneingang ' + wrong)}) || document.querySelector('.sap-flow-list').innerText.includes(${q(wrong)})`))
+    await new Promise((r) => setTimeout(r, 400)); await shot('FLOW-Storno'); await close()
+
+    await menu('MMBE'); await set('search', goods); await press1('EXECUTE')
+    await need('MMBE zeigt das Material nicht', `document.querySelectorAll('.sap-table-pickable, .sap-table tbody tr').length > 0 && document.querySelector('.sap-table tbody')?.innerText.includes(${q(goods)})`)
+    check('MMBE rechnet den Bestand', await js(`/13,?0*/.test(document.querySelector('.sap-table tbody').innerText)`)); await shot('MMBE'); await close()
+    await menu('MB51'); await set('material', goods); await press1('EXECUTE')
+    check('MB51 zeigt alle Bewegungen', await until(`${idle} && document.querySelectorAll('.sap-table-pickable').length === 6`)); await shot('MB51')
+    await js(`document.querySelector('.sap-table-pickable').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`)
+    await need('MB51 öffnet den Beleg nicht', `!!document.getElementById('fld-document_number')`); await close()
+  }
+
   // --- Buchhaltung ---
   if (on('finance')) {
     await menu('FB50')
@@ -167,8 +297,10 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
       await js(`${button}.click()`)
       const item = `[...document.querySelectorAll('.sap-menu-dropdown button')].find((b) => b.innerText.includes(${q(to === 'en' ? 'English' : 'Deutsch')}))`
       await need('Sprachwechsel fehlt im Menü', `!!${item}`)
+      const tree = await js(`document.querySelector('.sap-tree-leaf .sap-tree-desc').innerText`)
       await js(`${item}.click()`)
       await need('Sprache wechselt nicht', `document.documentElement.lang === ${q(to)}`)
+      check(`Baum wechselt auf ${to}`, await until(`document.querySelector('.sap-tree-leaf .sap-tree-desc')?.innerText !== ${q(tree)}`))
     }
     const title = () => js(`document.querySelector('.sap-screen-title')?.innerText`)
     await js(`[...document.querySelectorAll('.sap-tree-folder')].filter((b) => b.getAttribute('aria-expanded') === 'false').forEach((b) => b.click())`)

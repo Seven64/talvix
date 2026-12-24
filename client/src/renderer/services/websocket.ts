@@ -2,7 +2,9 @@
 import type { Operations } from '@shared/types'
 import { OperationChannels } from '@shared/types'
 import { UiError } from '../i18n'
+import { useOptionsStore } from '../stores/optionsStore'
 import { useUiStore } from '../stores/uiStore'
+import { ServerError } from './http'
 
 type OperationKey = keyof Operations
 type RequestPayload<Op extends OperationKey> = Operations[Op] extends { request: infer R } ? R : never
@@ -38,12 +40,13 @@ export class WebSocketService {
   private url: string
   private _token: string | null = null
   private reconnectAttempts = 0
-  private maxReconnectAttempts = 5
+  private quickReconnects = 5 // danach melden und im längsten Abstand weiter versuchen
   private reconnectDelay = 1000
   private requestId = 0
   private pendingRequests = new Map<string, PendingRequest<OperationKey>>()
   private eventHandlers = new Map<string, Set<EventHandler<any>>>()
   private errorHandlers = new Set<ErrorHandler>()
+  private connectHandlers = new Set<() => void>()
   private connecting: Promise<void> | null = null
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined
   private shouldReconnect = false
@@ -131,11 +134,7 @@ export class WebSocketService {
       }
 
       ws.onclose = () => {
-        if (this.ws !== ws) return
-        this.ws = null
-        this.authReject?.(new UiError('errAuthClosed'))
-        this.rejectPending('errConnectionLost')
-        this.handleReconnect()
+        if (this.ws === ws) this.connectionLost()
       }
 
       ws.onerror = (error) => {
@@ -154,6 +153,13 @@ export class WebSocketService {
     return attempt
   }
 
+  private connectionLost() {
+    this.ws = null
+    this.authReject?.(new UiError('errAuthClosed'))
+    this.rejectPending('errConnectionLost')
+    this.handleReconnect()
+  }
+
   private clearReconnectTimer() {
     clearTimeout(this.reconnectTimer)
     this.reconnectTimer = undefined
@@ -169,14 +175,12 @@ export class WebSocketService {
 
   private handleReconnect() {
     if (!this.shouldReconnect) return
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      console.error('[WS] Max reconnect attempts reached')
-      this.errorHandlers.forEach(handler => handler({ code: 'RECONNECT_FAILED', message: 'Max reconnect attempts reached' }))
-      return
+    if (this.reconnectAttempts === this.quickReconnects) {
+      this.errorHandlers.forEach(handler => handler({ code: 'RECONNECT_FAILED', message: 'Server unreachable, still trying' }))
     }
 
     this.reconnectAttempts++
-    const delay = this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1)
+    const delay = this.reconnectDelay * Math.pow(2, Math.min(this.reconnectAttempts, this.quickReconnects) - 1)
     // Scheitert der Versuch, plant onclose den nächsten — hier nur abfangen.
     this.reconnectTimer = setTimeout(() => { this.connect().catch(() => {}) }, delay)
   }
@@ -195,7 +199,10 @@ export class WebSocketService {
 
     // Authentication handshake (first server message after auth.login)
     if (message.op === 'auth.ok') {
+      useOptionsStore.getState().setScriptingAllowed((message.payload as { scripting?: unknown } | undefined)?.scripting === true)
       this.authResolve?.()
+      // Sofort, damit nichts vor der Fortsetzung offener Transaktionen beim Server ankommt.
+      this.connectHandlers.forEach(handler => handler())
       return
     }
     if (message.op === 'error' && message.req_id === 'auth-1') {
@@ -225,7 +232,7 @@ export class WebSocketService {
       if (pending) {
         clearTimeout(pending.timeout)
         this.pendingRequests.delete(message.req_id)
-        pending.reject(message.error?.message ? new Error(message.error.message) : new UiError('errUnknown'))
+        pending.reject(message.error?.message ? new ServerError(message.error.code, message.error.message) : new UiError('errUnknown'))
       }
       if (message.error) {
         this.errorHandlers.forEach(handler => handler(message.error!))
@@ -248,7 +255,8 @@ export class WebSocketService {
     payload: RequestPayload<Op>,
     timeoutMs = 30000
   ): Promise<ResponsePayload<Op>> {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+    const ws = this.ws
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
       throw new UiError('errNotConnected')
     }
 
@@ -264,19 +272,24 @@ export class WebSocketService {
       const timeout = setTimeout(() => {
         this.pendingRequests.delete(id)
         reject(new UiError('errTimeout'))
+        // Der Server antwortet innerhalb dieser Frist immer: Die Verbindung ist tot,
+        // auch wenn der Browser es noch nicht gemerkt hat.
+        if (this.ws === ws) {
+          ws.close()
+          this.connectionLost()
+        }
       }, timeoutMs)
 
       this.pendingRequests.set(id, { resolve: resolve as any, reject, timeout })
 
-      this.ws!.send(JSON.stringify(envelope))
+      ws.send(JSON.stringify(envelope))
     })
   }
 
-  // Send a notification (no response expected)
-  notify<Op extends OperationKey>(op: Op, payload: RequestPayload<Op>) {
+  // Send a notification (no response expected); false: not sent
+  notify<Op extends OperationKey>(op: Op, payload: RequestPayload<Op>): boolean {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-      console.warn('[WS] Cannot notify, not connected')
-      return
+      return false
     }
 
     const envelope: WSMessage = {
@@ -287,6 +300,7 @@ export class WebSocketService {
     }
 
     this.ws.send(JSON.stringify(envelope))
+    return true
   }
 
   // Subscribe to server events
@@ -307,7 +321,14 @@ export class WebSocketService {
     return () => this.errorHandlers.delete(handler)
   }
 
+  /** Nach jeder erfolgreichen Anmeldung am WebSocket, auch beim Wiederverbinden. */
+  onConnect(handler: () => void): () => void {
+    this.connectHandlers.add(handler)
+    return () => this.connectHandlers.delete(handler)
+  }
+
   disconnect() {
+    useOptionsStore.getState().setScriptingAllowed(false)
     this.shouldReconnect = false
     this.clearReconnectTimer()
     this.reconnectAttempts = 0

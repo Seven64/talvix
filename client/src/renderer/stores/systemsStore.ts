@@ -6,6 +6,12 @@ import { dictionary, t, type UiKey } from '../i18n'
 
 export type SystemEnv = 'DEV' | 'QA' | 'PROD'
 
+/** Farbkennung; die Werte stehen in styles/theme.css unter [data-system-color]. Sie ergänzt Name und Umgebung, ersetzt sie nie. */
+export const SYSTEM_COLORS = { stone: 'colorStone', slate: 'colorSlate', lagoon: 'colorLagoon', clay: 'colorClay' } as const satisfies Record<string, UiKey>
+export type SystemColor = keyof typeof SYSTEM_COLORS
+const ENV_COLOR: Record<SystemEnv, SystemColor> = { DEV: 'stone', QA: 'slate', PROD: 'clay' }
+const readColor = (v: unknown): SystemColor | undefined => (typeof v === 'string' && Object.hasOwn(SYSTEM_COLORS, v) ? v as SystemColor : undefined)
+
 export interface SystemEntry {
   id: string
   name: string
@@ -13,6 +19,8 @@ export interface SystemEntry {
   url: string // z. B. http://localhost:8080 (ohne Pfad)
   tenant: string
   env: SystemEnv
+  /** Ohne Angabe nach Umgebung */
+  color?: SystemColor
   folder: string
   favorite: boolean
   lastUsedAt: string | null
@@ -48,6 +56,15 @@ const shipped = (s: SystemEntry, field: 'description' | 'folder', key: UiKey) =>
   s.id === DEFAULT_SYSTEM.id && s[field] === DEFAULT_SYSTEM[field] ? t(key) : s[field]
 export const systemDescription = (s: SystemEntry) => shipped(s, 'description', 'defaultSystemDescription')
 export const systemFolder = (s: SystemEntry) => shipped(s, 'folder', 'defaultSystemFolder')
+
+export const systemColor = (s: Partial<Pick<SystemEntry, 'env' | 'color'>>): SystemColor => readColor(s.color) ?? (s.env && ENV_COLOR[s.env]) ?? 'stone'
+
+/** System der laufenden Sitzung: Während der Sitzung kann schon ein anderes für die nächste Anmeldung gewählt sein. */
+export function systemOf(systems: SystemEntry[], selected: SystemEntry | null, serverUrl: string | null, tenant: string | null): SystemEntry | null {
+  if (!serverUrl) return selected
+  const same = systems.filter((s) => s.url.replace(/\/$/, '') === serverUrl)
+  return same.find((s) => s.id === selected?.id) ?? same.find((s) => s.tenant === tenant) ?? same[0] ?? null
+}
 
 export const useSystemsStore = create<SystemsState>()(
   persist(
@@ -126,9 +143,9 @@ export function exportSystems(systems: SystemEntry[], format: ImportFormat): str
   }
   if (format === 'csv') {
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`
-    const head = 'name,description,url,tenant,env,folder,favorite'
+    const head = 'name,description,url,tenant,env,folder,favorite,color'
     const lines = systems.map((s) =>
-      [s.name, s.description, s.url, s.tenant, s.env, s.folder, s.favorite ? 'true' : 'false'].map(esc).join(','),
+      [s.name, s.description, s.url, s.tenant, s.env, s.folder, s.favorite ? 'true' : 'false', s.color ?? ''].map(esc).join(','),
     )
     return [head, ...lines].join('\n')
   }
@@ -137,7 +154,7 @@ export function exportSystems(systems: SystemEntry[], format: ImportFormat): str
   const items = systems
     .map(
       (s) =>
-        `  <system name="${escXml(s.name)}" url="${escXml(s.url)}" tenant="${escXml(s.tenant)}" env="${escXml(s.env)}" folder="${escXml(s.folder)}" favorite="${s.favorite}">` +
+        `  <system name="${escXml(s.name)}" url="${escXml(s.url)}" tenant="${escXml(s.tenant)}" env="${escXml(s.env)}" folder="${escXml(s.folder)}" favorite="${s.favorite}"${s.color ? ` color="${s.color}"` : ''}>` +
         `<description>${escXml(s.description)}</description></system>`,
     )
     .join('\n')
@@ -185,6 +202,7 @@ export function parseSystemsImport(text: string, format: ImportFormat): Array<Om
         url: s.url!.replace(/\/$/, ''),
         tenant: s.tenant ?? '',
         env: normalizeEnv(s.env),
+        color: readColor(s.color),
         folder: s.folder ?? '',
         favorite: !!s.favorite,
         lastUsedAt: s.lastUsedAt ?? null,
@@ -201,6 +219,7 @@ export function parseSystemsImport(text: string, format: ImportFormat): Array<Om
       url: (r[idx('url')] ?? '').replace(/\/$/, ''),
       tenant: r[idx('tenant')] ?? '',
       env: normalizeEnv(r[idx('env')]),
+      color: readColor(r[idx('color')]),
       folder: r[idx('folder')] ?? '',
       favorite: (r[idx('favorite')] ?? '').toLowerCase() === 'true',
       lastUsedAt: null,
@@ -219,6 +238,7 @@ export function parseSystemsImport(text: string, format: ImportFormat): Array<Om
         url: (n.getAttribute('url') ?? '').replace(/\/$/, ''),
         tenant: n.getAttribute('tenant') ?? '',
         env: normalizeEnv(n.getAttribute('env') ?? undefined),
+        color: readColor(n.getAttribute('color')),
         folder: n.getAttribute('folder') ?? '',
         favorite: n.getAttribute('favorite') === 'true',
         lastUsedAt: null,
@@ -239,6 +259,7 @@ export function parseSystemsImport(text: string, format: ImportFormat): Array<Om
       url: attr(m[1], 'url').replace(/\/$/, ''),
       tenant: attr(m[1], 'tenant'),
       env: normalizeEnv(attr(m[1], 'env')),
+      color: readColor(attr(m[1], 'color')),
       folder: attr(m[1], 'folder'),
       favorite: attr(m[1], 'favorite') === 'true',
       lastUsedAt: null,

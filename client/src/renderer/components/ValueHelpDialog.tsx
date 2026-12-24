@@ -5,6 +5,7 @@ import { errorText, tx, useT, type UiText } from '../i18n'
 import { Modal } from './Modal'
 
 const DEBOUNCE_MS = 250
+const PAGE = 10
 const MAX_HITS = 100 // Obergrenze des Servers (maxHelpRows)
 
 export const ValueHelpDialog: React.FC<{
@@ -53,8 +54,8 @@ export const ValueHelpDialog: React.FC<{
   const pick = (value: string) => { onPick(value); onClose() }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.max(0, Math.min(a + 1, values.length - 1))) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: PAGE, PageUp: -PAGE }[e.key]
+    if (step) { e.preventDefault(); setActive((a) => Math.max(0, Math.min(a + step, values.length - 1))) }
     else if (e.key === 'Enter') {
       e.preventDefault()
       // Während der Suche zeigt die Liste noch alte Treffer

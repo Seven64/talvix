@@ -313,6 +313,35 @@
         "familiar": { "type": "boolean", "description": "false: nur eigene Codes sind startbar" }
       }
     },
+    "AuthOk": {
+      "type": "object",
+      "required": ["scripting"],
+      "properties": {
+        "scripting": { "type": "boolean", "description": "UI-Scripting am Server erlaubt (TALVIX_UI_SCRIPTING)" }
+      }
+    },
+    "ScriptStartRequest": {
+      "type": "object",
+      "required": ["name", "steps"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "steps": { "type": "integer", "minimum": 1, "maximum": 200 }
+      }
+    },
+    "ScriptStartResponse": {
+      "type": "object",
+      "required": ["run_id"],
+      "properties": { "run_id": { "type": "string", "format": "uuid" } }
+    },
+    "ScriptEndRequest": {
+      "type": "object",
+      "required": ["run_id", "result", "steps_done"],
+      "properties": {
+        "run_id": { "type": "string", "format": "uuid" },
+        "result": { "type": "string", "enum": ["done", "stopped", "failed"] },
+        "steps_done": { "type": "integer", "minimum": 0, "maximum": 200 }
+      }
+    },
     "TxnEndRequest": {
       "type": "object",
       "required": ["txn_id"],
@@ -329,6 +358,8 @@
     "session.language": { "request": { "language": "de | en" }, "response": { "language": "de | en" }, "channel": "dialog" },
     "txn.catalog": { "request": {}, "response": "TxnCatalogResponse", "channel": "dialog" },
     "txn.resume": { "request": "TxnResumeRequest", "response": "TxnResumeResponse", "channel": "dialog" },
+    "script.start": { "request": "ScriptStartRequest", "response": "ScriptStartResponse", "channel": "dialog" },
+    "script.end": { "request": "ScriptEndRequest", "response": {}, "channel": "dialog" },
     "txn.end": { "request": "TxnEndRequest", "response": {}, "channel": "dialog" },
     "screen.render": { "request": {}, "response": "ScreenModel", "channel": "dialog" },
     "screen.input": { "request": "ScreenInputRequest", "response": "ScreenInputResponse", "channel": "dialog" },

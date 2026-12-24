@@ -33,10 +33,10 @@ hier mit Begründung und bestmöglicher Näherung.
 | | |
 |---|---|
 | **Bereich** | Container-Build, Compose, Helm |
-| **Abweichung** | Go, Node und PostgreSQL 17 sind vorhanden, Docker und Helm nicht. Dockerfile, Compose, Chart und Caddyfile wurden nie lokal ausgeführt. |
+| **Abweichung** | Docker und Helm fehlen auf dem Entwicklungsrechner. Dockerfile, Compose und Docker-Installer laufen in der CI (Installation, Anmeldung, Wiederholung, Deinstallation). Helm-Chart und Caddy-Proxy (TLS) wurden nie ausgeführt. |
 | **Begründung** | Umgebung ohne Docker-Daemon. |
-| **Näherung** | Server, Datenbank und Desktop-App laufen lokal nativ; das Init-SQL für Compose ist gegen PostgreSQL 17 geprüft. Den Rest muss die CI zeigen. |
-| **Status** | teilweise gelöst — erster Docker-Lauf steht aus |
+| **Näherung** | CI-Job `docker-install` unter Linux. Die PowerShell-Fassung des Installers ist nur gegen eine Docker-Attrappe geprüft. |
+| **Status** | teilweise gelöst — offen: Helm, TLS-Proxy, Docker Desktop unter Windows |
 
 ## G-03 — Kein Java-Compiler (nur JRE 11)
 
@@ -93,10 +93,10 @@ hier mit Begründung und bestmöglicher Näherung.
 | | |
 |---|---|
 | **Bereich** | Phase 3 Demo-Meilenstein |
-| **Abweichung** | `docker compose -f server/docker-compose.yml up` ist hier nicht ausführbar (G-02). |
+| **Abweichung** | Der Compose-Stack startet in der CI und nimmt Anmeldungen an; eine Vorführung mit Demo-Daten im Container gab es nicht. |
 | **Begründung** | Umgebung ohne Docker-Daemon. |
 | **Näherung** | Desktop-App gegen echten Server lokal nachgewiesen (`client/scripts/e2e-electron.mjs`), dazu Demo-Modus ohne Backend. |
-| **Status** | teilweise gelöst — mit G-02 |
+| **Status** | weitgehend gelöst — mit G-02 |
 
 ## G-09 — Session-Tabelle von RLS ausgenommen
 
@@ -123,7 +123,7 @@ hier mit Begründung und bestmöglicher Näherung.
 | | |
 |---|---|
 | **Bereich** | `internal/audit`, `internal/api` |
-| **Abweichung** | Passwort-Anmeldungen, Fehlversuche und Transaktionsstarts stehen nicht im Audit-Log. Einträge von vor Migration 00005 sind nur auf Verkettung prüfbar, nicht auf Inhalt. Die Abfrage liefert höchstens 1000 Zeilen ohne Hinweis. |
+| **Abweichung** | Passwort-Anmeldungen, Fehlversuche und Transaktionsstarts stehen nicht im Audit-Log. Einträge von vor Migration 00005 sind nur auf Verkettung prüfbar, nicht auf Inhalt. Die Liste zeigt höchstens 100 Einträge und weist darauf hin, der Export ist vollständig. |
 | **Begründung** | Der alte Hash umfasste nicht exakt die gespeicherten Werte. Der Umfang der Protokollierung ist eine fachliche Entscheidung. |
 | **Näherung** | `audit-verify` prüft neue Einträge vollständig und weist Altbestand aus. |
 | **Status** | offen |
@@ -163,9 +163,9 @@ hier mit Begründung und bestmöglicher Näherung.
 | | |
 |---|---|
 | **Bereich** | `client/package.json`, `pnpm-workspace.yaml` |
-| **Abweichung** | Behoben am 2026-12-23: Electron 45, electron-builder 26, vite 8, vitest 5. `pnpm audit` meldet statt 95 Hinweisen (5 kritisch, 38 hoch) noch 2 mittlere, keine kritischen oder hohen. |
-| **Begründung** | Der Rest betrifft `minimatch` in electron-builder (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Es verarbeitet dort nur eigene Muster beim Paketieren und landet nicht in der App; die Korrektur kommt erst mit electron-builder 27 (derzeit Alpha). |
-| **Näherung** | Overrides in `pnpm-workspace.yaml` für `semver`, `tar` und `node-gyp`, weil electron-builder 26 und electron-updater 6 ältere Bereiche verlangen. electron-builder 26 ist nicht offiziell für `tar` 8 freigegeben; geprüft ist der Windows-Build (NSIS, MSI), nicht macOS und Linux. |
+| **Abweichung** | Behoben: Electron 45, electron-builder 26, vite 8, vitest 5. Der Abhängigkeits-Scan der CI (OSV, Trivy) meldet nichts mehr. |
+| **Begründung** | electron-builder 26 verlangt ältere Bereiche von `semver`, `tar`, `node-gyp` und `minimatch`. |
+| **Näherung** | Overrides in `pnpm-workspace.yaml`. electron-builder 26 ist für diese Versionen nicht offiziell freigegeben; geprüft ist der Windows-Build (NSIS, MSI), nicht macOS und Linux. |
 | **Status** | geschlossen — Overrides mit electron-builder 27 entfernen; Electron laufend nachziehen (Support nur für die drei neuesten Hauptversionen) |
 
 ## G-16 — Windows-Dienst startet voraussichtlich nicht
@@ -222,8 +222,38 @@ hier mit Begründung und bestmöglicher Näherung.
 
 | | |
 |---|---|
-| **Bereich** | `client/src/renderer/App.tsx`, `internal/modules`, `docs/transactions` |
+| **Bereich** | `internal/txn/catalog.go`, `internal/modules`, `docs/transactions` |
 | **Abweichung** | Menü und Server verwenden Kürzel wie `ME21N` und `VA01`. Die Clean-Room-Regel des Projekts und G-07 verlangen eigene Codes. |
 | **Begründung** | Die Kürzel standen bereits im Menü; die Umbenennung ist eine Produkt- und Rechtsentscheidung. |
 | **Näherung** | Jede Transaktion hat zusätzlich einen eigenen Code (`internal/txn/catalog.go`, z. B. `MM.MAT.010`). Mit `TALVIX_FAMILIAR_CODES=false` sind nur diese startbar und in `txn.catalog` und Masken-IDs sichtbar; Standard ist `true`. Rechte, Sperren und Doku verwenden intern weiter die Kürzel, die Rechteverwaltung zeigt sie deshalb an. |
 | **Status** | konfigurierbar — vor jeder Weitergabe `false` setzen oder die Kürzel rechtlich klären |
+
+## G-22 — Wiederaufnahme nach Verbindungsabbruch
+
+| | |
+|---|---|
+| **Bereich** | `internal/api/resume.go`, `client/src/renderer/stores/transactionStore.ts` |
+| **Abweichung** | Offene Transaktionen warten 2 Minuten im Speicher des Serverprozesses. Nach einem Neustart oder bei mehreren Instanzen ohne feste Zuordnung sind sie verloren; der Client bietet dann „Mit Eingaben neu öffnen“ an. |
+| **Begründung** | Der Dialogzustand liegt bewusst nicht in der Datenbank. |
+| **Näherung** | Nichts wird automatisch wiederholt, ein Schrittzähler verhindert doppelte Buchungen. Ein Beleg bleibt nach einem Abbruch bis zu 2 Minuten für andere gesperrt. |
+| **Status** | akzeptiert |
+
+## G-23 — UI-Scripting
+
+| | |
+|---|---|
+| **Bereich** | `client/src/renderer/scripting`, `internal/api/script.go` |
+| **Abweichung** | Listenzeilen öffnen, Benutzerpflege und Verwaltung sind nicht skriptbar. Der Server kann einen veränderten Client, der keinen Lauf meldet, nicht von Handeingaben unterscheiden. |
+| **Begründung** | Zeilen sind nicht stabil nummeriert; Rechte und Passwörter sollen von Hand gepflegt werden. |
+| **Näherung** | Standardmäßig aus (`TALVIX_UI_SCRIPTING`), Lauf mit den Rechten der angemeldeten Person, Beginn und Ende im Audit-Log. |
+| **Status** | akzeptiert |
+
+## G-24 — Desktop-Paket nicht signiert
+
+| | |
+|---|---|
+| **Bereich** | `client/electron-builder.json` |
+| **Abweichung** | Setup-EXE und MSI sind nicht signiert, Windows SmartScreen warnt. Installation und Deinstallation der EXE sind still geprüft, nicht per Klick; MSI, automatisches Update, macOS und Linux gar nicht. |
+| **Begründung** | Es gibt kein Zertifikat zur Codesignatur. |
+| **Näherung** | Hinweis im Installationshandbuch. |
+| **Status** | offen |

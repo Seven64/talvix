@@ -47,6 +47,12 @@ Die Auswahl steht in `ACCENTS` (`stores/uiStore.ts`), die Werte in `theme.css`.
 Neue Akzente brauchen mind. 4.5:1 als Text auf `--bg`, `--surface`, `--sunken`, `--accent-soft` und unter `--on-accent`.
 Kein Violett, kein Rot, Grün oder Gelb (belegt durch die Semantik).
 
+### Systemkennung
+
+Vier ruhige Töne unterscheiden Systeme: `--system-stone`, `--system-slate`, `--system-lagoon`, `--system-clay`. `data-system-color`
+setzt daraus `--system`. Sie färben nur den 3 px hohen Streifen am oberen Rand und die Marke neben dem Systemnamen, nie Text,
+Buttons oder Zustände. Name und Umgebung stehen immer daneben, PROD heißt ausgeschrieben „Produktivsystem“.
+
 ### Hell, Dunkel, System
 
 `data-theme` an `<html>`: `light`, `dark` oder `system` (Standard, folgt `prefers-color-scheme`).
@@ -58,6 +64,7 @@ Farben immer als `light-dark(hell, dunkel)` in `theme.css`. Kein `[data-theme="d
 - `--mono`: nur T-Codes, IDs, Beträge, URLs, Tastenkürzel, JSON.
 - Größen: `--text-sm` 12 (Labels, Tabellenkopf, Status), `--text-md` 13 (Standard), `--text-lg` 16 (Maskentitel),
   `--text-xl` 24 (Startseite, Anmeldung), `--text-hero` 40 (genau eine Zahl, z. B. der Belegwert im Belegfluss).
+- Schriftstufen aus den Optionen (`data-text` an `<html>`: `small`, `large`, `xlarge`) ändern nur diese Tokens und `--control` in `theme.css`.
 - Gewichte: 400 und 600. Labels klein und gedämpft, nie in Versalien. Beträge in Tabellen rechtsbündig.
 
 ## Raum, Form, Bewegung
@@ -73,9 +80,12 @@ Farben immer als `light-dark(hell, dunkel)` in `theme.css`. Kein `[data-theme="d
 - **Feld:** Label oben, Pflicht mit `*`, schreibgeschützt auf `--sunken` ohne Rand. Fehler: Rand und Satz darunter.
 - **Gruppe:** `.sap-group` ohne Rahmen; Abstand 24 trennt.
 - **Tabelle:** nur waagerechte Linien, keine Zebrastreifen, Kopf klebt oben, Summe unten. Aktuelle Zeile `--accent-soft`.
-- **Tabs:** aktueller Tab mit 2 px Akzentlinie, sonst gedämpft.
+- **Tabs (Modi):** Nummer, Code, Titel; aktueller Tab mit 2 px Akzentlinie, sonst gedämpft. Nicht gesichert: Stift mit Text für Screenreader.
+- **Liste mit Auswahl:** `.sap-list-row` in Dialogen (Modi, Meldungen), aktuelle Zeile `--accent-soft`.
+- **Bezeichnung und Wert:** `.sap-facts` für Feldhilfe und Meldungsdetails.
 - **Funktionsleiste:** empfohlene Funktion als Primäraktion, der technische Code nur im Tooltip.
-- **Statuszeile:** eine Zeile, Textfarbe nach S/W/E, rechts Systemdaten.
+- **Statuszeile:** eine Zeile, Symbol, Buchstabe und Textfarbe nach S/W/E; Klick öffnet die Einzelheiten, rechts Systemdaten.
+- **Tasten:** Belegung nur in `shortcuts.ts`, Befehle nur in `commands.ts`. Hilfe und Tooltips lesen von dort (`keyText`, `withKey`).
 - **Dialog:** eine Frage, höchstens zwei Antworten. Die sichere Antwort hat den Fokus.
 - **Badge:** neutral. PROD ist gefüllt mit `--ink`, damit es ohne Signalfarbe auffällt.
 - **Icon:** `<Icon name="save" size={16} />`, Strichstärke 1.75, Farbe erbt. Neue Zeichen als Pfad im 24er-Raster ergänzen. Nur-Icon-Buttons brauchen `aria-label`.
@@ -112,7 +122,10 @@ Bestellung, Wareneingang, Rechnung und Buchung als eine ruhige Linie.
 - Oben der Belegwert in `--text-hero`, darunter klein Partner und Belegnummer. Sonst nichts in dieser Größe.
 - Schritte als Zeile mit Name, Nummer (`--mono`), Datum und Betrag, verbunden durch eine 1-px-Linie in `--line`.
 - Erledigt: `--ink`. Offen: `--ink-muted`. Nur der aktuelle Schritt trägt den Akzent und die eine Primäraktion.
-- Beim Weiterschalten setzt sich der Akzent mit `--settle` auf den nächsten Schritt. Enter öffnet den Beleg, Pfeiltasten wandern.
+- Folgebelege stehen eingerückt unter ihrem Vorgänger, Buchungsbelege zuerst. Ein stornierter Betrag ist durchgestrichen, der
+  Stornobeleg nennt im Text, was er aufhebt.
+- Die Zeilen schwingen beim Öffnen nacheinander mit `--settle` ein. Enter öffnet den Beleg, Pfeiltasten wandern.
+- „Als Tabelle“ zeigt dieselben Belege als gewöhnliche Tabelle.
 - Die Command Bar (`Strg+K`) unterstützt: Belegnummer oder T-Code eintippen und dort landen.
 
 ## Cheap-Test (jede Antwort muss „ja“ sein)

@@ -1,6 +1,8 @@
 // transactionStore: Anfragen an den Server inkl. Fehler- und Navigationspfade.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useTransactionStore } from './transactionStore'
+import { UiError } from '../i18n'
+import { ServerError } from '../services/http'
 
 const request = vi.hoisted(() => vi.fn())
 const notify = vi.hoisted(() => vi.fn())
@@ -138,6 +140,145 @@ describe('transactionStore Anfragen', () => {
     answer({ txn_id: 't1', screen: screen('S1') })
     await p
     expect(store()).toMatchObject({ txnId: null, screen: null, tabs: [], isStarting: false })
+  })
+
+  describe('Verbindungsabbruch', () => {
+    const doc = (value = '', over = {}) => ({ ...screen('DOC', value), messages: [] as unknown[],
+      gui_status: { functions: [{ code: 'SAVE', text: 'Sichern', icon: '', enabled: true }] }, ...over })
+    const start = async (id: string, first: unknown, code = 'ME21N') => {
+      request.mockResolvedValueOnce({ txn_id: id, screen: first, step: 0 })
+      await store().startTransaction(code)
+    }
+    const loseAnswer = async () => {
+      request.mockRejectedValueOnce(new UiError('errConnectionLost'))
+      await store().sendInput('SAVE').catch(() => {})
+    }
+    const resume = (txns: unknown[], missing: string[] = []) => {
+      request.mockResolvedValueOnce({ txns, missing })
+      return store().resumeTransactions()
+    }
+    const ops = () => request.mock.calls.map(([op]) => op)
+
+    it('behält Eingaben, wenn der Server denselben Stand hat', async () => {
+      await start('t1', doc())
+      store().setFieldValue('LIFNR', '1')
+      request.mockRejectedValueOnce(new UiError('errNotConnected'))
+      await store().sendInput('SAVE').catch(() => {})
+      expect(store().pending).toBeNull() // nie gesendet
+      store().setFieldValue('LIFNR', '12')
+      await resume([{ txn_id: 't1', screen: doc(), step: 0 }])
+      expect(store()).toMatchObject({ fieldValues: { LIFNR: '12' }, dirtyScreens: ['DOC'], error: null, lost: false })
+      request.mockResolvedValueOnce({ screen: doc(), step: 1 })
+      await store().sendInput('SAVE')
+      expect(request.mock.lastCall![1]).toMatchObject({ step: 0, field_values: { LIFNR: '12' } })
+      expect(store().step).toBe(1)
+    })
+
+    it('verlorene Antwort: sperrt bis zur Klärung und wiederholt nie selbst', async () => {
+      await start('t1', doc())
+      store().setFieldValue('LIFNR', '1')
+      request.mockClear()
+      await loseAnswer()
+      expect(store().pending).toBe('SAVE')
+      await expect(store().sendInput('SAVE')).rejects.toThrow('noch offen')
+      store().setFieldValue('LIFNR', 'x')
+      expect(store().fieldValues.LIFNR).toBe('1')
+      await resume([{ txn_id: 't1', screen: doc('', { messages: [{ type: 'S', text: 'angelegt' }] }), step: 1 }])
+      expect(ops()).toEqual(['screen.input', 'txn.resume'])
+      expect(store()).toMatchObject({ pending: null, step: 1, fieldValues: { LIFNR: '' }, dirtyScreens: [] })
+      expect(store().messages.map((m) => m.text)).toEqual(['angelegt', expect.stringContaining('wurde aber ausgeführt')])
+    })
+
+    it('nicht angekommene Aktion: Eingaben bleiben, der Benutzer entscheidet', async () => {
+      await start('t1', doc())
+      store().setFieldValue('LIFNR', '1')
+      request.mockClear()
+      await loseAnswer()
+      await resume([{ txn_id: 't1', screen: doc(), step: 0 }])
+      expect(ops()).toEqual(['screen.input', 'txn.resume'])
+      expect(store()).toMatchObject({ pending: null, fieldValues: { LIFNR: '1' }, dirtyScreens: ['DOC'] })
+      expect(store().messages.at(-1)).toMatchObject({ type: 'W', text: expect.stringContaining('nicht ausgeführt') })
+    })
+
+    it('veralteter Stand laut Server: holt ihn, statt zu buchen', async () => {
+      await start('t1', doc())
+      request.mockRejectedValueOnce(new ServerError('TXN_OUT_OF_SYNC', 'veraltet'))
+      request.mockResolvedValueOnce({ txns: [{ txn_id: 't1', screen: doc('9'), step: 1 }], missing: [] })
+      await store().sendInput('SAVE').catch(() => {})
+      await vi.waitFor(() => expect(store()).toMatchObject({ pending: null, step: 1, fieldValues: { LIFNR: '9' } }))
+    })
+
+    it('ohne Verbindung geschlossene Tabs beendet der Server nach dem Wiederverbinden', async () => {
+      await start('t1', doc())
+      notify.mockReturnValueOnce(false)
+      store().closeTab('t1')
+      request.mockClear()
+      await store().resumeTransactions()
+      expect(notify).toHaveBeenCalledTimes(2)
+      expect(notify).toHaveBeenLastCalledWith('txn.end', { txn_id: 't1' })
+      expect(request).not.toHaveBeenCalled()
+    })
+
+    const lose = async (unknown = false) => {
+      if (unknown) await loseAnswer()
+      await resume([], [store().txnId!])
+    }
+
+    it('Neustart des Servers: Eingaben bleiben sichtbar, Senden ist gesperrt, das Ergebnis gilt als unbekannt', async () => {
+      await start('t1', doc())
+      store().setFieldValue('LIFNR', '1')
+      await lose(true)
+      expect(store()).toMatchObject({ lost: 'unknown', pending: null, fieldValues: { LIFNR: '1' } })
+      request.mockClear()
+      await expect(store().sendInput('SAVE')).rejects.toThrow('kennt diese Transaktion nicht mehr')
+      expect(request).not.toHaveBeenCalled()
+    })
+
+    const entry = { ...screen('ENTRY'), fields: [{ name: 'number', label: 'Nr', type: 'NUMC', value: '' }], messages: [] }
+    const order = (note: string) => ({ ...doc(), fields: [
+      { name: 'number', label: 'Nr', type: 'CHAR', value: '4711', readonly: true }, { name: 'note', label: 'Notiz', type: 'CHAR', value: note }] })
+    const change = async () => {
+      await start('t1', entry, 'ME22N')
+      request.mockResolvedValueOnce({ screen: order('alt'), step: 1 })
+      await store().sendInput('ENTER')
+      store().setFieldValue('note', 'meins')
+      await lose()
+      request.mockClear()
+      request.mockResolvedValueOnce({ txn_id: 't2', screen: entry, step: 0 })
+    }
+
+    it('öffnet denselben Beleg neu und übernimmt die Eingaben, ohne zu sichern', async () => {
+      await change()
+      request.mockResolvedValueOnce({ screen: order('alt'), step: 1 })
+      await store().reopenTransaction('t1')
+      expect(request.mock.calls.map(([op, p]) => [op, p.ok_code])).toEqual([['txn.start', undefined], ['screen.input', 'ENTER']])
+      expect(request.mock.calls[1][1].field_values).toEqual({ number: '4711' })
+      expect(store()).toMatchObject({ txnId: 't2', fieldValues: { number: '4711', note: 'meins' }, dirtyScreens: ['DOC'] })
+      expect(store().tabs.map((tab) => tab.id)).toEqual(['t2'])
+    })
+
+    it('überschreibt einen inzwischen geänderten Beleg nicht; der alte Tab bleibt', async () => {
+      await change()
+      request.mockResolvedValueOnce({ screen: order('von anderen'), step: 1 })
+      await store().reopenTransaction('t1')
+      expect(store()).toMatchObject({ txnId: 't2', fieldValues: { note: 'von anderen' } })
+      expect(store().tabs.find((tab) => tab.id === 't1')).toMatchObject({ lost: 'lost', fieldValues: { note: 'meins' } })
+      expect(store().messages.at(-1)?.text).toContain('inzwischen geändert')
+    })
+
+    it('stellt auch die Eingaben einer verlassenen Maske wieder her', async () => {
+      await start('t1', doc())
+      store().setFieldValue('LIFNR', '1')
+      request.mockResolvedValueOnce({ screen: { ...screen('PARTNER'), messages: [] }, step: 1 })
+      await store().sendInput('PARTNER_NEW')
+      await lose()
+      await start('unused', doc()).catch(() => {})
+      store().closeTab('unused')
+      request.mockResolvedValueOnce({ txn_id: 't2', screen: doc(), step: 0 })
+      await store().reopenTransaction('t1')
+      expect(store()).toMatchObject({ txnId: 't2', fieldValues: { LIFNR: '1' }, dirtyScreens: ['DOC'] })
+      expect(store().tabs.map((tab) => tab.id)).toEqual(['t1', 't2'])
+    })
   })
 
   describe('geheime Felder', () => {

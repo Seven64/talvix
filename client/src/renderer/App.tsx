@@ -1,12 +1,17 @@
 // Main App component - SAP-GUI-inspirierte Shell (TALVIX): Logon-Fenster mit
 // Systemauswahl, Titelleiste, Menüs, Symbolleiste, Easy Access, Dynpro-Renderer,
-// Sitzungs-Tabs, Auto-Lock, Command-Palette, Verwaltungsansicht, Statuszeile.
+// Modi (Tabs), Auto-Lock, Command-Palette, Verwaltungsansicht, Statuszeile.
 import React, { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import type { Message, TableControl, TablePick } from '@shared/types'
-import { offersFunction, useTransactionStore } from './stores/transactionStore'
-import { useAuthStore, sessionApiBase } from './stores/authStore'
-import { useSystemsStore } from './stores/systemsStore'
-import { ACCENTS, THEMES, nextOf, useUiStore, type UiLanguage } from './stores/uiStore'
+import type { Command } from './commands'
+import { EXECUTE_CODES, keyText, modeNumber, shortcutOf, withKey } from './shortcuts'
+import { errorCode, messageCode, offersFunction, tabsWithCurrent, useTransactionStore } from './stores/transactionStore'
+import { useCatalogStore, useFavorites } from './stores/catalogStore'
+import { credentialKey, useAuthStore, sessionApiBase } from './stores/authStore'
+import { systemColor, systemOf, useSystemsStore, type SystemEntry } from './stores/systemsStore'
+import { THEMES, nextOf, useUiStore, type UiLanguage } from './stores/uiStore'
+import { scriptingOn, useOptionsStore } from './stores/optionsStore'
+import { useScriptStore } from './scripting/scriptStore'
 import { LANGUAGES, errorText, tx, useT, type UiKey, type UiText } from './i18n'
 import { ScreenField, fieldId } from './components/ScreenField'
 import { TableControlComponent, setCell, type CellHelp } from './components/TableControl'
@@ -14,8 +19,15 @@ import { NumberInput } from './components/NumberInput'
 import { Modal } from './components/Modal'
 import { ValueHelpDialog } from './components/ValueHelpDialog'
 import { GuiStatus } from './components/GuiStatus'
-import { CommandField, StatusBar } from './components/CommandField'
+import { CommandField } from './components/CommandField'
+import { DocFlowView, FLOW_TABLE } from './components/DocFlow'
+import { CatalogNote, EasyAccess } from './components/EasyAccess'
+import { FieldDialog, KeysDialog, ModesDialog, columnInfo, isUnsaved, type FieldInfo } from './components/ShellDialogs'
+import { MessageBadge, MessagesDialog, StatusBar, type StatusMessage } from './components/StatusBar'
+import { SystemTag } from './components/SystemTag'
 import { SystemsManager } from './components/SystemsManager'
+import { PasswordDialog } from './components/PasswordDialog'
+import { OpsDialogs, useTextSize, type OpsDialog } from './components/OpsDialogs'
 import { AdminPanel } from './components/AdminPanel'
 import { CommandPalette, type PaletteAction } from './components/CommandPalette'
 import { TalvixLogo } from './components/Logo'
@@ -27,93 +39,6 @@ import './styles/globals.css'
 import './styles/sap.css'
 
 const LOCK_KEY = 'talvix-locked'
-
-/* ---------------- Easy-Access-Baum ---------------- */
-interface TreeNode { title: UiKey; code?: string; children?: TreeNode[] }
-
-type TxnCode = UiKey extends infer K ? K extends `txn${infer C}` ? C : never : never
-const leaves = (...codes: TxnCode[]): TreeNode[] => codes.map((code) => ({ title: `txn${code}`, code }))
-
-const EASY_ACCESS: TreeNode[] = [
-  { title: 'favorites', children: leaves('ME21N', 'VA01', 'MM01', 'SU01') },
-  {
-    title: 'navLogistics',
-    children: [
-      {
-        title: 'navMaterials',
-        children: [
-          { title: 'navPurchaseOrder', children: leaves('ME21N', 'ME22N', 'ME23N') },
-          { title: 'navMaterial', children: leaves('MM01', 'MM02', 'MM03') },
-          { title: 'navStock', children: leaves('MIGO', 'MMBE', 'MB51') },
-        ],
-      },
-      { title: 'navSales', children: leaves('VA01', 'VA02', 'VA03', 'VL01N', 'VF01') },
-    ],
-  },
-  { title: 'navAccounting', children: leaves('FB50', 'FBL3N', 'MIRO') },
-  { title: 'administration', children: leaves('SU01') },
-]
-
-const FAVORITES = leaves('ME21N', 'ME22N', 'VA01', 'MM01', 'SU01')
-
-function flattenLeaves(nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] {
-  for (const n of nodes) {
-    if (n.code) out.push(n)
-    if (n.children) flattenLeaves(n.children, out)
-  }
-  return out
-}
-
-function TreeNodeView({ node, path, expanded, onToggle, onStart, activeCode }: {
-  node: TreeNode
-  path: string
-  expanded: Set<string>
-  onToggle: (path: string) => void
-  onStart: (code: string) => void
-  activeCode: string | null
-}) {
-  const t = useT()
-  const isFolder = !!node.children?.length
-  if (!isFolder) {
-    return (
-      <button
-        type="button"
-        className={`sap-tree-node-btn sap-tree-leaf${node.code === activeCode ? ' sap-tree-active' : ''}`}
-        onClick={() => node.code && onStart(node.code)}
-      >
-        <span className="sap-tree-caret" />
-        <span className="sap-tree-code">{node.code}</span>
-        <span className="sap-tree-desc">{t(node.title)}</span>
-      </button>
-    )
-  }
-  const open = expanded.has(path)
-  return (
-    <div>
-      <button type="button" className="sap-tree-node-btn sap-tree-folder" aria-expanded={open} onClick={() => onToggle(path)}>
-        <span className="sap-tree-caret">
-          <Icon name={open ? 'chevron-down' : 'chevron-right'} />
-        </span>
-        <span>{t(node.title)}</span>
-      </button>
-      {open && (
-        <div className="sap-tree-children">
-          {node.children!.map((child) => (
-            <TreeNodeView
-              key={child.title + (child.code ?? '')}
-              node={child}
-              path={`${path}/${child.title}`}
-              expanded={expanded}
-              onToggle={onToggle}
-              onStart={onStart}
-              activeCode={activeCode}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 /* ---------------- Logon-Fenster (SAP-Logon-Stil, modern) ---------------- */
 function LoginView() {
@@ -133,7 +58,7 @@ function LoginView() {
   const [showSystems, setShowSystems] = useState(false)
 
   const secretsAvailable = typeof window !== 'undefined' && !!window.talvixSecrets
-  const credKey = selectedSystem ? `conn:${selectedSystem.id}|${tenant.trim().toUpperCase()}|${username.trim()}` : null
+  const credKey = selectedSystem ? credentialKey(selectedSystem.id, tenant, username) : null
 
   // Gespeichertes Passwort (DPAPI) vorbefüllen, wenn Remember aktiv ist
   useEffect(() => {
@@ -187,7 +112,7 @@ function LoginView() {
       <div className="sap-logon-window">
         <div className="sap-logon-titlebar">
           <TalvixLogo size={24} />
-          <span className="sap-logon-system">{t('system')} {selectedSystem?.name ?? 'TALVIX-01'}</span>
+          {selectedSystem && <SystemTag system={selectedSystem} />}
         </div>
         <form onSubmit={handleSubmit}>
           <div className="sap-logon-body">
@@ -345,21 +270,47 @@ interface HelpRequest {
   apply: (value: string) => void
 }
 
+/** Feld oder Tabellenspalte mit dem Cursor, für F1 und F4 */
+function focusedField(): FieldInfo | undefined {
+  const id = document.activeElement?.id ?? ''
+  const { screen } = useTransactionStore.getState()
+  const cell = /^cell-(.+)-\d+-(\d+)$/.exec(id)
+  if (!cell) return screen?.fields.find((f) => fieldId(f.name) === id)
+  const column = screen?.table_controls.find((c) => c.name === cell[1])?.columns[Number(cell[2])]
+  return column && columnInfo(column)
+}
+
+const SEVERITY = ['A', 'X', 'E', 'W', 'S', 'I']
+
+/** Für die Statuszeile: die letzte eigene Meldung der Oberfläche, sonst die wichtigste des Servers. */
+function statusOf(messages: ReturnType<typeof useTransactionStore.getState>['messages']): StatusMessage | undefined {
+  const m = [...messages].reverse().find((x) => x.ui) ?? [...messages].sort((a, b) => SEVERITY.indexOf(a.type) - SEVERITY.indexOf(b.type))[0]
+  return m && { type: m.type, text: m.ui ?? m.text, code: messageCode(m) }
+}
+
+type ShellDialog = 'keys' | 'modes' | 'messages' | { field: FieldInfo }
+
 /* ---------------- Haupt-Shell (SAP-GUI-Stil) ---------------- */
 function ScreenRenderer() {
   const t = useT()
-  const {
-    screen, fieldValues, tableControlData, messages, isLoading, isStarting, error, txnId, actionCode, tabs, answer,
-  } = useTransactionStore()
-  const { isAuthenticated, tenantName, tenantId, username, userId, logout } = useAuthStore()
+  const txn = useTransactionStore()
+  const { screen, fieldValues, tableControlData, messages, isLoading, isStarting, error, txnId, actionCode, answer, pending, lost } = txn
+  const modes = tabsWithCurrent(txn)
+  const unsaved = modes.some(isUnsaved)
+  const { isAuthenticated, demoMode, tenantName, tenantId, username, userId, serverUrl, logout } = useAuthStore()
+  const catalog = useCatalogStore((s) => s.items)
+  const { favorites } = useFavorites()
   const systemsState = useSystemsStore()
   const ui = useUiStore()
+  const scripting = useOptionsStore(scriptingOn)
 
   const [treeOpen, setTreeOpen] = useState(true)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [view, setView] = useState<'txn' | 'admin'>('txn')
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [showSystems, setShowSystems] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [opsDialog, setOpsDialog] = useState<OpsDialog>(null)
   // Sperre überlebt ein Neuladen der Seite — sonst ließe sie sich mit F5 umgehen.
   const [locked, setLockedState] = useState(() => localStorage.getItem(LOCK_KEY) === '1')
   const setLocked = useCallback((on: boolean) => {
@@ -368,15 +319,19 @@ function ScreenRenderer() {
   }, [])
   const [lockPassword, setLockPassword] = useState('')
   const [lockError, setLockError] = useState<UiText>('')
-  const [expanded, setExpanded] = useState<Set<string>>(new Set(['favorites', 'navLogistics', 'navLogistics/navMaterials', 'navLogistics/navMaterials/navPurchaseOrder']))
+  const [dialog, setDialog] = useState<ShellDialog | null>(null)
+  const [flowAsTable, setFlowAsTable] = useState(false)
   const menuBarRef = useRef<HTMLDivElement>(null)
 
   const otherLanguage: UiLanguage = ui.language === 'de' ? 'en' : 'de'
-  const selectedSystem = systemsState.selected()
-  const systemLabel = selectedSystem?.name ?? 'TALVIX-01'
+  const system: Pick<SystemEntry, 'name'> & Partial<SystemEntry> = systemOf(systemsState.systems, systemsState.selected(), serverUrl, tenantName) ?? { name: serverUrl ?? 'TALVIX-01' }
+  const systemLabel = system.name
   const clientLabel = tenantName ?? tenantId ?? ''
   const userLabel = username ?? userId ?? ''
-  const activeMessage = messages.find((m) => ['E', 'W', 'A', 'S'].includes(m.type))
+  // Die Verwaltung verdeckt die Transaktion: Deren Meldungen und Funktionen ruhen so lange.
+  const inAdmin = view === 'admin'
+  const busy = isLoading || pending !== null
+  const statusMessage = inAdmin ? undefined : error ? { type: 'E' as const, text: error } : statusOf(messages)
 
   /* Theme / Akzent auf <html> anwenden */
   useEffect(() => {
@@ -385,24 +340,46 @@ function ScreenRenderer() {
   useEffect(() => {
     document.documentElement.dataset.accent = ui.accent
   }, [ui.accent])
+  useTextSize()
 
-  const showMessage = useCallback((text: UiText, type: Message['type'] = 'I') => {
-    useTransactionStore.getState().showMessage(text, type)
-  }, [])
+  /* Ansicht nach der Anmeldung laut Optionen */
+  useEffect(() => {
+    if (!isAuthenticated) return
+    const { startView } = useOptionsStore.getState()
+    setTreeOpen(startView !== 'plain')
+    setView(startView === 'admin' ? 'admin' : 'txn')
+  }, [isAuthenticated])
+
+  const showMessage = useCallback((text: UiText, type: Message['type'] = 'I', code?: string) => {
+    if (inAdmin) useUiStore.getState().toast(text, type === 'E' || type === 'W' || type === 'S' ? type : 'I')
+    else useTransactionStore.getState().showMessage(text, type, code)
+  }, [inAdmin])
 
   /* ----- Transaktionen: starten, Eingaben senden, verlassen ----- */
-  const canSave = view === 'txn' && offersFunction(screen, 'SAVE')
-  const [confirmLoss, setConfirmLoss] = useState<{ run: () => void } | null>(null)
+  const canSave = !inAdmin && !lost && offersFunction(screen, 'SAVE')
+  const [confirmLoss, setConfirmLoss] = useState<{ run: () => void; text?: UiText; action?: UiKey } | null>(null)
   const [help, setHelp] = useState<HelpRequest | null>(null)
 
-  const startTxn = useCallback(async (code: string) => {
+  /** true, wenn die Transaktion läuft */
+  const startTxn = useCallback(async (code: string): Promise<boolean> => {
     setView('txn')
+    if (useTransactionStore.getState().isStarting) return false
     try {
       await useTransactionStore.getState().startTransaction(code)
+      return true
     } catch (err) {
-      showMessage(errorText(err, 'errStart', { code }), 'E')
+      useTransactionStore.getState().showMessage(errorText(err, 'errStart', { code }), 'E', errorCode(err))
+      return false
     }
-  }, [showMessage])
+  }, [])
+
+  const reopenTxn = useCallback(async (id: string) => {
+    try {
+      await useTransactionStore.getState().reopenTransaction(id)
+    } catch (err) {
+      useTransactionStore.getState().showMessage(errorText(err, 'errRequest'), 'E', errorCode(err))
+    }
+  }, [])
 
   // Verlassen mit Rückfrage, wenn ungesicherte Eingaben verloren gingen.
   const leaveTab = useCallback((id: string | null, then?: () => void) => {
@@ -418,7 +395,10 @@ function ScreenRenderer() {
     else run()
   }, [])
 
-  const closeTxn = useCallback(() => leaveTab(useTransactionStore.getState().txnId), [leaveTab])
+  const closeTxn = useCallback(() => {
+    if (inAdmin) setView('txn')
+    else leaveTab(useTransactionStore.getState().txnId)
+  }, [inAdmin, leaveTab])
 
   const sendOkCode = useCallback(async (okCode: string, pick?: TablePick) => {
     if (okCode !== 'BACK' && okCode !== 'PICK') {
@@ -433,7 +413,7 @@ function ScreenRenderer() {
     } catch (err) {
       // Bei inzwischen anderem Tab steht der Fehler bereits im richtigen Snapshot
       if (useTransactionStore.getState().txnId === id) {
-        showMessage(errorText(err, 'errRequest'), 'E')
+        showMessage(errorText(err, 'errRequest'), 'E', errorCode(err))
       }
     }
   }, [showMessage])
@@ -464,11 +444,16 @@ function ScreenRenderer() {
     })
   }, [])
 
+  const openHelp = useCallback(() => {
+    const field = inAdmin ? undefined : focusedField()
+    setDialog(field ? { field } : 'keys')
+  }, [inAdmin])
+
   const handleFunctionPress = useCallback((code: string) => {
     if (code === 'HELP') {
-      showMessage({ key: 'helpText' }, 'I')
-    } else if (code === 'EXIT' || code === 'CANCEL' || code === 'F12') {
-      closeTxn()
+      openHelp()
+    } else if (inAdmin || ['EXIT', 'CANCEL', 'F12'].includes(code) || (lost && ['BACK', 'F3'].includes(code))) {
+      closeTxn() // schließt zuerst die Verwaltung; eine verlorene Transaktion kann nur noch verlassen werden
     } else if (code === 'BACK' || code === 'F3') {
       // Zurück verwirft die Eingaben einer Erfassungsmaske
       const st = useTransactionStore.getState()
@@ -478,29 +463,75 @@ function ScreenRenderer() {
     } else {
       void sendOkCode(code)
     }
-  }, [sendOkCode, showMessage, closeTxn])
+  }, [inAdmin, lost, sendOkCode, openHelp, closeTxn])
 
-  // Text im Befehlsfeld: Funktionscode der aktuellen Maske, sonst neue Transaktion
-  const handleActionCode = useCallback((code: string) => {
+  // F8: „Ausführen“ der Maske, bei Suchmasken „Suchen“
+  const executeCode = inAdmin || lost ? undefined : EXECUTE_CODES.find((code) => offersFunction(screen, code))
+  const execute = useCallback(() => {
+    if (executeCode) void sendOkCode(executeCode)
+    else showMessage({ key: 'executeMissing' }, 'I')
+  }, [executeCode, sendOkCode, showMessage])
+
+  const doLogout = useCallback(() => { void logout() }, [logout])
+
+  const requestLogoff = useCallback(() => {
+    const lossy = tabsWithCurrent(useTransactionStore.getState()).flatMap((mode, i) => (isUnsaved(mode) ? [`${i + 1} ${mode.code}`] : []))
+    if (lossy.length === 0) doLogout()
+    else setConfirmLoss({ run: doLogout, text: { key: 'logoffUnsaved', params: { modes: lossy.join(', ') } }, action: 'logOff' })
+  }, [doLogout])
+
+  const showMode = useCallback((id: string) => {
+    setView('txn')
+    useTransactionStore.getState().switchTab(id)
+  }, [])
+
+  /** Zum nächsten oder vorigen Modus, am Ende wieder von vorn */
+  const stepMode = useCallback((step: number) => {
     const st = useTransactionStore.getState()
-    if (st.txnId && (code === 'ENTER' || offersFunction(st.screen, code))) {
-      setView('txn')
-      handleFunctionPress(code)
-    } else {
-      void startTxn(code)
-    }
-  }, [handleFunctionPress, startTxn])
+    const all = tabsWithCurrent(st)
+    if (all.length === 0) return
+    const at = all.findIndex((mode) => mode.id === st.txnId)
+    showMode(all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length].id)
+  }, [showMode])
 
-  const handleLeaveCommand = useCallback((nextCode?: string) => {
-    leaveTab(useTransactionStore.getState().txnId, nextCode ? () => void startTxn(nextCode) : undefined)
-  }, [leaveTab, startTxn])
+  const handleCommand = useCallback((command: Command, remember: () => void) => {
+    const st = useTransactionStore.getState()
+    const start = (code: string) => void startTxn(code).then((started) => { if (started) remember() })
+    switch (command.kind) {
+      case 'code':
+        // Funktionscode der aktuellen Maske, sonst neue Transaktion
+        if (inAdmin || !st.txnId) start(command.code)
+        else if (command.code === 'ENTER') sendEnter()
+        else if (offersFunction(st.screen, command.code)) { remember(); handleFunctionPress(command.code) }
+        else start(command.code)
+        break
+      case 'leave': {
+        const { code } = command
+        if (!code) remember()
+        const next = code ? () => start(code) : undefined
+        if (inAdmin) { setView('txn'); next?.() } else leaveTab(st.txnId, next)
+        break
+      }
+      case 'open': start(command.code); break
+      case 'modes': remember(); setDialog('modes'); break
+      case 'closeMode':
+        if (st.txnId) { remember(); setView('txn'); leaveTab(st.txnId) } else showMessage({ key: 'modeNone' }, 'I')
+        break
+      case 'logoff':
+        remember() // vor dem Abmelden, danach gehört der Verlauf niemandem
+        if (command.ask) requestLogoff(); else doLogout()
+        break
+      case 'debug': showMessage({ key: 'noDebug' }, 'W'); break
+      case 'unknown': showMessage({ key: 'commandUnknown' }, 'E')
+    }
+  }, [inAdmin, startTxn, sendEnter, handleFunctionPress, leaveTab, requestLogoff, doLogout, showMessage])
 
   // Neue Maske: erstes Eingabefeld fokussieren, sofern der Fokus nicht bewusst woanders steht
   const screenKey = txnId && screen ? `${txnId}/${screen.screen_id}` : ''
   useEffect(() => {
     const focused = document.activeElement
     const free = !focused || focused === document.body || focused.id === 'command-field' || !!focused.closest('.sap-easyaccess')
-    if (screenKey && free && !locked) document.querySelector<HTMLElement>('.sap-screen-scroll [data-value-input]')?.focus()
+    if (screenKey && free && !locked) document.querySelector<HTMLElement>('.sap-screen-scroll :is([data-value-input], [role="treeitem"][tabindex="0"])')?.focus()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screenKey])
 
@@ -511,45 +542,65 @@ function ScreenRenderer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answer, txnId])
 
-  const doLogout = useCallback(() => { void logout() }, [logout])
-
   // Nach jeder Abmeldung (auch durch abgelaufene Sitzung) nichts zurücklassen,
   // was die nächste angemeldete Person sehen könnte.
   useEffect(() => {
     if (isAuthenticated) return
     useTransactionStore.getState().clearTransaction()
+    useCatalogStore.getState().clear()
+    useUiStore.getState().clearLog()
     setConfirmLoss(null)
+    setDialog(null)
+    setPaletteOpen(false)
+    setView('txn')
     setHelp(null)
+    setShowPassword(false)
+    setOpsDialog(null)
     setLocked(false)
   }, [isAuthenticated, setLocked])
 
-  const toggleNode = useCallback((path: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(path)) next.delete(path); else next.add(path)
-      return next
-    })
-  }, [])
+  // Neu laden oder Schließen des Fensters verwirft alle Modi. Eine ältere Desktop-App kann nicht nachfragen und bliebe stumm offen.
+  useEffect(() => {
+    if (!unsaved || (window.electronAPI && !window.electronAPI.confirmsUnload)) return
+    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [unsaved])
 
-  /* Tastatur: F3/F12/F1, Strg+S, Strg+K */
+  /* Tastatur: Belegung in shortcuts.ts. Enter und F4 behandelt zuerst das Feld selbst. */
   useEffect(() => {
     if (!isAuthenticated) return
     const onKey = (e: KeyboardEvent) => {
-      const ctrl = e.ctrlKey || e.metaKey
-      const key = ctrl ? `ctrl+${e.key.toLowerCase()}` : e.key
-      if (!['ctrl+k', 'ctrl+s', 'F1', 'F3', 'F12'].includes(key)) return
-      e.preventDefault()
+      const id = shortcutOf(e)
+      const number = modeNumber(e)
+      if (id === 'check' || (!id && number === null)) return
       // Unter Sperre oder offenem Dialog darf nichts an der Maske ausgelöst werden
-      if (locked || document.querySelector('[aria-modal="true"]')) return
+      const blocked = locked || !!document.querySelector('[aria-modal="true"]')
+      if (id === 'valueHelp') {
+        // Auswahllisten öffnet der Browser mit F4 selbst.
+        if (e.defaultPrevented || blocked || inAdmin || document.activeElement instanceof HTMLSelectElement || !focusedField()) return
+        e.preventDefault()
+        showMessage({ key: 'valueHelpMissing' }, 'I')
+        return
+      }
+      e.preventDefault()
+      if (blocked) return
       const st = useTransactionStore.getState()
-      if (key === 'ctrl+k') setPaletteOpen(true)
-      else if (key === 'F1') handleFunctionPress('HELP')
-      else if (key === 'ctrl+s') { if (canSave) void sendOkCode('SAVE') }
-      else if (st.txnId) handleFunctionPress(key)
+      const active = inAdmin || !!st.txnId
+      if (number !== null) {
+        const mode = tabsWithCurrent(st)[number - 1]
+        if (mode) showMode(mode.id)
+      } else if (id === 'palette') setPaletteOpen(true)
+      else if (id === 'help') openHelp()
+      else if (id === 'save') { if (canSave) void sendOkCode('SAVE') }
+      else if (id === 'execute') { if (active) execute() }
+      else if (id === 'nextMode') stepMode(1)
+      else if (id === 'previousMode') stepMode(-1)
+      else if (active) handleFunctionPress(id === 'back' ? 'BACK' : id === 'exit' ? 'EXIT' : 'CANCEL')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isAuthenticated, locked, canSave, handleFunctionPress, sendOkCode])
+  }, [isAuthenticated, locked, inAdmin, canSave, handleFunctionPress, sendOkCode, openHelp, execute, showMode, stepMode, showMessage])
 
   /* Menüs bei Klick außerhalb schließen */
   useEffect(() => {
@@ -557,8 +608,17 @@ function ScreenRenderer() {
     const onDown = (e: MouseEvent) => {
       if (menuBarRef.current && !menuBarRef.current.contains(e.target as Node)) setOpenMenu(null)
     }
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpenMenu(null)
+      menuBarRef.current?.querySelector<HTMLElement>('[data-open="true"]')?.focus()
+    }
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onEscape)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onEscape)
+    }
   }, [openMenu])
 
   /* Systemmeldungen nach Login als Toasts */
@@ -612,29 +672,23 @@ function ScreenRenderer() {
   }
 
   const paletteActions = useMemo<PaletteAction[]>(() => {
-    const seen = new Set<string>()
-    const txnActions: PaletteAction[] = []
-    for (const leaf of flattenLeaves(EASY_ACCESS)) {
-      const key = leaf.code!
-      if (seen.has(key)) continue
-      seen.add(key)
-      txnActions.push({
-        id: `txn-${key}`,
-        label: t(leaf.title),
-        hint: leaf.code,
-        group: t('groupTransaction'),
-        run: () => void startTxn(leaf.code!),
-      })
-    }
+    const txnActions = catalog.map((item): PaletteAction => ({
+      id: `txn-${item.code}`, label: item.title, hint: item.code, keywords: `${item.alias} ${item.group}`,
+      group: t('groupTransaction'), run: () => void startTxn(item.code),
+    }))
     return [
       ...txnActions,
       { id: 'act-admin', label: t('administration'), group: t('groupAction'), run: () => setView('admin') },
       { id: 'act-txn', label: t('gotoTransactions'), group: t('groupAction'), run: () => setView('txn') },
-      { id: 'act-back', label: t('back'), hint: 'F3', group: t('groupAction'), run: () => handleFunctionPress('BACK') },
-      ...(canSave ? [{ id: 'act-save', label: t('save'), hint: t('keySave'), group: t('groupAction'), run: () => void sendOkCode('SAVE') }] : []),
-      { id: 'act-close', label: t('abort'), hint: 'F12', group: t('groupAction'), run: closeTxn },
+      { id: 'act-back', label: t('back'), hint: keyText('back', t), group: t('groupAction'), run: () => handleFunctionPress('BACK') },
+      ...(canSave ? [{ id: 'act-save', label: t('save'), hint: keyText('save', t), group: t('groupAction'), run: () => void sendOkCode('SAVE') }] : []),
+      ...(executeCode ? [{ id: 'act-execute', label: t('runNow'), hint: keyText('execute', t), group: t('groupAction'), run: execute }] : []),
+      { id: 'act-modes', label: t('modesOpen'), hint: '/O', group: t('groupAction'), run: () => setDialog('modes') },
+      { id: 'act-keys', label: t('shortcuts'), hint: keyText('help', t), group: t('groupAction'), run: () => setDialog('keys') },
+      { id: 'act-close', label: t('abort'), hint: keyText('cancel', t), group: t('groupAction'), run: closeTxn },
       { id: 'act-theme', label: t('switchTheme', { name: t(THEMES[ui.theme]) }), group: t('groupAction'), run: () => ui.setTheme(nextOf(THEMES, ui.theme)) },
       { id: 'act-lang', label: t('switchLanguage', { name: LANGUAGES[otherLanguage] }), keywords: 'Sprache Deutsch Language English', group: t('groupAction'), run: () => ui.setLanguage(otherLanguage) },
+      { id: 'act-options', label: t('options'), group: t('groupAction'), run: () => setOpsDialog('options') },
       { id: 'act-systems', label: t('connections'), group: t('groupConnection'), run: () => setShowSystems(true) },
       ...systemsState.systems.map((sys) => ({
         id: `sys-${sys.id}`,
@@ -643,9 +697,9 @@ function ScreenRenderer() {
         group: t('groupConnection'),
         run: () => { systemsState.select(sys.id); ui.toast({ key: 'systemChosenLater', params: { name: sys.name } }, 'I') },
       })),
-      { id: 'act-logout', label: t('logOff'), group: t('groupAction'), run: doLogout },
+      { id: 'act-logout', label: t('logOff'), hint: '/NEND', group: t('groupAction'), run: requestLogoff },
     ]
-  }, [startTxn, handleFunctionPress, sendOkCode, closeTxn, canSave, doLogout, systemsState, ui, otherLanguage, t])
+  }, [catalog, startTxn, handleFunctionPress, sendOkCode, closeTxn, canSave, executeCode, execute, requestLogoff, systemsState, ui, otherLanguage, t])
 
   if (!isAuthenticated) return <LoginView />
 
@@ -654,60 +708,56 @@ function ScreenRenderer() {
       label: t('menu'),
       items: [
         { label: t('toggleEasyAccess'), action: () => setTreeOpen((v) => !v) },
-        { label: t('endTransaction'), shortcut: 'F12', disabled: !txnId, action: closeTxn },
-        { label: t('logOff'), action: doLogout },
+        { label: t('endTransaction'), shortcut: keyText('cancel', t), disabled: inAdmin || !txnId, action: closeTxn },
+        { label: t('modesOpen'), shortcut: '/o', action: () => setDialog('modes') },
+        { label: t('logOff'), shortcut: '/nend', action: requestLogoff },
       ],
     },
     {
       label: t('edit'),
       items: [
-        { label: t('back'), shortcut: 'F3', disabled: !txnId, action: () => handleFunctionPress('BACK') },
-        { label: t('abort'), shortcut: 'F12', disabled: !txnId, action: closeTxn },
-        { label: t('save'), shortcut: t('keySave'), disabled: !canSave, action: () => void sendOkCode('SAVE') },
+        { label: t('back'), shortcut: keyText('back', t), disabled: !inAdmin && !txnId, action: () => handleFunctionPress('BACK') },
+        { label: t('exit'), shortcut: keyText('exit', t), disabled: !inAdmin && !txnId, action: closeTxn },
+        { label: t('abort'), shortcut: keyText('cancel', t), disabled: !inAdmin && !txnId, action: closeTxn },
+        { label: t('save'), shortcut: keyText('save', t), disabled: !canSave, action: () => void sendOkCode('SAVE') },
+        { label: t('runNow'), shortcut: keyText('execute', t), disabled: !executeCode, action: execute },
       ],
     },
     {
       label: t('goto'),
       items: [
         { label: t('easyAccess'), action: () => setTreeOpen(true) },
-        { label: t('gotoFavorite', { code: 'ME21N' }), action: () => void startTxn('ME21N') },
+        ...favorites.slice(0, 5).map((item) => ({ label: item.title, shortcut: item.code, action: () => void startTxn(item.code) })),
         { label: t('connections'), action: () => setShowSystems(true) },
       ],
     },
     {
       label: t('systemMenu'),
       items: [
+        { label: t('options'), action: () => setOpsDialog('options') },
+        ...(scripting ? [{ label: t('scripts'), action: () => useScriptStore.getState().setOpen(true) }] : []),
         { label: t('administration'), action: () => setView(view === 'admin' ? 'txn' : 'admin') },
         {
           label: t('switchTheme', { name: t(THEMES[ui.theme]) }),
           action: () => ui.setTheme(nextOf(THEMES, ui.theme)),
         },
         {
-          label: t('switchAccent', { name: t(ACCENTS[ui.accent]) }),
-          action: () => ui.setAccent(nextOf(ACCENTS, ui.accent)),
-        },
-        {
           label: t('switchLanguage', { name: LANGUAGES[otherLanguage] }),
           action: () => ui.setLanguage(otherLanguage),
-        },
-        {
-          label: t('autoLock', { state: autoLockMins ? t('autoLockMinutes', { n: autoLockMins }) : t('off') }),
-          action: () => {
-            const cycle = [0, 1, 5, 15]
-            ui.setAutoLockMinutes(cycle[(cycle.indexOf(autoLockMins) + 1) % cycle.length])
-          },
         },
         {
           label: t('userInfo'),
           action: () => showMessage({ key: 'userInfoText', params: { user: userLabel, client: clientLabel, system: systemLabel } }, 'I'),
         },
-        { label: t('logOff'), action: doLogout },
+        { label: t('changePassword'), disabled: demoMode, action: () => setShowPassword(true) },
+        { label: t('logOff'), shortcut: '/nend', action: requestLogoff },
       ],
     },
     {
       label: t('helpMenu'),
       items: [
-        { label: t('shortcuts'), action: () => handleFunctionPress('HELP') },
+        { label: t('shortcuts'), shortcut: keyText('help', t), action: () => setDialog('keys') },
+        { label: t('diagnostics'), action: () => setOpsDialog('diagnostics') },
         { label: t('about'), action: () => showMessage({ key: 'aboutText' }, 'I') },
       ],
     },
@@ -715,15 +765,14 @@ function ScreenRenderer() {
 
   return (
     <div className="sap-shell">
+      <div className="sap-system-strip" data-system-color={systemColor(system)} aria-hidden="true" />
       {/* Titelleiste */}
       <div className="sap-titlebar">
         <TalvixLogo size={16} />
         <span className="sap-title-meta">
           {view === 'admin' ? t('administration') : actionCode ? `${actionCode} — ${screen?.title || t('transaction')}` : t('easyAccess')}
         </span>
-        <span className="sap-title-meta">
-          {t('sessionInfo', { system: systemLabel, client: clientLabel, user: userLabel })}
-        </span>
+        <SystemTag system={system} />
       </div>
 
       {/* Menüleiste */}
@@ -756,24 +805,24 @@ function ScreenRenderer() {
           </div>
         ))}
         <span className="sap-spacer" />
-        <button type="button" className="sap-btn sap-btn-quiet" onClick={() => setPaletteOpen(true)} title={t('paletteTitle')}>
-          <Icon name="search" />{t('searchVerb')}<kbd className="sap-menu-key">{t('keyPalette')}</kbd>
+        <button type="button" className="sap-btn sap-btn-quiet" onClick={() => setPaletteOpen(true)} title={withKey(t('palette'), 'palette', t)}>
+          <Icon name="search" />{t('searchVerb')}<kbd className="sap-menu-key">{keyText('palette', t)}</kbd>
         </button>
-        <button type="button" className="sap-btn sap-btn-quiet" onClick={doLogout}>
+        <button type="button" className="sap-btn sap-btn-quiet" onClick={requestLogoff}>
           {t('logOff')}
         </button>
       </div>
 
       {/* Symbolleiste */}
       <div className="sap-toolbar">
-        <button type="button" className="sap-tbtn" title={`${t('back')} (F3)`} disabled={!txnId} onClick={() => handleFunctionPress('BACK')}><Icon name="back" /><span>{t('back')}</span></button>
-        <button type="button" className="sap-tbtn" title={`${t('exit')} (Shift+F3)`} disabled={!txnId} onClick={closeTxn}><Icon name="exit" /><span>{t('exit')}</span></button>
-        <button type="button" className="sap-tbtn" title={`${t('abort')} (F12)`} disabled={!txnId} onClick={closeTxn}><Icon name="cancel" /><span>{t('abort')}</span></button>
+        <button type="button" className="sap-tbtn" title={withKey(t('back'), 'back', t)} disabled={!inAdmin && !txnId} onClick={() => handleFunctionPress('BACK')}><Icon name="back" /><span>{t('back')}</span></button>
+        <button type="button" className="sap-tbtn" title={withKey(t('exit'), 'exit', t)} disabled={!inAdmin && !txnId} onClick={closeTxn}><Icon name="exit" /><span>{t('exit')}</span></button>
+        <button type="button" className="sap-tbtn" title={withKey(t('abort'), 'cancel', t)} disabled={!inAdmin && !txnId} onClick={closeTxn}><Icon name="cancel" /><span>{t('abort')}</span></button>
         <span className="sap-toolbar-sep" />
-        <button type="button" className="sap-tbtn" title={`${t('save')} (${t('keySave')})`} disabled={!canSave} onClick={() => void sendOkCode('SAVE')}><Icon name="save" /><span>{t('save')}</span></button>
+        <button type="button" className="sap-tbtn" title={withKey(t('save'), 'save', t)} disabled={!canSave} onClick={() => void sendOkCode('SAVE')}><Icon name="save" /><span>{t('save')}</span></button>
         <button type="button" className="sap-tbtn" title={t('print')} disabled={!txnId || view !== 'txn'} onClick={() => window.print()}><Icon name="print" /><span>{t('print')}</span></button>
         <span className="sap-toolbar-sep" />
-        <button type="button" className="sap-tbtn" title={`${t('help')} (F1)`} onClick={() => handleFunctionPress('HELP')}><Icon name="help" /><span>{t('help')}</span></button>
+        <button type="button" className="sap-tbtn" title={withKey(t('help'), 'help', t)} onMouseDown={(e) => e.preventDefault()} onClick={() => handleFunctionPress('HELP')}><Icon name="help" /><span>{t('help')}</span></button>
         <span className="sap-toolbar-sep" />
         <button type="button" className="sap-tbtn" title={t('administration')} onClick={() => setView(view === 'admin' ? 'txn' : 'admin')}>
           <Icon name="settings" /><span>{t('administration')}</span>
@@ -787,16 +836,15 @@ function ScreenRenderer() {
       {/* Befehlsfeld-Zeile */}
       <div className="sap-commandrow">
         <span className="sap-command-label">{t('command')}</span>
-        <CommandField onActionCode={handleActionCode} onLeave={handleLeaveCommand} />
+        <CommandField onCommand={handleCommand} />
         <span className="sap-spacer" />
         {(isLoading || isStarting) && <span role="status" className="sap-busy">{t('busy')}</span>}
-        {error && <span className="sap-error-line">{tx(error)}</span>}
       </div>
 
-      {/* Sitzungs-Tabs */}
-      {view === 'txn' && tabs.length > 0 && (
+      {/* Modi */}
+      {view === 'txn' && modes.length > 0 && (
         <div className="sap-tabs" role="tablist" aria-label={t('openTransactions')}>
-          {tabs.map((tab) => {
+          {modes.map((tab, i) => {
             const active = tab.id === txnId
             return (
               <div key={tab.id} role="presentation" className={`sap-tab${active ? ' sap-tab-active' : ''}`}>
@@ -805,10 +853,13 @@ function ScreenRenderer() {
                   role="tab"
                   aria-selected={active}
                   className="sap-tab-select"
-                  onClick={() => useTransactionStore.getState().switchTab(tab.id)}
+                  title={`${tab.screen?.title ?? tab.code} (Alt+${i + 1})`}
+                  onClick={() => showMode(tab.id)}
                 >
+                  <span className="sap-mode-number">{i + 1}</span>
                   <span className="sap-tree-code">{tab.code}</span>
-                  <span>{(active ? screen : tab.screen)?.title}</span>
+                  <span className="sap-tab-title">{tab.screen?.title}</span>
+                  {isUnsaved(tab) && <span className="sap-tab-unsaved" title={t('modeUnsaved')}><Icon name="edit" size={12} /><span className="sr-only">{t('modeUnsaved')}</span></span>}
                   {!active && tab.isLoading && <span aria-label={t('processing')}>…</span>}
                 </button>
                 <button
@@ -827,22 +878,7 @@ function ScreenRenderer() {
 
       {/* Arbeitsbereich */}
       <div className="sap-body">
-        {treeOpen && (
-          <aside className="sap-easyaccess">
-            <div className="sap-ea-title">{t('easyAccess')}</div>
-            {EASY_ACCESS.map((node) => (
-              <TreeNodeView
-                key={node.title}
-                node={node}
-                path={node.title}
-                expanded={expanded}
-                onToggle={toggleNode}
-                onStart={(code) => void startTxn(code)}
-                activeCode={actionCode}
-              />
-            ))}
-          </aside>
-        )}
+        {treeOpen && <EasyAccess activeCode={actionCode} onStart={(code) => void startTxn(code)} />}
 
         <section className="sap-workarea">
           {view === 'admin' ? (
@@ -861,7 +897,16 @@ function ScreenRenderer() {
                 <span>{screen.title || t('screen')}</span>
                 <span className="sap-screen-id">{actionCode} · {screen.screen_id}</span>
               </div>
-              <div className="sap-screen-scroll" key={screenKey} aria-busy={isLoading}>
+              <div className="sap-screen-scroll" key={screenKey} aria-busy={busy}>
+                {pending !== null && <div className="sap-txn-note sap-secret-note sap-no-print" role="status">{t('txnPending')}</div>}
+                {lost && (
+                  <div className="sap-txn-note sap-secret-note sap-no-print" role="alert">
+                    <p>{t(lost === 'unknown' ? 'txnLostUnknown' : 'txnLost')}</p>
+                    <div className="sap-actions">
+                      <button type="button" className="sap-btn" disabled={isStarting} onClick={() => txnId && void reopenTxn(txnId)}>{t('txnReopen')}</button>
+                    </div>
+                  </div>
+                )}
                 {screen.fields.length > 0 && (
                   <fieldset className="sap-group">
                     <legend className="sr-only">{t('data')}</legend>
@@ -874,7 +919,7 @@ function ScreenRenderer() {
                           onChange={handleFieldChange}
                           onF4={openFieldHelp}
                           onEnter={sendEnter}
-                          busy={isLoading}
+                          busy={busy}
                           message={messages.find((m) => m.field === field.name)}
                         />
                       ))}
@@ -884,18 +929,32 @@ function ScreenRenderer() {
 
                 {screen.table_controls.length > 0 && (
                   <div className="sap-tables">
-                    {screen.table_controls.map((control) => (
-                      <TableControlComponent
-                        key={control.name}
-                        control={control}
-                        rows={tableControlData[control.name]}
-                        busy={isLoading}
-                        onChange={(update) => useTransactionStore.getState().updateTable(control.name, update)}
-                        onEnter={sendEnter}
-                        onPick={(row) => void sendOkCode('PICK', { table: control.name, row })}
-                        onHelp={(cell) => openCellHelp(control, cell)}
-                      />
-                    ))}
+                    {screen.table_controls.map((control) => {
+                      const flow = control.name === FLOW_TABLE && control.rows.length > 0 ? screen.doc_flow : undefined
+                      const onPick = (row: number) => void sendOkCode('PICK', { table: control.name, row })
+                      return (
+                        <React.Fragment key={control.name}>
+                          {flow && (
+                            <div className="sap-actions sap-no-print">
+                              <button type="button" className="sap-btn" onClick={() => setFlowAsTable(!flowAsTable)}>
+                                <Icon name={flowAsTable ? 'flow' : 'columns'} />{t(flowAsTable ? 'flowAsGraph' : 'flowAsTable')}
+                              </button>
+                            </div>
+                          )}
+                          {flow && !flowAsTable ? <DocFlowView control={control} flow={flow} busy={busy} onPick={onPick} /> : (
+                            <TableControlComponent
+                              control={control}
+                              rows={tableControlData[control.name]}
+                              busy={busy}
+                              onChange={(update) => useTransactionStore.getState().updateTable(control.name, update)}
+                              onEnter={sendEnter}
+                              onPick={onPick}
+                              onHelp={(cell) => openCellHelp(control, cell)}
+                            />
+                          )}
+                        </React.Fragment>
+                      )
+                    })}
                   </div>
                 )}
 
@@ -905,10 +964,10 @@ function ScreenRenderer() {
                     <div className="sap-msg-list">
                       {messages.map((msg, index) => (
                         <div key={index} className="sap-msg-row">
-                          <span className={`sap-msg-badge sap-msg-${msg.type}`}>{msg.type}</span>
+                          <MessageBadge type={msg.type} />
                           <span className="sap-msg-text">
                             {msg.ui ? tx(msg.ui) : msg.text}
-                            {msg.id && <> <span className="sap-mono sap-muted">{msg.id}</span></>}
+                            {messageCode(msg) && <> <span className="sap-mono sap-muted">{messageCode(msg)}</span></>}
                           </span>
                         </div>
                       ))}
@@ -925,16 +984,18 @@ function ScreenRenderer() {
                   <Icon name="search" />
                   <span>{t('startSearch')}</span>
                   <span className="sap-spacer" />
-                  <kbd>{t('keyPalette')}</kbd>
+                  <kbd>{keyText('palette', t)}</kbd>
                 </button>
                 <p className="sap-start-hint">{t('startHint')}</p>
                 <fieldset className="sap-group">
                   <legend>{t('favorites')}</legend>
+                  <CatalogNote />
+                  {catalog.length > 0 && favorites.length === 0 && <p className="sap-muted">{t('favoritesEmpty')}</p>}
                   <div className="sap-fav-grid">
-                    {FAVORITES.map((item) => (
-                      <button key={item.code} type="button" className="sap-fav-tile" onClick={() => void startTxn(item.code!)}>
+                    {favorites.map((item) => (
+                      <button key={item.code} type="button" className="sap-fav-tile" onClick={() => void startTxn(item.code)}>
                         <span className="sap-fav-code">{item.code}</span>
-                        <span className="sap-fav-desc">{t(item.title)}</span>
+                        <span className="sap-fav-desc">{item.title}</span>
                       </button>
                     ))}
                   </div>
@@ -944,7 +1005,7 @@ function ScreenRenderer() {
                     <legend>{t('messages')}</legend>
                     {messages.map((msg, index) => (
                       <div key={index} className="sap-msg-row">
-                        <span className={`sap-msg-badge sap-msg-${msg.type}`}>{msg.type}</span>
+                        <MessageBadge type={msg.type} />
                         <span className="sap-msg-text">{msg.ui ? tx(msg.ui) : msg.text}</span>
                       </div>
                     ))}
@@ -954,18 +1015,17 @@ function ScreenRenderer() {
             </div>
           )}
 
-          {view === 'txn' && screen?.gui_status && screen.gui_status.functions.length > 0 && (
+          {!inAdmin && !lost && screen?.gui_status && screen.gui_status.functions.length > 0 && (
             <GuiStatus status={screen.gui_status} onFunctionPress={handleFunctionPress} />
           )}
 
           <StatusBar
-            message={error ? tx(error) : activeMessage && (activeMessage.ui ? tx(activeMessage.ui) : activeMessage.text)}
-            messageType={error ? 'E' : ((activeMessage?.type as 'E' | 'W' | 'I' | 'S' | undefined) || 'I')}
-            systemInfo={{
-              client: tenantName ?? undefined,
-              user: userLabel || undefined,
-              server: systemLabel,
-            }}
+            message={statusMessage}
+            info={[
+              [t('client'), clientLabel], [t('user'), userLabel], [t('system'), systemLabel],
+              [t('transaction'), !inAdmin && screen ? `${actionCode} · ${screen.screen_id}` : ''],
+            ]}
+            onOpen={() => setDialog('messages')}
           />
         </section>
       </div>
@@ -980,7 +1040,7 @@ function ScreenRenderer() {
             onClick={() => ui.dismissToast(toast.id)}
             title={t('close')}
           >
-            <span className={`sap-msg-badge sap-msg-${toast.type}`}>{toast.type}</span>
+            <MessageBadge type={toast.type} />
             <span className="sap-msg-text">{tx(toast.text)}</span>
           </button>
         ))}
@@ -995,6 +1055,10 @@ function ScreenRenderer() {
         />
       )}
 
+      <OpsDialogs dialog={opsDialog} onChange={setOpsDialog} />
+
+      {showPassword && <PasswordDialog onClose={() => setShowPassword(false)} />}
+
       {help && (
         <ValueHelpDialog
           title={help.title}
@@ -1005,12 +1069,19 @@ function ScreenRenderer() {
         />
       )}
 
+      {dialog === 'keys' && <KeysDialog onClose={() => setDialog(null)} />}
+      {dialog === 'messages' && <MessagesDialog current={statusMessage} onClose={() => setDialog(null)} />}
+      {dialog === 'modes' && (
+        <ModesDialog modes={modes} current={inAdmin ? null : txnId} onSelect={showMode} onCloseMode={(id) => leaveTab(id)} onClose={() => setDialog(null)} />
+      )}
+      {typeof dialog === 'object' && dialog && <FieldDialog field={dialog.field} onClose={() => setDialog(null)} onKeys={() => setDialog('keys')} />}
+
       {confirmLoss && (
         <Modal title={t('unsavedTitle')} role="alertdialog" onClose={() => setConfirmLoss(null)}>
-          <p>{t('unsavedText')}</p>
+          <p>{confirmLoss.text ? tx(confirmLoss.text) : t('unsavedText')}</p>
           <div className="sap-modal-buttons">
             <button type="button" className="sap-btn sap-btn-primary" onClick={() => setConfirmLoss(null)}>{t('keepEditing')}</button>
-            <button type="button" className="sap-btn" onClick={() => { setConfirmLoss(null); confirmLoss.run() }}>{t('discard')}</button>
+            <button type="button" className="sap-btn" onClick={() => { setConfirmLoss(null); confirmLoss.run() }}>{t(confirmLoss.action ?? 'discard')}</button>
           </div>
         </Modal>
       )}
@@ -1020,7 +1091,7 @@ function ScreenRenderer() {
         <div className="sap-lock-overlay">
           <form className="sap-lock-card" onSubmit={(e) => void unlock(e)}>
             <h2 className="sap-start-title">{t('lockedTitle')}</h2>
-            <p className="sap-muted">{t('lockedHint')}</p>
+            <p className="sap-muted">{t('lockedHint')}{unsaved && ` ${t('lockedUnsaved')}`}</p>
             <input
               className="sap-field"
               type="password"
@@ -1060,7 +1131,8 @@ export default function App() {
     void window.electronAPI?.setLanguage(language)
     if (sentLanguage.current === language) return
     sentLanguage.current = language
-    void useTransactionStore.getState().changeLanguage(language)
+    // Erst wenn der Server die Sprache kennt, kommen die Titel des Katalogs in ihr.
+    void useTransactionStore.getState().changeLanguage(language).then(() => useCatalogStore.getState().load())
   }, [language])
 
   // Listen for screen delta events - only after authenticated
@@ -1069,6 +1141,11 @@ export default function App() {
     const unsubscribe: Array<() => void> = []
     try {
       const ws = useAuthStore.getState().demoMode ? getMockWebSocketService() : getWebSocketService()
+      unsubscribe.push(ws.onConnect(() => {
+        void useTransactionStore.getState().resumeTransactions()
+        void useCatalogStore.getState().load()
+      }))
+      void useCatalogStore.getState().load()
       unsubscribe.push(ws.onEvent('screen.delta', (delta) => {
         useTransactionStore.getState().applyScreenDelta(delta.field_updates ?? {}, delta.messages)
       }))
@@ -1078,6 +1155,7 @@ export default function App() {
           void useAuthStore.getState().logout()
         } else if (err.code === 'RECONNECT_FAILED') {
           useUiStore.getState().toast({ key: 'reconnectFailed' }, 'E')
+          useCatalogStore.getState().fail({ key: 'errServerUnreachable' })
         }
       }))
     } catch {

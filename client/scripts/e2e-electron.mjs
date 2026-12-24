@@ -5,7 +5,8 @@
 // Mit TALVIX_E2E_WRITE=1 zusätzlich alle Menüeinträge mit echten Belegen (nur gegen eine Testdatenbank),
 // mit TALVIX_E2E_SHOTS=<Ordner> dazu Bildschirmfotos.
 // Visual-Loop: TALVIX_E2E_PHASE=<Name> schreibt nach artifacts/live/<Name>-<Screen>.png (überschreibt) und
-// gibt nur Fehler und eine Tabelle aus. TALVIX_E2E_ONLY=shell,material,orders,finance,users,language begrenzt den Lauf.
+// gibt nur Fehler und eine Tabelle aus. TALVIX_E2E_ONLY=shell,material,orders,logistics,finance,users,language
+// begrenzt den Lauf. shell allein liest nur; logistics bucht Belege und braucht bzw. ergänzt die Standardkonten.
 // Braucht nur Node ab 22 (fetch, WebSocket) und das Electron-Binary (client/scripts/setup-electron.ps1).
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -75,8 +76,10 @@ try {
     await sleep(150)
   }
   const submit = (sel) => js(`document.querySelector(${JSON.stringify(sel)}).requestSubmit()`)
-  const press = async (key, vk) => {
-    for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: vk })
+  // modifiers: 1 Alt, 2 Strg, 8 Shift
+  const press = async (key, vk, modifiers = 0) => {
+    const code = /^\d$/.test(key) ? `Digit${key}` : key
+    for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers })
   }
   const insert = async (text) => { await cdp('Input.insertText', { text }); await sleep(60) }
   const reload = async () => { await js('location.reload()'); await sleep(1500) }
@@ -84,6 +87,7 @@ try {
   if (shots) mkdirSync(shots, { recursive: true })
   const shot = async (name) => {
     if (!shots) return
+    await sleep(450) // Einschwingen abwarten
     const file = join(shots, `${phase ? phase + '-' : ''}${name}.png`)
     writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
     screens.push([name, deviations.length ? 'Abweichung' : 'ok', deviations.join('; ') || '–', relative(root, file).replaceAll('\\', '/')])
@@ -102,7 +106,7 @@ try {
   check('Anmeldung', await until(`!${has('#logon-user')}`))
   if (on('shell')) { await sleep(400); await shot('Start') }
 
-  const command = 'input[placeholder^="Aktionscode"]'
+  const command = '#command-field'
   const open = has('.sap-tab')
   for (const [name, vk] of [['F12', 123], ['F3', 114]]) {
     await fill(command, code); await press('Enter', 13)
@@ -111,9 +115,25 @@ try {
     check(`${name} beendet die Transaktion`, await until(`!(${open})`))
   }
 
+  const { menuTests, shellTests } = await import('./e2e-menu.mjs')
+  if (on('shell')) await shellTests({ js, until, press, check, shot, fill })
   if (write) {
-    const { menuTests } = await import('./e2e-menu.mjs')
     await menuTests({ js, until, press, insert, check, shot, on })
+  }
+  if (on('shell')) {
+    await js(`document.activeElement?.blur()`)
+    await fill(command, '/ome21n'); await press('Enter', 13)
+    check('Modus für Abmelden startet', await until(open))
+    await fill('#fld-partner', 'x')
+    await fill(command, '/nend'); await press('Enter', 13)
+    check('/nend fragt bei offenen Eingaben nach', await until(has('[role=alertdialog]')))
+    await shot('Abmelden-Rueckfrage')
+    await press('Escape', 27)
+    check('Escape behält Sitzung und Eingaben', await until(`!${has('[role=alertdialog]')} && document.querySelector('#fld-partner')?.value === 'x'`))
+    await fill(command, '/nex'); await press('Enter', 13)
+    check('/nex meldet ohne Rückfrage ab', await until(has('#logon-user')))
+    await fill('#logon-user', user); await fill('#logon-password', password); await submit('form')
+    check('erneute Anmeldung', await until(`!${has('#logon-user')}`))
   }
 
   await js(`localStorage.setItem('talvix-locked', '1')`); await reload()

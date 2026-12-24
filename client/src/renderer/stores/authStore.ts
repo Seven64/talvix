@@ -28,6 +28,7 @@ interface AuthState {
   login: (credentials: AuthLoginRequest) => Promise<void>
   verifyMfa: (code: string) => Promise<void>
   verifyPassword: (password: string) => Promise<void>
+  changePassword: (current: string, next: string) => Promise<void>
   logout: () => Promise<void>
   restoreSession: () => Promise<boolean>
   clearError: () => void
@@ -205,6 +206,23 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      changePassword: async (current: string, next: string) => {
+        const { token, tenantName, username, serverUrl } = get()
+        const response = await apiFetch(`${sessionApiBase()}/api/v1/auth/password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ current_password: current, new_password: next }),
+        })
+        if (!response.ok) throw await responseError(response, 'errPasswordChange')
+        // Ein in der Desktop-App gespeichertes Passwort mitziehen, sonst scheitert die nächste Anmeldung.
+        const system = useSystemsStore.getState().systems.find((s) => s.url.replace(/\/$/, '') === serverUrl)
+        if (!window.talvixSecrets || !system) return
+        const key = credentialKey(system.id, tenantName ?? '', username ?? '')
+        try {
+          if (await window.talvixSecrets.load(key)) await window.talvixSecrets.save(key, next)
+        } catch { /* optional */ }
+      },
+
       logout: async () => {
         const { token, demoMode } = get()
         if (token && !demoMode) {
@@ -298,6 +316,10 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 )
+
+// Schlüssel des gespeicherten Passworts (nur Desktop-App)
+export const credentialKey = (systemId: string, tenant: string, user: string) =>
+  `conn:${systemId}|${tenant.trim().toUpperCase()}|${user.trim()}`
 
 // Basis-URL der laufenden Sitzung (vor der Anmeldung: das gewählte System).
 export function sessionApiBase(): string {

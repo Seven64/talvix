@@ -187,6 +187,8 @@ function SessionsSection() {
   )
 }
 
+const AUDIT_ROWS = 100
+
 function AuditSection() {
   const t = useT()
   const toast = useUiStore((s) => s.toast)
@@ -197,21 +199,23 @@ function AuditSection() {
     if (filter.actor) p.set('actor', filter.actor)
     if (filter.action) p.set('action', filter.action)
     if (filter.obj_type) p.set('obj_type', filter.obj_type)
-    p.set('limit', '100')
-    return p.toString()
+    return p
   }
   const load = useCallback(async () => {
-    try { setEntries((await api(`/api/v1/admin/audit?${buildQuery()}`)).json.entries ?? []) }
+    try { setEntries((await api(`/api/v1/admin/audit?limit=${AUDIT_ROWS}&${buildQuery()}`)).json.entries ?? []) }
     catch (e) { toast(errorText(e, 'errGeneric'), 'E') }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast])
   useEffect(() => { void load() }, [load])
+  // Der Export enthält alle Einträge zum Filter, nicht nur die angezeigten.
   const exportAs = async (format: 'json' | 'csv') => {
     const token = useAuthStore.getState().token
     try {
       const res = await apiFetch(`${sessionApiBase()}/api/v1/admin/audit/export?${buildQuery()}&format=${format}`, { headers: { Authorization: `Bearer ${token}` } })
       if (!res.ok) throw await responseError(res, 'errExport')
-      downloadText(`audit-log.${format}`, await res.text(), format === 'csv' ? 'text/csv' : 'application/json')
+      // Der Server bricht die Verbindung ab, wenn er nicht alles liefern kann.
+      const text = await res.text().catch(() => { throw new UiError('errExportIncomplete') })
+      downloadText(`audit-log.${format}`, text, format === 'csv' ? 'text/csv' : 'application/json')
     } catch (e) { toast(errorText(e, 'errExport'), 'E') }
   }
   return (
@@ -227,9 +231,10 @@ function AuditSection() {
       </div>
       <table className="sap-admin-table"><thead><tr><th>{t('time')}</th><th>{t('actor')}</th><th>{t('action')}</th><th>{t('object')}</th><th>{t('hash')}</th></tr></thead>
         <tbody data-empty={t('noEntries')}>{entries.map((e) => (
-          <tr key={e.id}><td>{formatDateTime(e.created_at)}</td><td>{e.actor}</td><td>{e.action}</td>
+          <tr key={e.id}><td>{formatDateTime(e.created_at)}</td><td title={e.actor}>{e.actor_name || e.actor}</td><td>{e.action}</td>
             <td>{e.obj_type}:{e.obj_id}</td><td className="sap-mono">{String(e.hash).slice(0, 12)}…</td></tr>
         ))}</tbody></table>
+      {entries.length >= AUDIT_ROWS && <p className="sap-help-info">{t('auditLimited', { n: AUDIT_ROWS })}</p>}
     </div>
   )
 }

@@ -2,6 +2,7 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import './styles/grid.css' // nach App: ergänzt die Tabellenregeln aus sap.css
 
 // Electron API type declaration
 declare global {
@@ -10,6 +11,7 @@ declare global {
       getVersion: () => Promise<string>
       getPlatform: () => Promise<string>
       setLanguage: (language: 'de' | 'en') => Promise<void>
+      confirmsUnload?: boolean
     }
   }
 }

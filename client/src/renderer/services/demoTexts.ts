@@ -1,6 +1,9 @@
 // Deutsche Texte der Demo-Masken; die Masken selbst stehen auf Englisch in websocket.mock.ts.
 export const DEMO_DE: Record<string, string> = {
   // Titel und Tabellen
+  Purchasing: 'Einkauf',
+  Sales: 'Vertrieb',
+  Administration: 'Verwaltung',
   'Create Purchase Order': 'Bestellung anlegen',
   'Change Purchase Order': 'Bestellung ändern',
   'Create Sales Order': 'Kundenauftrag anlegen',

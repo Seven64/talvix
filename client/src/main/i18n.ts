@@ -25,6 +25,10 @@ const de = {
   updateTitle: 'Update bereit',
   updateBody: '{appName} {version} wurde geladen und wird beim Beenden installiert.',
   noEncryption: 'Verschlüsselung nicht verfügbar',
+  unsavedTitle: 'Nicht gesicherte Eingaben',
+  unsavedText: 'Es gibt nicht gesicherte Eingaben. Beim Verlassen gehen sie verloren.',
+  stay: 'Weiter bearbeiten',
+  discard: 'Verwerfen',
 }
 
 type Key = keyof typeof de
@@ -54,6 +58,10 @@ const en: Record<Key, string> = {
   updateTitle: 'Update ready',
   updateBody: '{appName} {version} has been downloaded and will be installed on exit.',
   noEncryption: 'Encryption not available',
+  unsavedTitle: 'Unsaved entries',
+  unsavedText: 'There are unsaved entries. They will be lost if you leave.',
+  stay: 'Keep editing',
+  discard: 'Discard',
 }
 
 const dictionary = { de, en }

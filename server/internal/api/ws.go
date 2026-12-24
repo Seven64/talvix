@@ -71,6 +71,7 @@ type WSConn struct {
 	authenticated bool
 	txns          map[uuid.UUID]*openTxn // offene Transaktionen (nur readPump)
 	lastTxn       uuid.UUID              // zuletzt gestartet (Clients ohne txn_id)
+	script        *scriptRun             // laufendes Skript (nur readPump)
 	final         bool                   // bewusst beendet: Transaktionen nicht parken (nur readPump)
 	gone          chan struct{}          // geschlossen, sobald die Transaktionen übergeben sind
 	sendCh        chan []byte
@@ -209,6 +210,7 @@ func (s *WSServer) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	// Offene Transaktionen parken oder beenden, erst danach austragen: Shutdown
 	// wartet auf die Austragung.
 	s.leave(wsConn)
+	s.dropScript(wsConn)
 	close(wsConn.gone)
 
 	s.connMu.Lock()
@@ -245,7 +247,7 @@ func (s *WSServer) authenticate(c *WSConn, msg *WSMessage) bool {
 	}
 	c.tenantID, c.userID, c.token, c.authenticated = tenantID, userID, req.Token, true
 	// Bestätigung mit eigener op, damit der Client connect() abschließen kann.
-	data, _ := json.Marshal(WSMessage{Op: "auth.ok", ReqID: msg.ReqID})
+	data, _ := json.Marshal(WSMessage{Op: "auth.ok", ReqID: msg.ReqID, Payload: mustMarshal(map[string]bool{"scripting": s.cfg.UIScripting})})
 	c.send(data)
 	return true
 }
@@ -448,6 +450,10 @@ func (s *WSServer) dispatch(c *WSConn, msg *WSMessage) {
 		s.handleSessionResume(ctx, c, msg)
 	case "txn.start":
 		s.handleTxnStart(ctx, c, msg)
+	case "script.start":
+		s.handleScriptStart(ctx, c, msg)
+	case "script.end":
+		s.handleScriptEnd(ctx, c, msg)
 	case "txn.catalog":
 		s.handleTxnCatalog(ctx, c, msg)
 	case "txn.resume":
@@ -465,8 +471,14 @@ func (s *WSServer) dispatch(c *WSConn, msg *WSMessage) {
 	case "list.action":
 		s.handleListAction(ctx, c, msg)
 	case "admin.create_user":
+		if c.scriptBlocks(msg.ReqID, unscriptableCode) {
+			return
+		}
 		s.handleAdminCreateUser(ctx, c, msg)
 	case "admin.lock_user":
+		if c.scriptBlocks(msg.ReqID, unscriptableCode) {
+			return
+		}
 		s.handleAdminLockUser(ctx, c, msg)
 	default:
 		c.sendError(msg.ReqID, "PROTOCOL_UNKNOWN_OP", "unbekannte Operation", nil)
@@ -536,6 +548,10 @@ func (s *WSServer) handleTxnStart(ctx context.Context, c *WSConn, msg *WSMessage
 	code, ok := s.registry.Resolve(req.ActionCode, s.cfg.OwnCodesOnly)
 	if !ok {
 		c.sendError(msg.ReqID, "TXN_UNKNOWN_CODE", "unbekannter Aktionscode", nil)
+		return
+	}
+
+	if c.scriptBlocks(msg.ReqID, code) {
 		return
 	}
 
@@ -741,6 +757,9 @@ func (s *WSServer) handleScreenInput(ctx context.Context, c *WSConn, msg *WSMess
 		return
 	}
 	t := c.txns[txnID]
+	if c.scriptBlocks(msg.ReqID, t.code) {
+		return
+	}
 	if req.Step != nil && *req.Step != t.step {
 		// Der Client kennt die Antwort auf eine frühere Aktion nicht: nichts doppelt buchen.
 		c.sendError(msg.ReqID, "TXN_OUT_OF_SYNC", "Maske ist nicht mehr aktuell", nil)

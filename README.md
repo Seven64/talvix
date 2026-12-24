@@ -5,7 +5,7 @@ Server in Go mit PostgreSQL, Client als Windows-App und im Browser, Oberfläche 
 
 ![Startseite](docs/images/startseite.png)
 
-> **Stand:** Version 0.1, in Entwicklung. Die Buchhaltung ist nicht geprüft oder zertifiziert, es fehlen unter anderem
+> **Stand:** Version 0.2, in Entwicklung. Die Buchhaltung ist nicht geprüft oder zertifiziert, es fehlen unter anderem
 > Zahlungsausgleich, Periodensperre und Jahresabschluss. Offene Punkte: [docs/GAPS.md](docs/GAPS.md).
 > TALVIX ist ein Arbeitsname ohne abgeschlossene Markenprüfung und steht in keiner Verbindung zu SAP.
 
@@ -120,6 +120,7 @@ ergänzt fehlende Rechte und lässt ein vorhandenes Passwort unverändert.
 | `TALVIX_LDAP_URL`, `_BASE_DN`, `_BIND_DN`, `_BIND_PASSWORD_ENV`, `_JIT_PROVISIONING` | — | LDAP-Anmeldung |
 | `TALVIX_REDIS_ADDR` | — | Redis-Adresse (derzeit nur Konfiguration) |
 | `TALVIX_FAMILIAR_CODES` | `true` | `false`: nur eigene Aktionscodes, ohne Kürzel wie `ME21N` |
+| `TALVIX_UI_SCRIPTING` | `false` | `true`: Benutzer dürfen Eingaben aufzeichnen und abspielen, wenn sie es auch im Client einschalten |
 | `TALVIX_LOG_LEVEL` | `info` | Log-Level |
 
 Client: `VITE_API_BASE`, `VITE_WS_BASE`, `VITE_DEMO_MODE=true` (nur explizit).

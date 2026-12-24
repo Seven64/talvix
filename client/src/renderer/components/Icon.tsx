@@ -29,6 +29,17 @@ const PATHS = {
   'chevron-down': 'M6 9.5l6 6 6-6',
   'arrow-up': 'M12 19V5M6.5 10.5L12 5l5.5 5.5',
   'arrow-down': 'M12 5v14M6.5 13.5L12 19l5.5-5.5',
+  columns: 'M4 5h16v14H4zM9.5 5v14M14.5 5v14',
+  sort: 'M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5',
+  sum: 'M17 7V5H7l6 7-6 7h10v-2',
+  layout: 'M4 5h16v14H4zM4 10h16M10 10v9',
+  block: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5.5M12 7.6v.1',
+  warning: 'M12 4l9 16H3zM12 10v4.5M12 17.2v.1',
+  error: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v6M12 16.4v.1',
+  circle: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10',
+  play: 'M8 5l11 7-11 7z',
+  flow: 'M6 4v16M6 8h8M6 16h8M17 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M17 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -1,6 +1,6 @@
 // Tests für System-Import/Export (JSON/XML/CSV-Roundtrip)
 import { describe, it, expect } from 'vitest'
-import { exportSystems, parseSystemsImport, type SystemEntry } from './systemsStore'
+import { exportSystems, parseSystemsImport, systemColor, type SystemEntry } from './systemsStore'
 
 const sample: SystemEntry[] = [
   {
@@ -36,6 +36,12 @@ describe('systems export/import', () => {
     expect(parsed).toHaveLength(2)
     expect(parsed[0].name).toBe('TALVIX-01')
     expect(parsed[1].tenant).toBe('QAS')
+  })
+
+  it.each(['json', 'csv', 'xml'] as const)('Farbkennung übersteht %s; ohne Angabe gilt die Umgebung', (format) => {
+    const [a, b] = parseSystemsImport(exportSystems([{ ...sample[0], color: 'lagoon' }, sample[1]], format), format)
+    expect([a.color, b.color, systemColor(b)]).toEqual(['lagoon', undefined, 'slate'])
+    expect(parseSystemsImport('[{"url":"http://x","color":"red"}]', 'json')[0].color).toBeUndefined()
   })
 
   it('import filters entries without url and normalizes env', () => {

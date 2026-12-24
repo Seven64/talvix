@@ -316,6 +316,8 @@ const DEMO_SCREENS: Record<string, DemoScreen> = {
   },
 }
 
+const DEMO_GROUPS: Record<string, string> = { ME21N: 'Purchasing', ME22N: 'Purchasing', VA01: 'Sales', MM01: 'Material', SU01: 'Administration' }
+
 export class MockWebSocketService {
   private screens = new Map<string, ScreenModel>() // je Transaktion, für mehrere Tabs
   private requestId = 0
@@ -426,6 +428,14 @@ export class MockWebSocketService {
           break
         }
 
+        case 'txn.catalog': {
+          response = {
+            familiar: true,
+            items: Object.entries(DEMO_SCREENS).map(([code, demo]) => ({ code, alias: '', title: say(demo.screen.title), group: say(DEMO_GROUPS[code]) })),
+          }
+          break
+        }
+
         case 'screen.render': {
           const last = this.screens.get(_payload?.txn_id)
           if (!last) throw new UiError('errNoTransaction')
@@ -502,8 +512,8 @@ export class MockWebSocketService {
     }
   }
 
-  notify<Op extends OperationKey>(_op: Op, _payload: RequestPayload<Op>) {
-    // No-op for mock
+  notify<Op extends OperationKey>(_op: Op, _payload: RequestPayload<Op>): boolean {
+    return true
   }
 
   onEvent<Op extends OperationKey>(event: Op, handler: EventHandler<Op>): () => void {
@@ -514,6 +524,10 @@ export class MockWebSocketService {
     return () => {
       this.eventHandlers.get(event)?.delete(handler)
     }
+  }
+
+  onConnect(_handler: () => void): () => void {
+    return () => {} // Der Mock verliert seine Verbindung nie.
   }
 
   onError(handler: ErrorHandler): () => void {

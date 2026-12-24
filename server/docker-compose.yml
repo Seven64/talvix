@@ -25,6 +25,8 @@ services:
       TALVIX_RATE_LIMIT_PER_MINUTE: ${TALVIX_RATE_LIMIT_PER_MINUTE:-}
       # false = nur eigene Aktionscodes, ohne vertraute Kürzel (docs/GAPS.md G-21)
       TALVIX_FAMILIAR_CODES: ${TALVIX_FAMILIAR_CODES:-true}
+      # true = UI-Scripting erlauben (Standard aus)
+      TALVIX_UI_SCRIPTING: ${TALVIX_UI_SCRIPTING:-false}
       TALVIX_MFA_SECRET: ${TALVIX_MFA_SECRET:-}
       TALVIX_METRICS_TOKEN: ${TALVIX_METRICS_TOKEN:-}
       # Start verweigern, wenn die DB-Rolle die Mandantentrennung (RLS) umgeht

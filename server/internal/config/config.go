@@ -39,6 +39,9 @@ type Config struct {
 	// sichtbar, vertraute Kürzel nicht (docs/GAPS.md G-21)
 	OwnCodesOnly bool
 
+	// true: Clients dürfen aufgezeichnete Eingaben abspielen (UI-Scripting, Standard aus)
+	UIScripting bool
+
 	// OIDC (optional; leer = SSO deaktiviert)
 	OIDCIssuer          string
 	OIDCClientID        string
@@ -180,6 +183,7 @@ func Load() (Config, error) {
 	c := Config{
 		TrustedProxies:      proxies,
 		RequireRLS:          envBool("TALVIX_REQUIRE_RLS", false),
+		UIScripting:         envBool("TALVIX_UI_SCRIPTING", false),
 		OwnCodesOnly:        !envBool("TALVIX_FAMILIAR_CODES", true),
 		HTTPAddr:            env("TALVIX_HTTP_ADDR", ":8080"),
 		DBDSN:               os.Getenv("TALVIX_DB_DSN"),

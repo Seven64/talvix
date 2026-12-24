@@ -17,7 +17,8 @@ RFC 7807 und der Versions-Handshake.
 { "op": "error", "req_id": "1", "error": { "code": "LOCK_CONFLICT", "message": "…" } }
 ```
 
-- Anmeldung innerhalb von 5 s: `auth.login` mit `{ "token": "…", "language": "de" }`, Antwort `auth.ok`.
+- Anmeldung innerhalb von 5 s: `auth.login` mit `{ "token": "…", "language": "de" }`, Antwort `auth.ok` mit
+  `{ "scripting": false }` (Schalter `TALVIX_UI_SCRIPTING`).
 - Sprache: `de` (Vorgabe) oder `en`, je Verbindung. `session.language` mit `{ "language": "en" }` schaltet um; danach
   liefert `screen.render` mit `txn_id` jede offene Maske in der neuen Sprache. Übersetzt werden alle festen Texte, nie
   Eingaben und Stammdaten. HTTP-Antworten folgen `Accept-Language`.
@@ -52,6 +53,12 @@ RFC 7807 und der Versions-Handshake.
   ausgeführt, es gilt die gelieferte Maske. In `missing`: Das Ergebnis ist unbekannt und vom Benutzer zu prüfen.
 - Sofort enden Transaktionen, wenn der Client mit Code 1000 oder 1001 schließt, bei `auth.logout`, bei ungültiger
   Session und beim Herunterfahren des Servers. Die Session selbst bleibt beim Trennen gültig.
+- UI-Scripting spielt Eingaben über `txn.start` und `screen.input` ab, mit den Rechten, Sperren und Prüfungen des Benutzers.
+  `script.start` mit `{ "name", "steps" }` (Name bis 80 druckbare Zeichen, 1 bis 200 Schritte) liefert `{ "run_id" }`,
+  `script.end` nimmt `{ "run_id", "result", "steps_done" }` mit `done`, `stopped` oder `failed`. Beide schreiben ins Audit-Log
+  (`script_start`, `script_end`), nie Feldwerte; endet die Verbindung im Lauf, trägt der Server `disconnected` ein.
+  Ohne Schalter: `SCRIPT_DISABLED`. Je Verbindung ein Lauf (`SCRIPT_RUNNING`). Im Lauf ergeben `SU01` und `admin.*`
+  `SCRIPT_FORBIDDEN`. Eingaben eines Skripts, das keinen Lauf meldet, kann der Server nicht von Handeingaben unterscheiden.
 - `admin.lock_user` sperrt, `"lock": false` entsperrt. Gelöschte Benutzer ergeben in beiden Fällen
   `CONFLICT_USER_DELETED`, über REST (`/admin/users/{id}/lock` und `/unlock`) mit Status 409.
 
@@ -124,6 +131,7 @@ Jeder WebSocket-Frame ist ein JSON-Objekt:
 | `txn.start` | req→resp | Transaktion per Aktionscode starten (`DOMÄNE.OBJEKT.NR`) |
 | `txn.end` | req→resp | Transaktion beenden, Sperre freigeben |
 | `txn.resume` | req→resp | Offene Transaktionen nach einem Verbindungsabbruch fortsetzen |
+| `script.start`, `script.end` | req→resp | Beginn und Ende eines Skriptlaufs freigeben und protokollieren |
 | `screen.render` | resp/event | Screen-Modell inkl. Felder, Table Controls, GUI-Status senden |
 | `screen.input` | req→resp | PAI: Feldwerte/OK-Code senden; serverseitige Prüfung |
 | `screen.delta` | event | Delta-Update einzelner Felder (nicht ganzer Screen) |

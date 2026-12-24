@@ -16,4 +16,8 @@ interface Window {
     load: (key: string) => Promise<string | null>
     remove: (key: string) => Promise<boolean>
   }
+  talvixDiagnostics?: {
+    system: () => Promise<unknown>
+    save: (content: unknown) => Promise<'saved' | 'canceled' | 'failed'>
+  }
 }

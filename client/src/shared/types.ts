@@ -49,6 +49,26 @@ export interface TxnStartRequest {
 export interface TxnStartResponse {
   txn_id: string
   screen: ScreenModel
+  step?: number // Zahl der ausgeführten Dialogschritte, hier 0
+}
+
+// Startbare Transaktionen des Benutzers in der Sprache der Verbindung
+export interface CatalogItem {
+  code: string // anzuzeigender Code
+  alias: string // der andere startbare Code, leer wenn es keinen gibt
+  title: string
+  group: string
+}
+
+export interface TxnCatalogResponse {
+  items: CatalogItem[]
+  familiar: boolean // false: nur eigene Codes gelten
+}
+
+// Nach einem Verbindungsabbruch; missing kennt der Server nicht (mehr)
+export interface TxnResumeResponse {
+  txns: Array<{ txn_id: string; screen: ScreenModel; step: number }>
+  missing: string[]
 }
 
 // Screen types
@@ -139,6 +159,14 @@ export interface ScreenModel {
   table_controls: TableControl[]
   gui_status: GuiStatus
   messages: Message[]
+  doc_flow?: DocFlow
+}
+
+// Belegfluss: Graph zur Tabelle DOC_FLOW (KIND, NUMBER, TITLE, DATE, STATUS, AMOUNT, CURRENCY); Zahlen sind deren Zeilen
+export interface DocFlow {
+  current: number
+  edges: Array<[number, number]> // Vorgänger → Nachfolger
+  tones: string[] // je Zeile S (erledigt), W (offen), E (storniert) oder leer
 }
 
 export interface ScreenInputRequest {
@@ -147,6 +175,7 @@ export interface ScreenInputRequest {
   field_values: Record<string, unknown>
   table_control_data?: Record<string, unknown[][]> // Zeilen in Spaltenreihenfolge
   pick?: TablePick
+  step?: number // bekannter Stand; weicht er ab, führt der Server nichts aus (TXN_OUT_OF_SYNC)
 }
 
 // Zeilenindex in der Reihenfolge, die der Server geliefert hat
@@ -172,6 +201,7 @@ export interface NavigateAction {
 
 export interface ScreenInputResponse {
   screen: ScreenModel
+  step?: number
   navigate?: NavigateAction
 }
 
@@ -242,6 +272,10 @@ export interface Operations {
   'auth.logout': { request: Record<string, never>; response: Record<string, never>; channel: 'dialog' }
   'session.resume': { request: SessionResumeRequest; response: SessionResumeResponse; channel: 'dialog' }
   'txn.start': { request: TxnStartRequest; response: TxnStartResponse; channel: 'dialog' }
+  'txn.resume': { request: { txn_ids: string[] }; response: TxnResumeResponse; channel: 'dialog' }
+  'txn.catalog': { request: Record<string, never>; response: TxnCatalogResponse; channel: 'dialog' }
+  'script.start': { request: { name: string; steps: number }; response: { run_id: string }; channel: 'dialog' }
+  'script.end': { request: { run_id: string; result: 'done' | 'stopped' | 'failed'; steps_done: number }; response: Record<string, never>; channel: 'dialog' }
   'txn.end': { request: { txn_id: string }; response: Record<string, never>; channel: 'dialog' }
   'screen.render': { request: { txn_id: string }; response: ScreenModel; channel: 'dialog' }
   'screen.input': { request: ScreenInputRequest; response: ScreenInputResponse; channel: 'dialog' }
@@ -261,7 +295,11 @@ export const OperationChannels: Record<keyof Operations, Channel> = {
   'auth.logout': 'dialog',
   'session.resume': 'dialog',
   'txn.start': 'dialog',
+  'txn.resume': 'dialog',
+  'txn.catalog': 'dialog',
   'txn.end': 'dialog',
+  'script.start': 'dialog',
+  'script.end': 'dialog',
   'screen.render': 'dialog',
   'screen.input': 'dialog',
   'screen.delta': 'dialog',

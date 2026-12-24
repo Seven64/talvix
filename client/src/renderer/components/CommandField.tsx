@@ -1,247 +1,133 @@
-// CommandField component for action code input (SAP command field)
-import React, { useState, useRef, useEffect, useCallback } from 'react'
-import { useTransactionStore } from '../stores/transactionStore'
-import { useAuthStore } from '../stores/authStore'
+// Befehlsfeld: OK-Codes und Transaktionscodes mit Verlauf je Benutzer.
+// Pfeil hoch/runter blättert im Verlauf, F4 oder der Knopf zeigt ihn als Liste.
+import React, { useId, useRef, useState } from 'react'
+import { parseCommand, type Command } from '../commands'
 import { useT } from '../i18n'
+import { matches, withKey } from '../shortcuts'
+import { isCode, useCatalogStore } from '../stores/catalogStore'
+import { rememberCommand, usePersonal } from '../stores/personalStore'
+import { Icon } from './Icon'
 
-interface CommandFieldProps {
-  onActionCode: (code: string) => void
-  /** /N, /NEX, /EXIT und /N<Code>: Transaktion verlassen, optional neue starten */
-  onLeave: (nextCode?: string) => void
-}
+const MAX_SHOWN = 10
 
-export const CommandField: React.FC<CommandFieldProps> = ({
-  onActionCode,
-  onLeave,
-}) => {
+export const CommandField: React.FC<{
+  /** remember erst aufrufen, wenn der Befehl ausgeführt wurde: So gelangt kein Vertipper in den Verlauf. */
+  onCommand: (command: Command, remember: () => void) => void
+}> = ({ onCommand }) => {
   const t = useT()
-  const [inputValue, setInputValue] = useState('')
-  const [showHistoryDropdown, setShowHistoryDropdown] = useState(false)
-  const [historyIndex, setHistoryIndex] = useState(-1)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-  
-  const { txnId, actionCode } = useTransactionStore()
-  const { tenantId } = useAuthStore()
-  // tenantId available for future command routing
-  void tenantId
+  const listId = useId()
+  const { commands } = usePersonal()
+  const items = useCatalogStore((s) => s.items)
+  const [value, setValue] = useState('')
+  const [typed, setTyped] = useState('')
+  const [list, setList] = useState<string[] | null>(null)
+  const [active, setActive] = useState(-1)
+  const input = useRef<HTMLInputElement>(null)
 
-  // Command history from localStorage
-  const [history, setHistory] = useState<string[]>(() => {
-    try {
-      const stored = localStorage.getItem('talvix-command-history')
-      return stored ? JSON.parse(stored) : []
-    } catch {
-      return []
+  const close = () => { setList(null); setActive(-1) }
+  const toggleList = () => {
+    if (list) return close()
+    setTyped(value)
+    setActive(-1)
+    setList(commands.slice(0, MAX_SHOWN))
+  }
+  const submit = (text: string) => {
+    const command = parseCommand(text)
+    if (!command) return
+    setValue('')
+    setTyped('')
+    close()
+    onCommand(command, () => rememberCommand(text))
+  }
+  const go = (step: number) => {
+    const from = list ?? commands
+    const next = Math.max(-1, Math.min(active + step, from.length - 1))
+    setActive(next)
+    setValue(next < 0 ? typed : from[next])
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (matches('check', e)) {
+      e.preventDefault()
+      submit(value)
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (e.altKey) return toggleList()
+      // In der Liste steht der neueste Befehl oben; ohne Liste führt „hoch“ wie gewohnt zum älteren.
+      go((e.key === 'ArrowDown') === (list !== null) ? 1 : -1)
+    } else if (e.key === 'Escape' && list) {
+      e.preventDefault()
+      setValue(typed)
+      close()
+    } else if (matches('valueHelp', e)) {
+      e.preventDefault()
+      toggleList()
     }
-  })
+  }
 
-  // Save history to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem('talvix-command-history', JSON.stringify(history))
-    } catch (error) {
-      console.warn('Failed to save command history:', error)
-    }
-  }, [history])
+  const onChange = (text: string) => {
+    const q = text.trim().toUpperCase()
+    const found = q ? commands.filter((c) => c.includes(q) && c !== q).slice(0, MAX_SHOWN) : []
+    setValue(text)
+    setTyped(text)
+    setActive(-1)
+    setList(found.length > 0 ? found : null)
+  }
 
-  const addToHistory = useCallback((code: string) => {
-    if (!code.trim()) return
-    setHistory(prev => {
-      const filtered = prev.filter(c => c !== code)
-      return [code, ...filtered].slice(0, 50)
-    })
-  }, [])
-
-  const handleSubmit = useCallback((code: string) => {
-    const trimmed = code.trim().toUpperCase()
-    if (!trimmed) return
-
-    addToHistory(trimmed)
-    setInputValue('')
-    setShowHistoryDropdown(false)
-    setHistoryIndex(-1)
-
-    // Check for special commands
-    if (trimmed === '/NEX' || trimmed === '/EXIT') {
-      onLeave()
-      return
-    }
-
-    if (trimmed.startsWith('/N')) {
-      onLeave(trimmed.slice(2).trim() || undefined)
-      return
-    }
-
-    if (trimmed === '/H') {
-      useTransactionStore.getState().showMessage({ key: 'noDebug' }, 'W')
-      return
-    }
-
-    if (trimmed === '/O' || trimmed.startsWith('/O')) {
-      useTransactionStore.getState().showMessage({ key: 'noNewSession' }, 'W')
-      return
-    }
-
-    if (trimmed === '/I') {
-      useTransactionStore.getState().showMessage({ key: 'useLogOff' }, 'W')
-      return
-    }
-
-    onActionCode(trimmed)
-  }, [onActionCode, onLeave, addToHistory])
-
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    switch (e.key) {
-      case 'Enter':
-        e.preventDefault()
-        handleSubmit(inputValue)
-        break
-      case 'ArrowDown':
-        e.preventDefault()
-        if (showHistoryDropdown && history.length > 0) {
-          setHistoryIndex(prev => Math.min(prev + 1, history.length - 1))
-        }
-        break
-      case 'ArrowUp':
-        e.preventDefault()
-        if (showHistoryDropdown && history.length > 0) {
-          setHistoryIndex(prev => Math.max(prev - 1, -1))
-        }
-        break
-      case 'Escape':
-        setShowHistoryDropdown(false)
-        setHistoryIndex(-1)
-        break
-      case 'F4':
-        e.preventDefault()
-        setShowHistoryDropdown(prev => !prev)
-        break
-    }
-  }, [inputValue, showHistoryDropdown, history, handleSubmit])
-
-  const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setInputValue(e.target.value)
-    if (e.target.value.length >= 1 && !showHistoryDropdown && history.length > 0) {
-      setShowHistoryDropdown(true)
-    }
-  }, [showHistoryDropdown, history])
-
-  const handleHistorySelect = useCallback((code: string) => {
-    setInputValue(code)
-    setShowHistoryDropdown(false)
-    setHistoryIndex(-1)
-    inputRef.current?.focus()
-  }, [])
-
-  const handleBlur = useCallback(() => {
-    // Delay to allow click on dropdown items
-    setTimeout(() => setShowHistoryDropdown(false), 150)
-  }, [])
-
-  // Click outside to close dropdown
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node) &&
-          inputRef.current && !inputRef.current.contains(event.target as Node)) {
-        setShowHistoryDropdown(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  const filteredHistory = history.filter(h => 
-    h.toLowerCase().includes(inputValue.toLowerCase())
-  ).slice(0, 10)
+  const titleOf = (command: string) => {
+    const parsed = parseCommand(command)
+    const code = parsed && 'code' in parsed ? parsed.code : undefined
+    return code && items.find((item) => isCode(item, code))?.title
+  }
 
   return (
     <div className="sap-command">
-      <div className="sap-command-line">
-        <label htmlFor="command-field" className="sr-only">{t('commandLabel')}</label>
-        <input
-          ref={inputRef}
-          id="command-field"
-          type="text"
-          value={inputValue}
-          onChange={handleInputChange}
-          onKeyDown={handleKeyDown}
-          onFocus={() => history.length > 0 && setShowHistoryDropdown(true)}
-          onBlur={handleBlur}
-          placeholder={t('commandPlaceholder')}
-          autoComplete="off"
-          spellCheck={false}
-          className="sap-field sap-command-input"
-        />
-        {txnId && (
-          <span className="sap-command-context">
-            {actionCode} · {txnId.slice(0, 8)}
-          </span>
-        )}
-      </div>
+      <label htmlFor="command-field" className="sr-only">{t('commandLabel')}</label>
+      <input
+        ref={input}
+        id="command-field"
+        type="text"
+        role="combobox"
+        aria-expanded={list !== null}
+        aria-controls={listId}
+        aria-activedescendant={list && active >= 0 ? `${listId}-${active}` : undefined}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+        onBlur={close}
+        placeholder={t('commandPlaceholder')}
+        maxLength={60}
+        autoComplete="off"
+        spellCheck={false}
+        className="sap-field sap-command-input"
+      />
+      <button
+        type="button"
+        className="sap-f4-btn"
+        aria-label={t('commandHistory')}
+        title={withKey(t('commandHistory'), 'valueHelp', t)}
+        disabled={commands.length === 0}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => { input.current?.focus(); toggleList() }}
+      >
+        <Icon name="chevron-down" />
+      </button>
 
-      {showHistoryDropdown && filteredHistory.length > 0 && (
-        <div
-          ref={dropdownRef}
-          className="sap-command-history"
-        >
-          {filteredHistory.map((code, index) => (
-            <div
-              key={code}
-              onClick={() => handleHistorySelect(code)}
-              onMouseEnter={() => setHistoryIndex(index)}
-              className="sap-command-entry"
-              data-active={index === historyIndex}
-            >
-              {code}
-            </div>
-          ))}
-          {filteredHistory.length < history.length && (
-            <div className="sap-command-note">
-              {t('historyCount', { shown: filteredHistory.length, total: history.length })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {showHistoryDropdown && filteredHistory.length === 0 && history.length > 0 && (
-        <div
-          ref={dropdownRef}
-          className="sap-command-history sap-command-note"
-        >
-          {t('historyEmpty')}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// Status bar component
-interface StatusBarProps {
-  message?: string
-  messageType?: 'E' | 'W' | 'I' | 'S'
-  systemInfo?: {
-    client?: string
-    user?: string
-    tenant?: string
-    server?: string
-  }
-}
-
-export const StatusBar: React.FC<StatusBarProps> = ({
-  message,
-  messageType = 'I',
-  systemInfo,
-}) => {
-  const t = useT()
-  return (
-    <div className="sap-statusbar">
-      <div className={message ? `sap-status-msg sap-status-${messageType}` : undefined}>{message || t('ready')}</div>
-      <div className="sap-status-info">
-        {systemInfo?.client && <span title={t('client')}>{systemInfo.client}</span>}
-        {systemInfo?.user && <span title={t('user')}>{systemInfo.user}</span>}
-        {systemInfo?.tenant && <span title={t('client')}>{systemInfo.tenant}</span>}
-        {systemInfo?.server && <span title={t('server')}>{systemInfo.server}</span>}
+      <div id={listId} role="listbox" aria-label={t('commandHistory')} className="sap-command-history" hidden={!list || list.length === 0}>
+        {list?.map((command, i) => (
+          <div
+            key={command}
+            id={`${listId}-${i}`}
+            role="option"
+            aria-selected={i === active}
+            className="sap-command-entry"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { setValue(command); setTyped(command); close() }}
+          >
+            <span className="sap-tree-code">{command}</span>
+            <span className="sap-tree-desc">{titleOf(command)}</span>
+          </div>
+        ))}
       </div>
     </div>
   )

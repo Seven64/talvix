@@ -77,5 +77,11 @@
   "code und state sind Pflicht": "code and state are required",
   "Admin-Channel erforderlich": "Admin channel required",
   "keine Berechtigung für Liste": "no authorization for this list",
-  "keine Admin-Berechtigung": "no administrator authorization"
+  "keine Admin-Berechtigung": "no administrator authorization",
+  "UI-Scripting ist auf diesem Server ausgeschaltet": "UI scripting is switched off on this server",
+  "Name oder Schrittzahl des Skripts ist ungültig": "The name or number of steps of the script is invalid",
+  "Es läuft bereits ein Skript": "A script is already running",
+  "Skriptlauf nicht gefunden": "Script run not found",
+  "Ergebnis des Skripts ist ungültig": "The result of the script is invalid",
+  "Die Verwaltung lässt sich nicht per Skript bedienen": "Administration cannot be operated by a script"
 }

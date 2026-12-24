@@ -3,9 +3,14 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { UiError, errorText, formatDateTime, tx, useT, type UiText } from '../i18n'
 import { apiFetch } from '../services/http'
-import { useSystemsStore, exportSystems, parseSystemsImport, systemDescription, systemFolder, type SystemEntry, type SystemEnv } from '../stores/systemsStore'
+import {
+  SYSTEM_COLORS, useSystemsStore, exportSystems, parseSystemsImport, systemColor, systemDescription, systemFolder,
+  type SystemColor, type SystemEntry, type SystemEnv,
+} from '../stores/systemsStore'
 import { useUiStore } from '../stores/uiStore'
 import { Icon } from './Icon'
+import { Modal } from './Modal'
+import { SystemTag } from './SystemTag'
 
 function download(name: string, text: string, mime: string) {
   const blob = new Blob([text], { type: mime })
@@ -17,7 +22,7 @@ function download(name: string, text: string, mime: string) {
   URL.revokeObjectURL(url)
 }
 
-const emptyForm = { name: '', description: '', url: 'http://localhost:8080', tenant: '', env: 'DEV' as SystemEnv, folder: '' }
+const emptyForm = { name: '', description: '', url: 'http://localhost:8080', tenant: '', env: 'DEV' as SystemEnv, color: undefined as SystemColor | undefined, folder: '' }
 
 export function SystemsManager({ onClose, onSelect }: { onClose: () => void; onSelect?: (s: SystemEntry) => void }) {
   const t = useT()
@@ -86,7 +91,7 @@ export function SystemsManager({ onClose, onSelect }: { onClose: () => void; onS
 
   const startEdit = (s: SystemEntry) => {
     setEditingId(s.id)
-    setForm({ name: s.name, description: s.description, url: s.url, tenant: s.tenant, env: s.env, folder: s.folder })
+    setForm({ name: s.name, description: s.description, url: s.url, tenant: s.tenant, env: s.env, color: s.color, folder: s.folder })
   }
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -113,90 +118,90 @@ export function SystemsManager({ onClose, onSelect }: { onClose: () => void; onS
   }
 
   return (
-    <div className="sap-modal-backdrop" onClick={onClose}>
-      <div className="sap-modal sap-modal-wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('systemsManager')}>
-        <div className="sap-titlebar">
-          <span>{t('connections')}</span>
-          <button type="button" className="sap-f4-btn" onClick={onClose} aria-label={t('close')}><Icon name="close" /></button>
-        </div>
-        <div className="sap-modal-body">
-          <div className="sap-actions">
-            <input
-              className="sap-field"
-              placeholder={t('systemsSearchPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label={t('systemsSearch')}
-            />
-            <button type="button" className="sap-btn" onClick={() => download('talvix-systems.json', exportSystems(systems, 'json'), 'application/json')}>{t('exportAs', { format: 'JSON' })}</button>
-            <button type="button" className="sap-btn" onClick={() => download('talvix-systems.xml', exportSystems(systems, 'xml'), 'application/xml')}>{t('exportAs', { format: 'XML' })}</button>
-            <button type="button" className="sap-btn" onClick={() => download('talvix-systems.csv', exportSystems(systems, 'csv'), 'text/csv')}>{t('exportAs', { format: 'CSV' })}</button>
-            <button type="button" className="sap-btn" onClick={() => fileRef.current?.click()}>{t('importFile')}</button>
-            <input ref={fileRef} type="file" accept=".json,.xml,.csv" hidden onChange={handleImport} />
-          </div>
-
-          {folders.length === 0 && <p className="sap-muted">{t('noSystemMatches')}</p>}
-          {folders.map(([folder, items]) => (
-            <fieldset key={folder} className="sap-group">
-              <legend>{folder === '' ? t('noFolder') : items.length === 1 ? systemFolder(items[0]) : folder}</legend>
-              <table className="sap-admin-table">
-                <thead>
-                  <tr><th><span className="sr-only">{t('favorite')}</span></th><th>{t('system')}</th><th>{t('environment')}</th><th>{t('client')}</th><th>{t('status')}</th><th>{t('lastUsed')}</th><th>{t('actions')}</th></tr>
-                </thead>
-                <tbody>
-                  {items.map((s) => (
-                    <tr key={s.id} aria-current={s.id === selectedId || undefined}>
-                      <td>
-                        <button type="button" className="sap-f4-btn" onClick={() => toggleFavorite(s.id)} title={t('toggleFavorite')} aria-label={t('toggleFavorite')}>
-                          <Icon name="star" filled={s.favorite} />
-                        </button>
-                      </td>
-                      <td>
-                        <div><strong>{s.name}</strong>{s.description && <span className="sap-muted"> {systemDescription(s)}</span>}</div>
-                        <div className="sap-mono sap-muted">{s.url}</div>
-                      </td>
-                      <td><span className={`sap-badge sap-badge-${s.env}`}>{s.env}</span></td>
-                      <td>{s.tenant || '—'}</td>
-                      <td>{tx(ping[s.id] ?? '—')}</td>
-                      <td>{s.lastUsedAt ? formatDateTime(s.lastUsedAt) : '—'}</td>
-                      <td>
-                        <div className="sap-actions">
-                          <button type="button" className="sap-btn" onClick={() => chooseSystem(s)}>{t('logOn')}</button>
-                          <button type="button" className="sap-btn" onClick={() => void doPing(s)}>{t('ping')}</button>
-                          <button type="button" className="sap-btn" onClick={() => startEdit(s)}>{t('edit')}</button>
-                          <button type="button" className="sap-btn" onClick={() => { removeSystem(s.id); toast({ key: 'systemDeleted', params: { name: s.name } }, 'I') }}>{t('delete')}</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </fieldset>
-          ))}
-
-          <fieldset className="sap-group">
-            <legend>{editingId ? t('systemEdit') : t('systemNew')}</legend>
-            <div className="sap-form-grid">
-              <label>{t('name')}<input className="sap-field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('name')} /></label>
-              <label>{t('description')}<input className="sap-field" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('description')} /></label>
-              <label>{t('serverUrl')}<input className="sap-field" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="http://host:8080" /></label>
-              <label>{t('defaultClient')}<input className="sap-field" value={form.tenant} onChange={(e) => setForm({ ...form, tenant: e.target.value })} placeholder="DEMO" /></label>
-              <label>{t('environment')}
-                <select className="sap-field" value={form.env} onChange={(e) => setForm({ ...form, env: e.target.value as SystemEnv })}>
-                  <option value="DEV">DEV</option><option value="QA">QA</option><option value="PROD">PROD</option>
-                </select>
-              </label>
-              <label>{t('folder')}<input className="sap-field" value={form.folder} onChange={(e) => setForm({ ...form, folder: e.target.value })} placeholder={t('folderPlaceholder')} /></label>
-            </div>
-            <div className="sap-actions">
-              <button type="button" className="sap-btn sap-btn-primary" onClick={saveForm}>{editingId ? t('store') : t('systemAdd')}</button>
-              {editingId && (
-                <button type="button" className="sap-btn" onClick={() => { setEditingId(null); setForm(emptyForm) }}>{t('cancel')}</button>
-              )}
-            </div>
-          </fieldset>
-        </div>
+    <Modal title={t('connections')} onClose={onClose} wide>
+      <div className="sap-actions">
+        <input
+          className="sap-field"
+          placeholder={t('systemsSearchPlaceholder')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label={t('systemsSearch')}
+        />
+        <button type="button" className="sap-btn" onClick={() => download('talvix-systems.json', exportSystems(systems, 'json'), 'application/json')}>{t('exportAs', { format: 'JSON' })}</button>
+        <button type="button" className="sap-btn" onClick={() => download('talvix-systems.xml', exportSystems(systems, 'xml'), 'application/xml')}>{t('exportAs', { format: 'XML' })}</button>
+        <button type="button" className="sap-btn" onClick={() => download('talvix-systems.csv', exportSystems(systems, 'csv'), 'text/csv')}>{t('exportAs', { format: 'CSV' })}</button>
+        <button type="button" className="sap-btn" onClick={() => fileRef.current?.click()}>{t('importFile')}</button>
+        <input ref={fileRef} type="file" accept=".json,.xml,.csv" hidden onChange={handleImport} />
       </div>
-    </div>
+
+      {folders.length === 0 && <p className="sap-muted">{t('noSystemMatches')}</p>}
+      {folders.map(([folder, items]) => (
+        <fieldset key={folder} className="sap-group">
+          <legend>{folder === '' ? t('noFolder') : items.length === 1 ? systemFolder(items[0]) : folder}</legend>
+          <table className="sap-admin-table">
+            <thead>
+              <tr><th><span className="sr-only">{t('favorite')}</span></th><th>{t('system')}</th><th>{t('client')}</th><th>{t('status')}</th><th>{t('lastUsed')}</th><th>{t('actions')}</th></tr>
+            </thead>
+            <tbody>
+              {items.map((s) => (
+                <tr key={s.id} aria-current={s.id === selectedId || undefined}>
+                  <td>
+                    <button type="button" className="sap-f4-btn" onClick={() => toggleFavorite(s.id)} title={t('toggleFavorite')} aria-label={t('toggleFavorite')}>
+                      <Icon name="star" filled={s.favorite} />
+                    </button>
+                  </td>
+                  <td>
+                    <div><SystemTag system={s} />{s.description && <span className="sap-muted"> {systemDescription(s)}</span>}</div>
+                    <div className="sap-mono sap-muted">{s.url}</div>
+                  </td>
+                  <td>{s.tenant || '—'}</td>
+                  <td>{tx(ping[s.id] ?? '—')}</td>
+                  <td>{s.lastUsedAt ? formatDateTime(s.lastUsedAt) : '—'}</td>
+                  <td>
+                    <div className="sap-actions">
+                      <button type="button" className="sap-btn" onClick={() => chooseSystem(s)}>{t('logOn')}</button>
+                      <button type="button" className="sap-btn" onClick={() => void doPing(s)}>{t('ping')}</button>
+                      <button type="button" className="sap-btn" onClick={() => startEdit(s)}>{t('edit')}</button>
+                      <button type="button" className="sap-btn" onClick={() => { removeSystem(s.id); toast({ key: 'systemDeleted', params: { name: s.name } }, 'I') }}>{t('delete')}</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </fieldset>
+      ))}
+
+      <fieldset className="sap-group">
+        <legend>{editingId ? t('systemEdit') : t('systemNew')}</legend>
+        <div className="sap-form-grid">
+          <label>{t('name')}<input className="sap-field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('name')} /></label>
+          <label>{t('description')}<input className="sap-field" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('description')} /></label>
+          <label>{t('serverUrl')}<input className="sap-field" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="http://host:8080" /></label>
+          <label>{t('defaultClient')}<input className="sap-field" value={form.tenant} onChange={(e) => setForm({ ...form, tenant: e.target.value })} placeholder="DEMO" /></label>
+          <label>{t('environment')}
+            <select className="sap-field" value={form.env} onChange={(e) => setForm({ ...form, env: e.target.value as SystemEnv })}>
+              <option value="DEV">DEV</option><option value="QA">QA</option><option value="PROD">PROD</option>
+            </select>
+          </label>
+          <label>{t('systemColor')}
+            <span className="sap-color-choice" data-system-color={systemColor(form)}>
+              <span className="sap-system-mark" aria-hidden="true" />
+              <select className="sap-field" value={form.color ?? ''} onChange={(e) => setForm({ ...form, color: (e.target.value || undefined) as SystemColor | undefined })}>
+                <option value="">{t('systemColorAuto')}</option>
+                {(Object.keys(SYSTEM_COLORS) as SystemColor[]).map((c) => <option key={c} value={c}>{t(SYSTEM_COLORS[c])}</option>)}
+              </select>
+            </span>
+          </label>
+          <label>{t('folder')}<input className="sap-field" value={form.folder} onChange={(e) => setForm({ ...form, folder: e.target.value })} placeholder={t('folderPlaceholder')} /></label>
+        </div>
+        <div className="sap-actions">
+          <button type="button" className="sap-btn sap-btn-primary" onClick={saveForm}>{editingId ? t('store') : t('systemAdd')}</button>
+          {editingId && (
+            <button type="button" className="sap-btn" onClick={() => { setEditingId(null); setForm(emptyForm) }}>{t('cancel')}</button>
+          )}
+        </div>
+      </fieldset>
+    </Modal>
   )
 }

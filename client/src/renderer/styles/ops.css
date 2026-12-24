@@ -1,0 +1,30 @@
+/* Optionen, Skripte, Diagnose. Farben und Abstände nur über theme.css. */
+.sap-options { display: grid; grid-template-columns: minmax(136px, auto) 1fr; align-items: center; gap: var(--space-2) var(--space-3); }
+.sap-options label { color: var(--ink-muted); }
+.sap-options ~ .sap-modal-buttons > .sap-btn-quiet:first-child { margin-left: calc(-1 * var(--space-3)); }
+.sap-option-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.sap-option-row .sap-help-info { flex-basis: 100%; margin: 0; }
+
+.sap-modal textarea.sap-field.sap-script-text { display: block; width: 100%; min-height: 240px; white-space: pre; overflow: auto; }
+.sap-diagnostics { max-height: 44vh; margin: 0; padding: var(--space-3); overflow: auto; border-radius: var(--radius); background: var(--sunken); }
+
+/* Durchsichtig: Der Lauf bleibt in der Maske sichtbar. */
+.sap-script-shield { position: fixed; inset: 0; z-index: var(--z-palette); cursor: default; }
+.sap-script-bar {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(2 * var(--space-5) + var(--space-4)); /* über Funktionsleiste und Statuszeile */
+  z-index: var(--z-menu);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.sap-script-bar .sap-btn { flex: none; }
+
+@media print { .sap-script-bar { display: none; } }

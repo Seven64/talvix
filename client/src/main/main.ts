@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
+import { registerDiagnostics } from './diagnostics.js'
 import { setLanguage, t } from './i18n.js'
 import { applyMenu } from './menu.js'
 import { isDev } from './utils.js'
@@ -58,6 +59,13 @@ function createWindow() {
     if (!allowed) {
       event.preventDefault()
     }
+  })
+
+  // Nicht gesicherte Eingaben (beforeunload in App.tsx): Electron fragt von sich aus nicht nach.
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    const options = { type: 'warning' as const, title: t('unsavedTitle'), message: t('unsavedText'), buttons: [t('stay'), t('discard')], defaultId: 0, cancelId: 0 }
+    const choice = mainWindow ? dialog.showMessageBoxSync(mainWindow, options) : 1
+    if (choice === 1) event.preventDefault() // verlassen
   })
 
   mainWindow.webContents.on('will-attach-webview', (event) => {
@@ -119,6 +127,8 @@ app.whenReady().then(() => {
     writeCreds(all)
     return true
   })
+
+  registerDiagnostics(() => mainWindow)
 
   // Auto-Update (nur im paketierten Build; Update-URL per TALVIX_UPDATE_URL
   // in electron-builder.json — ohne Update-Server wird still ignoriert)

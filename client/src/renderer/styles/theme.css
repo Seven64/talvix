@@ -25,6 +25,12 @@
   --error: light-dark(#a8201a, #f0938a);
   --error-soft: light-dark(#f9e7e5, #43211f);
 
+  /* Systemkennung: ruhige Töne, immer zusammen mit Name und Umgebung. Mindestens 3:1 auf --bg und --surface. */
+  --system-stone: light-dark(#77746e, #a5a199);
+  --system-slate: light-dark(#587189, #8fa9c2);
+  --system-lagoon: light-dark(#4a7a7d, #82b3b5);
+  --system-clay: light-dark(#94694f, #cba086);
+
   /* Schrift */
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, Menlo, monospace;
@@ -57,6 +63,11 @@
   --z-lock: 500;
 }
 
+/* Schriftstufen (Optionen): data-text an <html>. Zeilen in Listen bleiben 28 px hoch (GRID_ROW). */
+[data-text="small"] { --text-sm: 11px; --text-md: 12px; --text-lg: 15px; --text-xl: 22px; }
+[data-text="large"] { --text-sm: 13px; --text-md: 14px; --text-lg: 18px; --text-xl: 26px; --control: 30px; }
+[data-text="xlarge"] { --text-sm: 14px; --text-md: 16px; --text-lg: 20px; --text-xl: 28px; --control: 32px; }
+
 /* System-Akzent: data-accent an <html> oder einem Teilbaum. Jede Farbe hält mindestens 4.5:1
    als Text auf --bg, --surface, --sunken und --accent-soft sowie unter --on-accent. */
 :root, [data-accent="teal"] { --accent: light-dark(#0e7569, #2ab7a5); }
@@ -68,6 +79,11 @@
   --accent-hover: color-mix(in srgb, var(--accent) 86%, var(--ink));
   --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
+
+[data-system-color="stone"] { --system: var(--system-stone); }
+[data-system-color="slate"] { --system: var(--system-slate); }
+[data-system-color="lagoon"] { --system: var(--system-lagoon); }
+[data-system-color="clay"] { --system: var(--system-clay); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
