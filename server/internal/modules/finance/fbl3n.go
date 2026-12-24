@@ -401,6 +401,9 @@ func (p *balances) reversible(c *txn.Ctx) (document, error) {
 	if err == nil && from != "" {
 		err = txn.Errorf("Beleg %s stammt aus %s. Bitte dort stornieren, damit Bestand und Buchhaltung übereinstimmen", d.key(), from)
 	}
+	if err == nil {
+		err = checkAdvanceUnused(c, d)
+	}
 	return d, err
 }
 

@@ -17,5 +17,15 @@
   "Währung": "Currency",
   "Sichern": "Save",
   "Land: bitte das zweistellige Kürzel angeben, z. B. DE": "Country: please enter the two-letter code, e.g. DE",
-  "E-Mail ist ungültig": "E-mail address is invalid"
+  "E-Mail ist ungültig": "E-mail address is invalid",
+  "Skontofrist (Tage)": "Discount period (days)",
+  "Zahlungsziel (Tage)": "Payment term (days)",
+  "Skonto %": "Discount %",
+  "Skonto muss kleiner als 100 %% sein": "The discount must be less than 100 %%",
+  "Geschäftspartner": "Business partners",
+  "Geschäftspartner pflegen": "Maintain business partners",
+  "Es werden höchstens %d Partner gezeigt. Bitte Suche eingrenzen": "At most %d partners are shown. Please narrow the search",
+  "Keine Partner gefunden": "No partners found",
+  "%s: höchstens 365 Tage": "%s: at most 365 days",
+  "Die Skontofrist darf nicht länger als das Zahlungsziel sein": "The discount period must not be longer than the payment term"
 }

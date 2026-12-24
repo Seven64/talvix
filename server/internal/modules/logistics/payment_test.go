@@ -45,7 +45,7 @@ func TestZahlungseingang(t *testing.T) {
 	first, second := invoiced(e), invoiced(e)
 
 	d := pay(e, "F-28", "K1")
-	if rows := d.Table("items").Rows; len(rows) != 2 || rows[0][0] != first || rows[1][0] != second || rows[0][5] != "119,00" {
+	if rows := d.Table("items").Rows; len(rows) != 2 || rows[0][0] != first || rows[1][0] != second || rows[0][6] != "119,00" {
 		t.Fatalf("offene Posten: %q", rows)
 	}
 	d.Do("SAVE", nil, nil).WantError("mindestens eine Rechnung", "ohne Betrag")
@@ -82,7 +82,7 @@ func TestZahlungseingang(t *testing.T) {
 	}
 
 	d = pay(e, "F-28", "K1").Do("ALL", nil, nil).WantOK("alle")
-	if rows := d.Table("items").Rows; len(rows) != 1 || rows[0][6] != "100,00" || d.Field("total") != "100,00" {
+	if rows := d.Table("items").Rows; len(rows) != 1 || rows[0][8] != "100,00" || d.Field("total") != "100,00" {
 		t.Fatalf("Rest: %q", rows)
 	}
 
@@ -95,7 +95,7 @@ func TestZahlungseingang(t *testing.T) {
 	// Die vorhin geöffnete Maske kennt den alten Stand und darf nicht buchen.
 	d.Do("SAVE", nil, nil).WantError("inzwischen bezahlt oder storniert", "veralteter Stand")
 	cancel(e, "VF01", second).WantOK("Storno")
-	if rows := pay(e, "F-28", "K1").Table("items").Rows; len(rows) != 1 || rows[0][0] != first || rows[0][5] != "119,00" {
+	if rows := pay(e, "F-28", "K1").Table("items").Rows; len(rows) != 1 || rows[0][0] != first || rows[0][6] != "119,00" {
 		t.Errorf("offen nach Storno: %q", rows)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/talvix/server/internal/modules/finance"
+	"github.com/talvix/server/internal/modules/master"
 	"github.com/talvix/server/internal/txn"
 )
 
@@ -186,6 +187,12 @@ func postInvoice(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 	if d.Gross = d.Net + d.Tax; d.Gross > maxAmount {
 		return nil, txn.Errorf("Rechnungsbetrag ist zu groß")
 	}
+	terms, err := master.LoadTerms(c, d.PartnerID)
+	if err != nil {
+		return nil, err
+	}
+	due := terms.Due(d.DocumentDate)
+	d.Due, d.DiscountUntil, d.DiscountRate = &due, terms.DiscountUntil(d.DocumentDate), terms.DiscountRate
 	sums, sign := totals{}, int64(1)
 	for _, l := range r.lines {
 		p := l.pos
@@ -204,7 +211,6 @@ func postInvoice(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 		sign = -1
 		sums[finance.Receivable], sums[finance.Revenue] = d.Gross, -d.Net
 	}
-	var err error
 	if d.Number, err = k.nextNumber(c); err != nil {
 		return nil, err
 	}

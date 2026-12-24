@@ -232,14 +232,48 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
     await need('FLOW öffnet den Auftrag nicht', `document.getElementById('fld-number')?.value === ${q(sale)}`)
     await press('F3', 114); await screen('FLOW.1'); await close()
 
+    // Zahlungsbedingungen am Partner, offene Posten vor der Zahlung
+    await menu('BP'); await set('search', customer); await press1('EXECUTE'); await openRow(customer); await screen('BP.2')
+    await set('net_days', '30'); await set('discount_days', '10'); await set('discount_rate', '2,00'); await shot('BP')
+    await press1('SAVE'); await says('BP sichert die Bedingungen', 'gesichert'); await close()
+    await menu('FBL5N'); await set('partner', customer); await press1('EXECUTE')
+    await need('FBL5N zeigt die Faktura nicht', `document.querySelector('.sap-table tbody')?.innerText.includes(${q(invoice)})`)
+    check('FBL5N summiert die offenen Posten', await field('sum_open') === '35,70'); await shot('FBL5N')
+    await openRow(invoice); await screen('FLOW.1'); await close()
+    await menu('FBL1N'); await press1('EXECUTE')
+    await need('FBL1N zeigt die Eingangsrechnung nicht', `document.querySelector('.sap-table tbody')?.innerText.includes(${q('RE-' + run)})`); await shot('FBL1N'); await close()
+
     // Zahlung gleicht die Faktura aus; danach ist sie nicht mehr stornierbar
     await menu('F-28'); await set('partner', customer); await press1('EXECUTE'); await screen('F-28.2')
     await press1('ALL'); await says('F-28 schlägt den offenen Betrag vor', 'noch nicht gebucht')
     check('F-28 summiert den Zahlbetrag', await field('total') === '35,70'); await shot('F-28'); await press1('SAVE')
     await says('F-28 bucht die Zahlung', 'vollständig ausgeglichene Rechnungen: 1'); await close()
+    await menu('F-28'); await set('partner', customer); await press1('EXECUTE'); await screen('F-28.2')
+    await set('advance', '10,00'); await press1('SAVE'); await says('F-28 bucht eine Anzahlung', 'Zahlung über 10,00'); await close()
+    await menu('FBL5N'); await set('partner', customer); await press1('EXECUTE')
+    check('FBL5N zeigt die Anzahlung', await until(`document.getElementById('fld-sum_open')?.value === '-10,00'`)); await close()
     await menu('VF01'); await set('document_number', invoice); await enter('fld-document_number'); await screen('VF01.DOC')
     check('VF01 zeigt die Faktura als bezahlt', await field('paid') === '35,70' && await field('open') === '0,00'); await shot('VF01-bezahlt')
     await press1('STORNO'); await press1('STORNO_OK'); await says('VF01 sperrt Storno nach Zahlung', 'gleicht sie aus'); await close()
+
+    // Mahnlauf: Faktura mit altem Datum mahnen, Brief anzeigen
+    const old = new Date(Date.now() - 20 * 864e5)
+    const past = [old.getDate(), old.getMonth() + 1, old.getFullYear()].map((n) => String(n).padStart(2, '0')).join('.')
+    const late = await order('VA01', 'Kunde Mahnung', '1')
+    await post('VL01N', late, () => set('posting_date', past)); await close()
+    const lateInvoice = await post('VF01', late, async () => { await set('document_date', past); await set('posting_date', past) })
+    const debtor = await field('partner'); await close()
+    await menu('F150'); await set('partner', debtor); await press1('EXECUTE'); await screen('F150.2'); await shot('F150')
+    await press1('SAVE'); await says('F150 erstellt die Mahnung', '1 Mahnungen erstellt'); await openRow(debtor); await screen('F150.4')
+    check('F150 zeigt den Brief', await js(`document.querySelector('.sap-table tbody').innerText.includes(${q('Rechnung ' + lateInvoice)})`)); await shot('F150-Brief'); await close()
+
+    // Kontoauszug: einfügen, Umsatz der Mahnung zuordnen, buchen
+    const booked = new Date().toLocaleDateString('sv')
+    const statement = `<?xml version="1.0"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt><Acct><Id><IBAN>DE02120300000000202051</IBAN></Id></Acct>
+<Ntry><Amt Ccy="EUR">11.90</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>${booked}</Dt></BookgDt><NtryDtls><TxDtls><RltdPties><Dbtr><Pty><Nm>Kunde Mahnung</Nm></Pty></Dbtr></RltdPties><RmtInf><Ustrd>Rechnung ${lateInvoice}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>`
+    await menu('FF_5'); await set('xml', statement); await press1('IMPORT'); await says('FF_5 liest den Kontoauszug', '1 Umsätze übernommen'); await shot('FF_5')
+    await openRow(lateInvoice); await screen('FF_5.2'); check('FF_5 schlägt den Kunden vor', await field('partner') === debtor); await shot('FF_5-Umsatz')
+    await press1('ASSIGN'); await says('FF_5 schlägt den Ausgleich vor', 'passt genau'); await press1('SAVE'); await says('FF_5 bucht nach Bestätigung', 'vollständig ausgeglichene Rechnungen: 1'); await close()
 
     // Teillieferungen und Storno: Verzweigung im Belegfluss der Bestellung
     await menu('MIGO'); await set('document_number', receipt); await enter('fld-document_number'); await screen('MIGO.DOC')
@@ -254,9 +288,9 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
 
     await menu('MMBE'); await set('search', goods); await press1('EXECUTE')
     await need('MMBE zeigt das Material nicht', `document.querySelectorAll('.sap-table-pickable, .sap-table tbody tr').length > 0 && document.querySelector('.sap-table tbody')?.innerText.includes(${q(goods)})`)
-    check('MMBE rechnet den Bestand', await js(`/13,?0*/.test(document.querySelector('.sap-table tbody').innerText)`)); await shot('MMBE'); await close()
+    check('MMBE rechnet den Bestand', await js(`/12,?0*/.test(document.querySelector('.sap-table tbody').innerText)`)); await shot('MMBE'); await close()
     await menu('MB51'); await set('material', goods); await press1('EXECUTE')
-    check('MB51 zeigt alle Bewegungen', await until(`${idle} && document.querySelectorAll('.sap-table-pickable').length === 6`)); await shot('MB51')
+    check('MB51 zeigt alle Bewegungen', await until(`${idle} && document.querySelectorAll('.sap-table-pickable').length === 7`)); await shot('MB51')
     await js(`document.querySelector('.sap-table-pickable').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`)
     await need('MB51 öffnet den Beleg nicht', `!!document.getElementById('fld-document_number')`); await close()
   }

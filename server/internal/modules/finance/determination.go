@@ -23,6 +23,11 @@ const (
 	COGS       Purpose = "COGS"
 	Expense    Purpose = "EXPENSE" // Positionen ohne Lagerführung
 	PriceDiff  Purpose = "PRICE_DIFF"
+
+	DiscountGranted  Purpose = "DISCOUNT_GRANTED"  // Skonto an Kunden, netto
+	DiscountReceived Purpose = "DISCOUNT_RECEIVED" // Skonto von Lieferanten, netto
+	CustomerAdvance  Purpose = "CUSTOMER_ADVANCE"  // Zahlung eines Kunden ohne Rechnung
+	SupplierAdvance  Purpose = "SUPPLIER_ADVANCE"  // Zahlung an einen Lieferanten ohne Rechnung
 )
 
 type purposeRule struct {
@@ -44,6 +49,11 @@ var (
 		COGS:       {"Wareneinsatz", "5010", []string{"EXPENSE"}},
 		Expense:    {"Aufwand ohne Lager", "5910", []string{"EXPENSE"}},
 		PriceDiff:  {"Preisdifferenzen", "5020", profitLoss},
+
+		DiscountGranted:  {"Gewährte Skonti", "4020", profitLoss},
+		DiscountReceived: {"Erhaltene Skonti", "5030", profitLoss},
+		CustomerAdvance:  {"Erhaltene Anzahlungen", "2060", []string{"LIABILITY"}},
+		SupplierAdvance:  {"Geleistete Anzahlungen", "1160", []string{"ASSET"}},
 	}
 )
 
