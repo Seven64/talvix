@@ -24,6 +24,7 @@ func TestHeaderText(t *testing.T) {
 		"Storno zu Beleg 12/2026":                                              "Reversal of document 12/2026",
 		"Zahlungseingang von Kunde K1":                                         "Incoming payment from customer K1",
 		"Ausgleich Eingangsrechnung 5100000001 (RE-1)":                         "Clearing of Incoming invoice 5100000001 (RE-1)",
+		"Jahresabschluss 2024":                                                 "Year-end closing 2024",
 		"Miete Bestellung":                                                     "Miete Bestellung",
 	} {
 		s := HeaderText(in)

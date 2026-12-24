@@ -1,6 +1,7 @@
 // Package finance enthält die Sachbuchhaltung: Belege erfassen (FB50), Salden,
 // Einzelposten, Beleganzeige und Storno (FBL3N), Zahlungen mit Ausgleich offener
-// Rechnungen (F-28, F-53) und Buchungsperioden (OB52).
+// Rechnungen (F-28, F-53), Buchungsperioden (OB52), Bilanz und GuV (FC10) und
+// Jahresabschluss (FAGLGVTR).
 package finance
 
 import (
@@ -34,6 +35,8 @@ func Register(r *txn.Registry) {
 	r.Program("FB50", func() txn.Program { return &entry{} })
 	r.Program("FBL3N", func() txn.Program { return &balances{} })
 	r.Program("OB52", func() txn.Program { return &periods{} })
+	r.Program("FC10", func() txn.Program { return statement{} })
+	r.Program("FAGLGVTR", func() txn.Program { return &closing{} })
 	for _, k := range []*payKind{incoming, outgoing} {
 		r.Program(k.code, func() txn.Program { return &payment{k: k} })
 	}
@@ -71,6 +74,7 @@ type document struct {
 	Currency     string
 	ReversalOf   *uuid.UUID
 	Lines        []line
+	closing      bool // Abschlussbeleg oder dessen Gegenbeleg: bucht trotz gesperrter Periode
 }
 
 func (d document) key() string { return d.Number + "/" + strconv.Itoa(d.Year) }
@@ -88,8 +92,10 @@ func post(c *txn.Ctx, d *document) error {
 	if debit, credit := d.sums(); len(d.Lines) < 2 || debit != credit {
 		return fmt.Errorf("finance: Beleg nicht ausgeglichen")
 	}
-	if err := checkPeriod(c, d.PostingDate); err != nil {
-		return err
+	if !d.closing {
+		if err := checkPeriod(c, d.PostingDate); err != nil {
+			return err
+		}
 	}
 	d.Year = d.PostingDate.Year()
 	var err error

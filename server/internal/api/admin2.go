@@ -27,6 +27,8 @@ import (
 	"github.com/talvix/server/internal/authz"
 	conn "github.com/talvix/server/internal/connector"
 	"github.com/talvix/server/internal/i18n"
+	"github.com/talvix/server/internal/modules"
+	"github.com/talvix/server/internal/modules/roles"
 	"github.com/talvix/server/internal/modules/users"
 )
 
@@ -240,6 +242,11 @@ func (s *Server) listTenants(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"tenants": tenants})
 }
 
+func setTenant(ctx context.Context, tx pgx.Tx, tenant uuid.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenant.String())
+	return err
+}
+
 func (s *Server) createTenant(w http.ResponseWriter, r *http.Request) {
 	tenantID, userID := TenantFromCtx(r.Context()), UserFromCtx(r.Context())
 	var req struct {
@@ -257,6 +264,16 @@ func (s *Server) createTenant(w http.ResponseWriter, r *http.Request) {
 		if err := tx.QueryRow(r.Context(),
 			`INSERT INTO tenant (name, created_by) VALUES ($1,$2) RETURNING id`,
 			strings.TrimSpace(req.Name), userID.String()).Scan(&newID); err != nil {
+			return err
+		}
+		// Vorlagenrollen entstehen im Kontext des neuen Mandanten, sonst weist RLS sie ab.
+		if err := setTenant(r.Context(), tx, newID); err != nil {
+			return err
+		}
+		if err := roles.Ensure(r.Context(), tx, newID, userID.String(), modules.Registry(s.cfg).Codes()); err != nil {
+			return err
+		}
+		if err := setTenant(r.Context(), tx, tenantID); err != nil {
 			return err
 		}
 		return audit.Append(r.Context(), tx, audit.Entry{

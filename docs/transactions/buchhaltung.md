@@ -1,4 +1,4 @@
-# Buchhaltung: FB50, FBL3N, F-28, F-53 und OB52
+# Buchhaltung: FB50, FBL3N, F-28, F-53, OB52, FC10 und FAGLGVTR
 
 **Stand:** 2026-12-24. Allgemeine Bedienung der Masken: `../TRANSACTIONS.md`.
 
@@ -9,6 +9,8 @@
 | `F-28` | Zahlungseingang buchen | offene Fakturen eines Kunden ausgleichen |
 | `F-53` | Zahlungsausgang buchen | offene Eingangsrechnungen eines Lieferanten ausgleichen |
 | `OB52` | Buchungsperioden pflegen | Monate für Buchungen sperren und öffnen |
+| `FC10` | Bilanz und GuV | Vermögen, Schulden und Ergebnis je Währung anzeigen |
+| `FAGLGVTR` | Jahresabschluss | Testlauf, Abschluss und Rücknahme eines Geschäftsjahres |
 
 ## FB50: Sachkontenbeleg erfassen
 
@@ -53,7 +55,7 @@ Leere Zeilen werden übergangen. Ein Beleg hat 2 bis 500 Positionen.
 
 ### Startkontenplan anlegen
 
-Die Funktion erscheint nur, solange der Mandant kein Konto hat. Sie legt 18 allgemeine Konten an, unter anderem Kasse,
+Die Funktion erscheint nur, solange der Mandant kein Konto hat. Sie legt 19 allgemeine Konten an, unter anderem Kasse,
 Bank, Forderungen, Verbindlichkeiten, Vorsteuer, Umsatzsteuer, Eigenkapital, Umsatzerlöse und Aufwandskonten.
 Nummern und Texte sind selbst vergeben und entsprechen keinem veröffentlichten Kontenrahmen.
 
@@ -118,6 +120,39 @@ Die Sperre gilt für jede Buchung: `FB50`, Zahlungen, Lieferungen, Rechnungen un
 Periode lässt sich mit einem Stornodatum in einer offenen Periode stornieren. Gesperrte Perioden lassen sich wieder öffnen;
 jede Änderung steht im Audit-Protokoll. Das Recht für `OB52` sollten nur wenige Personen haben.
 
+## FC10: Bilanz und GuV
+
+Zeitraum, Stichtag und Währung wählen, „Ausführen“. Ohne Währung erscheinen alle, eine Umrechnung gibt es nicht.
+
+| Tabelle | Inhalt |
+|---|---|
+| Summen je Währung | Ertrag, Aufwand und Ergebnis des Zeitraums; Aktiva, Verbindlichkeiten und Eigenkapital zum Stichtag |
+| Gewinn- und Verlustrechnung | Erfolgskonten mit Bewegung von „Zeitraum von“ bis zum Stichtag, ohne Abschlussbelege |
+| Bilanz | Bestandskonten mit Saldo zum Stichtag, mit allen früheren Buchungen |
+
+Beträge stehen mit ihrem üblichen Vorzeichen, ein Verlust ist negativ. „Ergebnis ohne Abschluss“ ist der Saldo aller Erfolgskonten,
+die noch kein Jahresabschluss auf null gestellt hat. Es gilt: Aktiva = Verbindlichkeiten + Eigenkapital + Ergebnis ohne Abschluss.
+
+## FAGLGVTR: Jahresabschluss
+
+1. In `OB52` alle zwölf Perioden des Jahres sperren.
+2. `FAGLGVTR` starten, Geschäftsjahr eingeben, „Testlauf“. Er zeigt Bilanz und GuV und nennt alle Hindernisse. Gebucht wird nichts.
+3. Zahlen prüfen, „Jahr abschließen“.
+
+Der Abschluss bucht je Währung einen Beleg zum 31.12. Er stellt alle Ertrags- und Aufwandskonten auf null, die Differenz geht auf
+das Konto Ergebnisvortrag (Vorgabe 3020). Das Folgejahr beginnt damit auf diesen Konten bei 0. Fehlt das Konto, in `FB50`
+„Standardkonten ergänzen“ wählen. Voraussetzungen:
+
+- Das Jahr ist beendet, und alle zwölf Perioden sind gesperrt.
+- Jedes frühere Jahr mit Buchungen ist abgeschlossen.
+- Seit dem Testlauf hat sich nichts geändert.
+
+Danach hält `OB52` die Perioden des Jahres geschlossen, und der Abschlussbeleg ist in `FBL3N` nicht einzeln stornierbar.
+
+**Abschluss zurücknehmen:** das Jahr im Testlauf öffnen, „Abschluss zurücknehmen“, dann „Rücknahme buchen“. Es entstehen Gegenbelege
+zum 31.12.; die Perioden bleiben gesperrt, bis Sie sie in `OB52` öffnen. Sind mehrere Jahre abgeschlossen, zuerst das jüngste
+zurücknehmen. Abschluss und Rücknahme stehen im Audit-Protokoll.
+
 ## Meldungen
 
 | Meldung | Abhilfe |
@@ -136,6 +171,10 @@ jede Änderung steht im Audit-Protokoll. Das Recht für `OB52` sollten nur wenig
 | Konto … ist kein Geldkonto | Bank- oder Kassenkonto (Aktiva) wählen, nicht das Forderungskonto |
 | Rechnung … wurde inzwischen bezahlt oder storniert | zurückgehen und die offenen Rechnungen neu laden |
 | … kann nicht storniert werden: Zahlung mit Beleg … | zuerst diese Zahlung in `FBL3N` stornieren |
+| Es sind erst … von 12 Buchungsperioden gesperrt | fehlende Perioden in `OB52` sperren |
+| Geschäftsjahr … enthält Buchungen und ist noch nicht abgeschlossen | das genannte frühere Jahr zuerst abschließen |
+| Geschäftsjahr … ist abgeschlossen (in `OB52`) | zuerst den Abschluss in `FAGLGVTR` zurücknehmen |
+| Seit dem Testlauf wurde gebucht | mit ENTER neu rechnen und die Zahlen erneut prüfen |
 | Der Beleg wurde bereits storniert / Beleg … wurde bereits durch Beleg … storniert | nichts zu tun, Beleg neu anzeigen |
 | Keine Berechtigung (transaction, execute) | Recht für `FB50` bei der Administration anfragen |
 
@@ -148,6 +187,8 @@ jede Änderung steht im Audit-Protokoll. Das Recht für `OB52` sollten nur wenig
 | Stornieren, auch von Zahlungen | `FBL3N` und `FB50` |
 | Zahlungseingang, Zahlungsausgang | `F-28`, `F-53` |
 | Buchungsperioden sperren und öffnen | `OB52` |
+| Bilanz und GuV anzeigen | `FC10` |
+| Jahresabschluss und Rücknahme | `FAGLGVTR` |
 
 Ohne Recht für `FB50` wird „Stornieren“ nicht angeboten. Buchungen, Stornos und jedes angelegte Konto stehen im Audit-Protokoll.
 
@@ -156,7 +197,8 @@ Ohne Recht für `FB50` wird „Stornieren“ nicht angeboten. Buchungen, Stornos
 - Zahlungen gleichen nur Rechnungen aus `VF01` und `MIRO` aus. Mit `FB50` gebuchte Zahlungen ändern den offenen Betrag nicht.
 - Kein Skonto, keine Überzahlung oder Anzahlung, keine Fälligkeit, keine Mahnung, kein Bankimport und keine Zahlungsdatei.
 - Perioden sperren nur ganze Monate für alle; keine Sonderperioden und keine Sperre je Kontenart.
-- Kein Jahresabschluss: Auch Ertrags- und Aufwandskonten tragen ihren Saldo in das Folgejahr weiter.
+- Der Jahresabschluss überträgt nur das Ergebnis. Abschreibungen, Rückstellungen und Bewertungen sind vorher in `FB50` zu buchen;
+  Gliederung nach HGB, E-Bilanz und Ergebnisverwendung gibt es nicht.
 - Keine Steuerautomatik in `FB50`: Vorsteuer und Umsatzsteuer sind als eigene Positionen zu erfassen.
 - Keine Währungsumrechnung; Salden gelten je Währung.
 - Belege aus Lieferung und Rechnung nennen ihren Ursprung („Erzeugt durch“) und sind nur dort stornierbar,

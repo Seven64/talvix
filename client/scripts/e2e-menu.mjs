@@ -283,6 +283,31 @@ export async function menuTests({ js, until, press, insert, check, shot, on = ()
     const state = await js(`document.getElementById('cell-periods-0-1').value`)
     await cell(0, 1, state === 'OPEN' ? 'LOCKED' : 'OPEN', 'periods'); await shot('OB52'); await press1('SAVE')
     await says('OB52 ändert die Periode', '1 Buchungsperioden geändert'); await close()
+
+    // Jahresabschluss für ein Jahr vor allen anderen Belegen; am Ende ist es wieder offen und erneut verwendbar
+    const lockYear = async (to) => {
+      await menu('OB52'); await set('year', '1999'); await enter('fld-year')
+      await need('OB52 lädt 1999 nicht', `document.querySelector('.sap-table tbody')?.innerText.includes('01/1999')`)
+      for (let i = 0; i < 12; i++) await cell(i, 1, to, 'periods')
+      await press1('SAVE')
+    }
+    const bookYear = async () => {
+      await menu('FB50'); await set('posting_date', '30.06.1999'); await set('document_date', '30.06.1999')
+      await cell(0, 1, '1020'); await cell(0, 3, '10'); await cell(1, 1, '4010'); await cell(1, 4, '10'); await press1('SAVE')
+    }
+    await bookYear(); await says('FB50 bucht in 1999', 'wurde gebucht'); await close()
+    await menu('FC10'); await press1('EXECUTE'); await need('FC10 zeigt keine Bilanz', `document.querySelectorAll('.sap-table').length === 3`); await shot('FC10'); await close()
+    await lockYear('LOCKED'); await says('OB52 sperrt das Jahr', '12 Buchungsperioden geändert'); await close()
+    await menu('FAGLGVTR'); await set('year', '1999'); await press1('EXECUTE'); await screen('FAGLGVTR.2')
+    await says('FAGLGVTR Testlauf ohne Hindernisse', 'Testlauf ohne Hindernisse'); await shot('FAGLGVTR'); await press1('SAVE')
+    await says('FAGLGVTR schließt das Jahr ab', 'Geschäftsjahr 1999 ist abgeschlossen'); await close()
+    await lockYear('OPEN'); await says('OB52 hält das abgeschlossene Jahr', 'Bitte zuerst den Abschluss'); await press('F12', 123)
+    const lose = `[...document.querySelectorAll('[role=alertdialog] button')].find((b) => b.innerText === 'Verwerfen')`
+    if (await until(`!!${lose}`, 1500)) await js(`${lose}.click()`)
+    await need('OB52 schließt nicht', `!document.querySelector('.sap-tab')`)
+    await menu('FAGLGVTR'); await set('year', '1999'); await press1('EXECUTE'); await screen('FAGLGVTR.2'); await press1('REOPEN'); await screen('FAGLGVTR.3')
+    await press1('SAVE'); await says('FAGLGVTR nimmt den Abschluss zurück', 'wurde zurückgenommen'); await close()
+    await lockYear('OPEN'); await says('OB52 öffnet das Jahr wieder', '12 Buchungsperioden geändert'); await close()
   }
 
   // --- Benutzer ---

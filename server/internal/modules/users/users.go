@@ -17,6 +17,7 @@ import (
 	"github.com/talvix/server/internal/authn"
 	"github.com/talvix/server/internal/authz"
 	"github.com/talvix/server/internal/config"
+	templates "github.com/talvix/server/internal/modules/roles"
 	"github.com/talvix/server/internal/txn"
 )
 
@@ -51,7 +52,7 @@ var (
 
 // RoleText macht die Beschreibung einer mitgelieferten Rolle übersetzbar.
 func RoleText(name, description string) string {
-	if description != "" && description == systemRoles[name] {
+	if description != "" && (description == systemRoles[name] || description == templates.Description(name)) {
 		return txn.Label(description)
 	}
 	return description

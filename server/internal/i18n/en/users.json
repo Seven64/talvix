@@ -54,5 +54,11 @@
   "Rollen von %s wurden geändert": "Roles of %s were changed",
   "Das eigene Passwort kann hier nicht zurückgesetzt werden": "You cannot reset your own password here",
   "Passwort zurücksetzen: %s": "Reset password: %s",
-  "Passwort von %s wurde zurückgesetzt, alle Sitzungen sind beendet": "Password of %s was reset; all sessions have been ended"
+  "Passwort von %s wurde zurückgesetzt, alle Sitzungen sind beendet": "Password of %s was reset; all sessions have been ended",
+  "Einkauf: Bestellungen und Material pflegen": "Purchasing: maintain purchase orders and materials",
+  "Verkauf: Aufträge und Fakturen": "Sales: orders and billing",
+  "Lager: Wareneingang, Warenausgang und Bestand": "Warehouse: goods receipt, goods issue and stock",
+  "Buchhaltung: Belege, Rechnungen und Zahlungen": "Accounting: documents, invoices and payments",
+  "Buchhaltungsleitung: zusätzlich Perioden und Jahresabschluss": "Accounting lead: additionally periods and year-end closing",
+  "Nur Anzeige: Belege, Bestände und Salden ansehen": "Display only: view documents, stock and balances"
 }

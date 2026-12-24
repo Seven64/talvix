@@ -334,6 +334,7 @@ var (
 	priceDiffText = regexp.MustCompile(`^Preisdifferenz aus Storno (\S+)$`)
 	paymentText   = regexp.MustCompile(`^(Zahlungseingang von Kunde|Zahlungsausgang an Lieferant) (\S+)$`)
 	clearingText  = regexp.MustCompile(`^Ausgleich (Faktura|Eingangsrechnung) ([0-9]+)( \(.*\))?$`)
+	closingText   = regexp.MustCompile(`^Jahresabschluss ([0-9]{4})$`)
 	reversalText  = regexp.MustCompile(`^Storno zu Beleg ([0-9]+/[0-9]{4})$`)
 )
 
@@ -345,6 +346,9 @@ func HeaderText(s string) string {
 	}
 	if m := reversalText.FindStringSubmatch(s); m != nil {
 		return txn.T("Storno zu Beleg %s", m[1])
+	}
+	if m := closingText.FindStringSubmatch(s); m != nil {
+		return txn.T("Jahresabschluss %s", m[1])
 	}
 	if m := paymentText.FindStringSubmatch(s); m != nil {
 		return txn.T("%s %s", txn.Label(m[1]), m[2])

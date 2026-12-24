@@ -25,6 +25,7 @@ import (
 	"github.com/talvix/server/internal/config"
 	"github.com/talvix/server/internal/db"
 	"github.com/talvix/server/internal/modules"
+	"github.com/talvix/server/internal/modules/roles"
 )
 
 func main() {
@@ -246,7 +247,7 @@ func healthcheck(ctx context.Context) error {
 	return nil
 }
 
-// bootstrap legt (idempotent) Mandant, ersten Admin-Benutzer und die Rolle
+// bootstrap legt (idempotent) Mandant, ersten Admin-Benutzer, die Vorlagenrollen und die Rolle
 // FULL_ACCESS mit den user/*-Berechtigungen (create/lock) an — sonst ist ein
 // frisch installiertes System nicht nutzbar (Henne-Ei-Problem).
 // Umgebungsvariablen: TALVIX_BOOTSTRAP_TENANT (Default DEMO),
@@ -357,7 +358,7 @@ func bootstrap(ctx context.Context) error {
 				}
 			}
 		}
-		return nil
+		return roles.Ensure(ctx, tx, tenantID, "bootstrap", modules.Registry(cfg).Codes())
 	})
 	if err != nil {
 		return err

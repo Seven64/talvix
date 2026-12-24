@@ -117,7 +117,10 @@ func origin(c *txn.Ctx, id uuid.UUID) (string, error) {
 	err := c.Tx.QueryRow(c, `SELECT CASE kind WHEN 'RECEIPT' THEN 'GR' ELSE 'GI' END, number
 		FROM goods_movement WHERE tenant_id = $1 AND gl_document_id = $2
 		UNION ALL SELECT CASE kind WHEN 'SUPPLIER' THEN 'SI' ELSE 'CI' END, number
-		FROM invoice WHERE tenant_id = $1 AND gl_document_id = $2 LIMIT 1`, c.TenantID, id).Scan(&kind, &number)
+		FROM invoice WHERE tenant_id = $1 AND gl_document_id = $2
+		UNION ALL SELECT 'YC', f.fiscal_year::text FROM fiscal_closing_document x
+		JOIN fiscal_closing f ON f.tenant_id = x.tenant_id AND f.id = x.closing_id
+		WHERE x.tenant_id = $1 AND x.gl_document_id = $2 LIMIT 1`, c.TenantID, id).Scan(&kind, &number)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -131,6 +134,8 @@ func origin(c *txn.Ctx, id uuid.UUID) (string, error) {
 		return txn.T("Warenausgang %s", number), nil
 	case "SI":
 		return txn.T("Eingangsrechnung %s", number), nil
+	case "YC":
+		return txn.T("Jahresabschluss %s", number), nil
 	}
 	return txn.T("Faktura %s", number), nil
 }
@@ -142,7 +147,7 @@ const reversalText = "Storno zu Beleg "
 func reverse(c *txn.Ctx, d document, date time.Time, reference string, extra ...line) (document, error) {
 	original := d.ID
 	r := document{DocumentDate: date, PostingDate: date, Reference: reference, HeaderText: reversalText + d.key(),
-		Currency: d.Currency, ReversalOf: &original}
+		Currency: d.Currency, ReversalOf: &original, closing: d.closing}
 	for _, l := range d.Lines {
 		l.Debit, l.Credit = l.Credit, l.Debit
 		r.Lines = append(r.Lines, l)

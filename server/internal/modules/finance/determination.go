@@ -23,6 +23,7 @@ const (
 	COGS       Purpose = "COGS"
 	Expense    Purpose = "EXPENSE" // Positionen ohne Lagerführung
 	PriceDiff  Purpose = "PRICE_DIFF"
+	Retained   Purpose = "RETAINED" // Ergebnisvortrag beim Jahresabschluss
 )
 
 type purposeRule struct {
@@ -44,6 +45,7 @@ var (
 		COGS:       {"Wareneinsatz", "5010", []string{"EXPENSE"}},
 		Expense:    {"Aufwand ohne Lager", "5910", []string{"EXPENSE"}},
 		PriceDiff:  {"Preisdifferenzen", "5020", profitLoss},
+		Retained:   {"Ergebnisvortrag", "3020", []string{"EQUITY"}},
 	}
 )
 

@@ -104,9 +104,9 @@ func periodScreen(year int, list []periodRow) *txn.Screen {
 }
 
 func (p *periods) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
-	year, err := strconv.Atoi(in.Get("year"))
-	if err != nil || year < 1900 || year > 2199 {
-		return nil, txn.FieldErrorf("year", "Geschäftsjahr: bitte ein Jahr von 1900 bis 2199 angeben")
+	year, err := parseYear(in.Get("year"))
+	if err != nil {
+		return nil, err
 	}
 	if year != p.year {
 		if in.OK == txn.OKSave {
@@ -151,8 +151,13 @@ func (p *periods) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		}
 		return s.Msg("I", "Es wurde nichts geändert"), nil
 	}
-	if _, err := c.Tx.Exec(c, `SELECT pg_advisory_xact_lock(hashtext($1))`, periodLockKey(c)); err != nil {
+	if err := lockPeriodsExclusive(c); err != nil {
 		return nil, err
+	}
+	if closed, err := activeClosing(c, year); err != nil {
+		return nil, err
+	} else if closed != nil {
+		return nil, txn.Errorf("Geschäftsjahr %d ist abgeschlossen. Bitte zuerst den Abschluss in FAGLGVTR zurücknehmen", year)
 	}
 	for n := 1; n <= 12; n++ {
 		state, changed := want[n]
