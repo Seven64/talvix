@@ -1,0 +1,4 @@
+# Shell-Skripte und Container-Dateien brauchen auch nach Checkout unter Windows LF
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf

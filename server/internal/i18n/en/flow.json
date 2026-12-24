@@ -1,0 +1,22 @@
+{
+  "Bestellung": "Purchase order",
+  "Kundenauftrag": "Sales order",
+  "Buchungsbeleg": "Accounting document",
+  "Keine Berechtigung zum Anzeigen (%s)": "No authorization to display (%s)",
+  "Belege": "Documents",
+  "Belegart": "Document type",
+  "Nummer": "Number",
+  "Datum": "Date",
+  "Betrag": "Amount",
+  "Belegfluss zu %s %s": "Document flow for %s %s",
+  "Einige Belege werden nicht gezeigt, weil Ihnen die Berechtigung zum Anzeigen fehlt": "Some documents are not shown because you are not authorized to display them",
+  "%s %s zu %s %s": "%s %s for %s %s",
+  "Storniert": "Reversed",
+  "Stornobeleg": "Reversal document",
+  "Gebucht": "Posted",
+  "Abgeschlossen": "Completed",
+  "Geliefert, Rechnung offen": "Delivered, invoice open",
+  "Teilweise geliefert": "Partially delivered",
+  "Offen": "Open",
+  "Preisdifferenz aus Storno %s": "Price difference from reversal %s"
+}

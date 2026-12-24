@@ -1,0 +1,64 @@
+{
+  "appId": "com.talvix.erp",
+  "productName": "TALVIX ERP",
+  "copyright": "Copyright © 2025 TALVIX",
+  "directories": {
+    "output": "dist/electron",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/main/**/*",
+    "dist/renderer/**/*",
+    "package.json"
+  ],
+  "extraMetadata": {
+    "main": "dist/main/main.js"
+  },
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64"] },
+      { "target": "msi", "arch": ["x64"] }
+    ],
+    "icon": "build/icon.ico",
+    "signtoolOptions": { "signingHashAlgorithms": ["sha256"] }
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "TALVIX ERP",
+    "artifactName": "TALVIX-Setup-${version}.${ext}",
+    "installerLanguages": ["de_DE"],
+    "language": "1031",
+    "include": "build/installer.nsh",
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerSidebar": "build/installerSidebar.bmp",
+    "uninstallerSidebar": "build/installerSidebar.bmp",
+    "uninstallDisplayName": "TALVIX ERP ${version}",
+    "deleteAppDataOnUninstall": false
+  },
+  "msi": {
+    "artifactName": "TALVIX-${version}.${ext}",
+    "perMachine": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true
+  },
+  "mac": {
+    "target": [
+      { "target": "dmg", "arch": ["x64", "arm64"] }
+    ],
+    "icon": "build/icon.icns",
+    "category": "public.app-category.business"
+  },
+  "linux": {
+    "target": [
+      { "target": "AppImage", "arch": ["x64"] }
+    ],
+    "icon": "build/icon.png",
+    "category": "Office"
+  },
+  "publish": null
+}

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "exportedAt": "2026-12-18T00:00:00Z",
+  "systems": [
+    {
+      "name": "TALVIX-01",
+      "description": "Lokaler Dev-Server",
+      "url": "http://localhost:8080",
+      "tenant": "DEMO",
+      "env": "DEV",
+      "folder": "Lokale Systeme",
+      "favorite": true,
+      "lastUsedAt": null
+    },
+    {
+      "name": "TALVIX-QAS",
+      "description": "Beispiel: Testumgebung (URL anpassen)",
+      "url": "https://qas.example.com",
+      "tenant": "QAS",
+      "env": "QA",
+      "folder": "Externe Systeme",
+      "favorite": false,
+      "lastUsedAt": null
+    },
+    {
+      "name": "TALVIX-PRD",
+      "description": "Beispiel: Produktive Umgebung (URL anpassen)",
+      "url": "https://erp.example.com",
+      "tenant": "PRD",
+      "env": "PROD",
+      "folder": "Externe Systeme",
+      "favorite": false,
+      "lastUsedAt": null
+    }
+  ]
+}

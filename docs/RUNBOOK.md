@@ -1,0 +1,114 @@
+# Runbook
+
+**Stand:** 2026-12-23. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
+Testbefehle: [TESTING.md](TESTING.md) · Bekannte Lücken: [GAPS.md](GAPS.md)
+
+## 1. Erste Diagnose
+
+| Frage | Prüfung |
+|---|---|
+| Läuft der Prozess? | `GET /healthz` → 200 (prüft nur den Prozess) |
+| Ist die Datenbank erreichbar? | `GET /readyz` → 200, sonst 503 innerhalb von 2 s |
+| Metriken | `GET /metrics`; mit `TALVIX_METRICS_TOKEN` nur per `Authorization: Bearer …` |
+| Logs (Docker) | `docker compose -f server/docker-compose.yml logs -f server` |
+| Logs (Installationsskripte) | `server/server-dev.log`, `server/server-dev.err.log` |
+| Audit-Kette unversehrt? | `server audit-verify` → Exit 0; bei Bruch Exit 1 mit Mandant und Eintrags-ID |
+| Offene Sperren | `SELECT * FROM lock_object;` (als Verwaltungsrolle, RLS verbirgt sie sonst) |
+| Hängende Connector-Läufe | `GET /api/v1/admin/connectors/{id}/runs` |
+
+## 2. Fehlerbilder
+
+| Symptom | Ursache | Vorgehen |
+|---|---|---|
+| Start bricht ab: „DB-Rolle umgeht Row-Level Security“ | `TALVIX_REQUIRE_RLS=true` und Rolle ist SUPERUSER/BYPASSRLS | Abschnitt [Datenbankrolle](#3-datenbankrolle) |
+| Dieselbe Meldung als `WARNUNG`, Server läuft | wie oben, Prüfung nicht erzwungen: Mandantentrennung in der DB ist wirkungslos | Rolle umstellen, danach `TALVIX_REQUIRE_RLS=true` |
+| Start endet nach rund 5 s mit Verbindungsfehler | Datenbank antwortet nicht | DSN, Netz und `pg_isready` prüfen |
+| Anmeldung meldet 429 `RATE_LIMITED`, obwohl kaum jemand arbeitet | Hinter einem Proxy zählen alle Clients als dessen Adresse | `TALVIX_TRUSTED_PROXIES` auf das Netz des Proxys setzen |
+| `LOCK_CONFLICT` beim Transaktionsstart | Andere Person hat die Transaktion offen, oder ein Prozess ist abgestürzt | Verwaiste Sperren laufen nach 3 Minuten ab; ein geordneter Stopp gibt sie sofort frei |
+| `AUTHZ_DENIED` für einen Menüeintrag, zum Beispiel nach einem Update | Der Rolle fehlt `transaction/<Code> execute` | `server bootstrap` erneut ausführen (ergänzt `FULL_ACCESS`) oder das Recht der eigenen Rolle geben |
+| „… wird gerade von einem anderen Benutzer bearbeitet“ | Objektsperre auf Material, Beleg oder Benutzer | Warten, bis die andere Person den Beleg verlässt; verwaiste Sperren laufen nach 3 Minuten ab |
+| `TXN_NOT_ACTIVE` nach Verbindungsabbruch | Offene Transaktionen gehören zur WebSocket-Verbindung | Transaktion neu starten |
+| MFA-Codes scheitern nach Neustart oder mit mehreren Instanzen | `TALVIX_MFA_SECRET` fehlt, jeder Prozess würfelt ein eigenes | Festen Wert setzen, auf allen Instanzen gleich |
+| Connector/Webhook meldet `VALIDATION_SECRET_ENV` oder fehlendes Secret | Nur Variablen mit Präfix `TALVIX_CONN_` sind erlaubt | Variable umbenennen, Connector-Konfiguration anpassen, Server neu starten |
+| Datei-Connector scheitert ohne `TALVIX_IMPORT_DIR` | Verzeichnis ist Pflicht | Variable setzen; Dateien müssen darin liegen |
+| Client erreicht ein entferntes System nicht | Die CSP erlaubt entfernte Systeme nur über `https`/`wss` | TLS vorschalten (`--profile tls`) |
+| Browser: CORS- oder WebSocket-Fehler | Origin fehlt | `TALVIX_ALLOWED_ORIGINS` ergänzen |
+
+## 3. Datenbankrolle
+
+Die Mandantentrennung liegt in PostgreSQL (FORCE Row-Level Security, ADR-0009). SUPERUSER und
+BYPASSRLS umgehen sie immer. Der Server braucht deshalb eine eigene Rolle, der die Datenbank gehört:
+
+```sql
+CREATE ROLE talvix LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '…';
+CREATE DATABASE talvix OWNER talvix;
+```
+
+Backup, Restore und Demo-Seed arbeiten mandantenübergreifend und brauchen umgekehrt eine Rolle,
+die RLS umgehen darf. In Docker ist das `postgres`, sonst `TALVIX_DB_ADMIN_DSN`.
+
+**Bestehendes Compose-Volume umstellen.** Früher war `talvix` der Superuser des Containers. Diese
+Rolle lässt sich nicht herabstufen, der Server startet mit dem neuen Compose-File daher nicht. Weg
+(nicht mit Docker erprobt, vorher eine Kopie des Dumps wegsichern):
+
+1. Noch mit dem alten Stand (Compose-Datei im Hauptverzeichnis): `docker compose exec -T postgres pg_dump -U talvix -Fc -f /tmp/alt.dump talvix`
+   und `docker compose cp postgres:/tmp/alt.dump alt.dump`
+2. `docker compose down` (ohne `-v`, das alte Volume bleibt als Rückweg erhalten)
+3. Neuen Stand holen, dann `docker compose -f server/docker-compose.yml up -d postgres`; das Init-Skript legt die Rolle an
+4. `server/scripts/restore.sh alt.dump`, dann `docker compose -f server/docker-compose.yml up -d`
+
+**Projektname.** Die Compose-Datei liegt jetzt in `server/` und heißt fest `talvix`. Das Volume ist damit `talvix_pgdata`.
+Ein früheres Volume (`<Ordnername>_pgdata`) wird nicht mehr verwendet, aber auch nicht gelöscht. Nach dem Update
+startet deshalb eine leere Datenbank, bis das Backup wie oben eingespielt ist.
+
+**Bestehende Installation ohne Docker:** neue Rolle anlegen, Eigentum an Datenbank, Schema und allen
+Tabellen übertragen, DSN umstellen und mit `TALVIX_REQUIRE_RLS=true` starten.
+
+## 4. Deployment
+
+1. Backup: `server/scripts/backup.sh` bzw. `server\scripts\backup.ps1`; `server/.env` getrennt sichern.
+2. Update: `server/scripts/update.sh` bzw. `server\scripts\update.ps1`. Gebaut wird vor dem Stopp.
+3. Migrationen laufen beim Start. Mehrere Instanzen dürfen gleichzeitig starten, ein Advisory Lock
+   reiht sie auf.
+4. Kontrolle: `/readyz`, Log auf `WARNUNG`, `server audit-verify`.
+
+Docker Compose immer mit `--env-file server/.env` aufrufen, sonst gelten Standardpasswort und ein
+zufälliges MFA-Secret. Standardmäßig lauschen alle Ports nur auf `127.0.0.1` (`TALVIX_BIND` ändert das).
+
+**Stopp:** SIGTERM oder Strg+C. Der Server schließt WebSockets, gibt Sperren frei und beendet laufende
+Connector-Läufe. Nach einem harten Abbruch bleiben Sitzungen gültig, Sperren laufen ab.
+
+**Umstellung auf den Stand 2026-12-23 (nicht abwärtskompatibel):**
+
+- Secrets für Connectoren und Webhooks nach `TALVIX_CONN_*` umbenennen.
+- `TALVIX_IMPORT_DIR` setzen, falls Datei-Connectoren genutzt werden.
+- `TALVIX_OIDC_REDIRECT_URI` ist mit OIDC Pflicht.
+- Externe WebSocket-Clients müssen die `txn_id` aus `txn.start` verwenden (oder weglassen).
+- `admin.lock_user` ohne `lock` sperrt; Entsperren braucht `"lock": false`.
+
+## 5. Rollback
+
+1. Server stoppen.
+2. Altes Binary oder Image starten. Migration 00005 fügt nur eine Spalte mit Default und einen Index
+   hinzu. Ein alter Server schreibt Audit-Einträge aber als Version 1; stehen sie hinter neuen
+   Einträgen, meldet `audit-verify` das als Bruch.
+3. Sauberer ist deshalb der Restore des Backups von vor dem Update: `server/scripts/restore.sh <datei>.dump`.
+
+Der Restore läuft in einer Transaktion: Schlägt er fehl, bleibt die Datenbank unverändert. Alte
+Klartext-Backups (`.sql`) lassen sich nur in eine leere Datenbank einspielen. Unter Windows früher
+erzeugte `.sql`-Dateien wurden als ASCII geschrieben und haben Umlaute verloren.
+
+## 6. Desktop-App
+
+- Paket bauen: `pnpm --filter talvix-client dist`. Das Paket muss `dist/renderer/index.html` und
+  `dist/main/preload.js` enthalten.
+- Weißes Fenster: Einer der beiden Teile fehlt, oder die App lädt den Dev-Server.
+- Gespeicherte Passwörter liegen mit Windows DPAPI verschlüsselt in `credentials.json` im
+  Benutzerdatenordner der App.
+
+## 7. Windows-Dienst
+
+`server/scripts/install-service.ps1` registriert das Konsolenprogramm direkt. Der Server enthält keine
+Anbindung an den Dienst-Manager, Windows bricht den Start deshalb voraussichtlich mit Fehler 1053 ab
+(aus dem Code abgeleitet, nicht erprobt; [GAPS](GAPS.md) G-16). Bis dahin Docker oder einen
+Dienst-Wrapper verwenden.

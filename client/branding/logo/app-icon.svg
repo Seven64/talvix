@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Talvix App-Icon">
+  <title>Talvix App-Icon</title>
+  <rect width="64" height="64" rx="14" fill="#0E7569"/>
+  <path d="M18 47 V30 a14 14 0 0 1 28 0 V47" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="butt"/>
+  <circle cx="32" cy="29" r="5" fill="#FF6B4A"/>
+  <path d="M32 34 V41" stroke="#FF6B4A" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

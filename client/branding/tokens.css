@@ -1,0 +1,31 @@
+/* Talvix Brand-Tokens (Quelle: client/branding/STYLEGUIDE.md)
+   Verwendung: in den Client einbinden — wird in styles/sap.css per --sap-accent referenziert. */
+:root {
+  /* Primär: tiefes Petrol-Teal (Portal) */
+  --brand-primary: #0E7569;
+  --brand-primary-dark: #0A5C54;
+  --brand-primary-light: #2AB7A5; /* auf dunklem Grund */
+  /* Akzent: Signal-Koralle (Knoten) — auf Weiß nur groß/grafisch, s. Styleguide */
+  --brand-accent: #FF6B4A;
+  --brand-accent-on-dark: #FF8A70;
+  /* Neutralfarben (grünlich gebrochenes Grau) */
+  --brand-ink: #14201E;
+  --brand-slate: #5B6B66;
+  --brand-mist: #E8EFEC;
+  --brand-paper: #FFFFFF;
+  --brand-surface: #F4F7F5;
+  /* Typografie */
+  --font-brand: "Inter", "Segoe UI", Arial, sans-serif;
+  --font-brand-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  --brand-primary: #2AB7A5;
+  --brand-primary-dark: #0E7569;
+  --brand-accent: #FF8A70;
+  --brand-ink: #E8EFEC;
+  --brand-slate: #9DB4AC;
+  --brand-mist: #26332F;
+  --brand-paper: #101613;
+  --brand-surface: #182220;
+}

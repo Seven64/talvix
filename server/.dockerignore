@@ -1,0 +1,12 @@
+# Hält Secrets und lokale Erzeugnisse aus dem Build-Kontext (Build-Cache) heraus
+.env
+.env.*
+*.log
+*.exe
+talvix-server
+bin/
+import/
+scripts/
+infra/
+proto/
+docker-compose.yml

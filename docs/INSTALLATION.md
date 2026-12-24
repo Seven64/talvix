@@ -1,0 +1,264 @@
+# Installationshandbuch
+
+**Stand:** 2026-12-24. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
+Betrieb und Fehlersuche: [RUNBOOK.md](RUNBOOK.md) · Bekannte Lücken: [GAPS.md](GAPS.md)
+
+TALVIX besteht aus zwei Teilen:
+
+- **Server** mit PostgreSQL-Datenbank. Er wird einmal installiert, [mit Docker](#weg-a-server-mit-docker) oder
+  [ohne Docker](#weg-b-server-ohne-docker).
+- **Desktop-App** für Windows. Sie wird auf jedem Arbeitsplatz installiert und verbindet sich mit dem Server.
+
+> Die Docker-Skripte sind mit einem nachgestellten `docker`-Befehl geprüft, aber noch nicht mit echtem Docker.
+> Vor dem produktiven Einsatz auf einem Testrechner ausprobieren.
+
+## Voraussetzungen
+
+| Für | Nötig |
+|---|---|
+| Weg A | Docker mit Compose V2. Windows und macOS: [Docker Desktop](https://docs.docker.com/desktop/). Linux: [Docker Engine](https://docs.docker.com/engine/install/) mit Compose-Plugin und `curl` oder `wget` |
+| Weg B | [Go](https://go.dev/dl/) 1.26 oder neuer, PostgreSQL (die Docker-Installation nutzt Version 16) |
+| Desktop-App | Windows 64 Bit |
+| Alle | Projektordner auf dem Server, Internetzugang beim Bauen |
+
+Freie Ports auf dem Server:
+
+| Port | Wofür | Ändern |
+|---|---|---|
+| 8080 | TALVIX-Server | Schalter `-Port` / `--port` |
+| 5432 | PostgreSQL (nur Docker) | `TALVIX_DB_PORT` in `server/.env` |
+| 6379 | Redis (nur Docker) | `TALVIX_REDIS_PORT` in `server/.env` |
+| 80, 443 | HTTPS, nur mit Domain | nicht änderbar |
+
+Alle Befehle unten im Projektordner ausführen. Unter Windows eine PowerShell öffnen und die Skripte so starten,
+falls Windows die Ausführung sonst ablehnt:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File server\scripts\docker-install.ps1
+```
+
+## Weg A: Server mit Docker
+
+1. Docker starten. `docker info` muss ohne Fehler antworten.
+2. Nur prüfen, ohne etwas zu ändern:
+
+   ```powershell
+   server\scripts\docker-install.ps1 -Check          # Windows
+   ```
+   ```sh
+   bash server/scripts/docker-install.sh --check     # Linux/macOS
+   ```
+
+3. Installieren: denselben Befehl ohne `-Check` / `--check` ausführen. Der erste Lauf dauert mehrere Minuten.
+
+Das Skript legt `server/.env` mit zufälligen Passwörtern an, baut und startet die Container, wartet auf den Server
+und legt Mandant und ersten Benutzer an. Am Ende stehen dort Adresse, Mandant und Benutzer. Das Passwort zeigt es
+nicht an: Es steht in `server/.env` im Eintrag `TALVIX_BOOTSTRAP_PASSWORD`.
+
+Das Skript lässt sich gefahrlos wiederholen. Vorhandene Passwörter und Daten bleiben erhalten.
+
+| Windows | Linux/macOS | Wirkung |
+|---|---|---|
+| `-Port 9090` | `--port 9090` | anderer Port; wird in `server/.env` gemerkt |
+| `-Domain erp.firma.de` | `--domain erp.firma.de` | HTTPS, siehe [TLS und Domain](#tls-und-domain); wird gemerkt |
+| `-Check` | `--check` | nur prüfen |
+| `-NoStart` | `--no-start` | prüfen und `server/.env` anlegen, nicht starten |
+| `-TimeoutSec 300` | `--timeout 300` | Wartezeit auf den Server in Sekunden (Standard 180) |
+
+**Wichtig:** `server/.env` und die Datenbank gehören zusammen. Geht die Datei verloren, passt ein neu erzeugtes
+Datenbankpasswort nicht zur vorhandenen Datenbank. Die Datei deshalb sicher aufbewahren und nie weitergeben.
+
+Eigene Compose-Befehle immer mit der Konfiguration aufrufen, zum Beispiel
+`docker compose -f server/docker-compose.yml logs -f server`.
+
+Einstellungen in `server/.env` wirken nur, wenn `docker-compose.yml` sie an den Server weitergibt. Das gilt zum
+Beispiel für `TALVIX_SESSION_TTL`, `TALVIX_PASSWORD_MIN_LENGTH` und `TALVIX_FAMILIAR_CODES`, nicht aber für OIDC,
+LDAP, `TALVIX_IMPORT_DIR` und `TALVIX_CONN_*`. Nach einer Änderung das Installationsskript erneut ausführen.
+
+## Weg B: Server ohne Docker
+
+1. PostgreSQL installieren. Als Verwalter (`psql -U postgres`) Rolle und Datenbank anlegen, das Passwort selbst wählen
+   und nur Buchstaben und Ziffern verwenden:
+
+   ```sql
+   CREATE ROLE talvix LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'HIER_EIGENES_PASSWORT';
+   CREATE DATABASE talvix OWNER talvix;
+   ```
+
+   Die Rolle darf kein Superuser sein, sonst ist die Trennung der Mandanten wirkungslos.
+
+2. Datei `server/.env` mit diesen Zeilen anlegen:
+
+   ```ini
+   TALVIX_DB_DSN=postgres://talvix:HIER_EIGENES_PASSWORT@127.0.0.1:5432/talvix?sslmode=disable
+   TALVIX_REQUIRE_RLS=true
+   ```
+
+3. Prüfen und installieren:
+
+   ```powershell
+   server\scripts\install.ps1 -NoDocker -Check             # Windows
+   server\scripts\install.ps1 -NoDocker
+   ```
+   ```sh
+   bash server/scripts/install.sh --no-docker --check      # Linux/macOS
+   bash server/scripts/install.sh --no-docker
+   ```
+
+Das Skript ergänzt die fehlenden Werte in `server/.env`, baut den Server, legt Tabellen und ersten Benutzer an und
+startet den Server im Hintergrund. `-Port` und `-NoStart` gelten auch hier, `--no-docker` muss der erste Schalter sein.
+
+- Der Server startet nach einem Neustart des Rechners **nicht** von selbst. Der mitgelieferte Windows-Dienst
+  funktioniert voraussichtlich nicht ([RUNBOOK, Abschnitt 7](RUNBOOK.md#7-windows-dienst)). Für Dauerbetrieb Weg A nehmen.
+- Der Server lauscht auf allen Netzwerkadressen. Nur lokal: `TALVIX_HTTP_ADDR=127.0.0.1:8080` in `server/.env`.
+- Ist auf dem Rechner auch Docker installiert, wählen `backup`, `restore` und `update` immer den Docker-Weg.
+
+## Desktop-App installieren
+
+### Setup-Datei bauen
+
+Die Setup-Datei entsteht auf einem Windows-Rechner mit Node.js und pnpm:
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm --filter talvix-client dist
+```
+
+Ergebnis in `client\dist\electron`: `TALVIX-Setup-<Version>.exe` (für einzelne Arbeitsplätze) und
+`TALVIX-<Version>.msi` (für die Softwareverteilung, installiert für alle Benutzer und braucht Administratorrechte).
+
+### Installieren
+
+1. `TALVIX-Setup-<Version>.exe` doppelt anklicken.
+2. Die Datei ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“ (SmartScreen), auf
+   „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. Nur tun, wenn die Datei aus dem eigenen Build stammt.
+   Die Prüfsumme lässt sich vergleichen: `Get-FileHash TALVIX-Setup-<Version>.exe`.
+3. Wählen, ob die App nur für den eigenen oder für alle Benutzer installiert wird. Für alle Benutzer verlangt Windows
+   Administratorrechte.
+4. Zielordner bestätigen oder ändern, dann installieren.
+
+Danach gibt es „TALVIX ERP“ auf dem Desktop und im Startmenü. Läuft bereits eine TALVIX-App aus demselben Ordner,
+beendet das Setup sie nach Rückfrage. Vorher offene Eingaben sichern.
+
+### Stille Installation
+
+```powershell
+Start-Process .\TALVIX-Setup-0.1.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+```
+
+- `/S` installiert ohne Fenster, eine laufende App im Zielordner wird ohne Rückfrage beendet.
+- `/currentuser` installiert für den eigenen, `/allusers` für alle Benutzer (als Administrator ausführen).
+- `/D=` legt den Zielordner fest: letzter Schalter, ohne Anführungszeichen. Einen eigenen, leeren Ordner angeben, in dem
+  der Benutzer schreiben darf, denn die Deinstallation löscht den ganzen Ordner. Ohne `/D=` gilt der Standardordner.
+- MSI: `msiexec /i TALVIX-0.1.0.msi /qn` als Administrator.
+
+Getestet ist die stille Installation der EXE mit `/currentuser`. `/allusers` und die MSI sind gebaut, aber nicht erprobt.
+
+## Verbindung einrichten
+
+1. App starten, im Anmeldefenster „Verbindungen“ öffnen.
+2. Name, Server-URL und Standard-Mandant eintragen, „System hinzufügen“.
+   - Server auf demselben Rechner: `http://localhost:8080`
+   - Server im Netz: `https://erp.firma.de`
+3. „Ping“ prüft, ob der Server antwortet. „Anmelden“ wählt das System aus.
+
+**Entfernte Server brauchen HTTPS.** Die App erlaubt unverschlüsseltes `http` nur zu `localhost` und `127.0.0.1`.
+
+Für viele Arbeitsplätze: Liste einmal anlegen, mit „Export JSON“ speichern und auf den anderen mit „Importieren …“ laden.
+Passwörter enthält die Liste nicht.
+
+## TLS und Domain
+
+Nur mit Docker (Weg A). Voraussetzungen: Der Name, zum Beispiel `erp.firma.de`, zeigt im DNS auf den Server, und die
+Ports 80 und 443 sind aus dem Internet erreichbar.
+
+```powershell
+server\scripts\docker-install.ps1 -Domain erp.firma.de
+```
+```sh
+bash server/scripts/docker-install.sh --domain erp.firma.de
+```
+
+Das startet zusätzlich den Proxy Caddy, der das Zertifikat selbst holt und erneuert. Das Skript erzeugt außerdem
+`TALVIX_METRICS_TOKEN`, weil `/metrics` sonst öffentlich lesbar wäre, und setzt `TALVIX_TRUSTED_PROXIES`.
+
+- Kontrolle: `https://erp.firma.de/readyz` zeigt `{"status":"ready"}`.
+- Kommt kein Zertifikat: `docker compose -f server/docker-compose.yml --profile tls logs proxy`.
+- Port 8080 bleibt nur auf dem Server selbst erreichbar.
+- Rein interne Namen ohne öffentliches DNS bekommen so kein Zertifikat. Dann einen eigenen Proxy mit eigenem
+  Zertifikat vor `http://127.0.0.1:8080` setzen, ebenso bei Weg B. Er muss auch WebSocket (`/ws`) weiterleiten.
+
+## Erste Anmeldung
+
+1. In der App das System wählen. Mandant ist `DEMO`, Benutzer `admin`, solange `server/.env` nichts anderes sagt.
+2. Passwort aus `server/.env` kopieren, Eintrag `TALVIX_BOOTSTRAP_PASSWORD`.
+
+### Passwort wechseln
+
+Das eigene Passwort lässt sich in TALVIX derzeit nicht ändern, nur ein anderer Verwalter kann es zurücksetzen. Deshalb:
+
+1. Als `admin` die Transaktion `SU01` starten und einen persönlichen Verwalter mit der Rolle `FULL_ACCESS` anlegen.
+2. Abmelden und mit dem neuen Benutzer anmelden.
+3. In `SU01` den Benutzer `admin` öffnen und „Passwort zurücksetzen“ oder „Sperren“ wählen.
+
+Danach gilt der Wert in `server/.env` nicht mehr. Erneutes Ausführen der Installation ändert ein vorhandenes Passwort
+nicht. Einzelheiten zu `SU01`: [transactions/benutzer.md](transactions/benutzer.md).
+
+## Update
+
+1. Backup erstellen (nächster Abschnitt).
+2. Die Dateien im Projektordner durch den neuen Stand ersetzen. `server/.env` behalten.
+3. Weg A: Installationsskript erneut ausführen. Es baut neu, startet neu, passt die Datenbank an und ergänzt Rechte
+   für neue Transaktionen.
+4. Weg B: den Prozess `talvix-server` beenden, dann `server\scripts\install.ps1 -NoDocker` bzw.
+   `bash server/scripts/install.sh --no-docker` erneut ausführen. Wirkung wie bei Weg A.
+5. Desktop-App: neue Setup-Datei über die alte installieren. Automatische Updates sind nicht eingerichtet.
+
+Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5](RUNBOOK.md#4-deployment).
+
+## Backup und Wiederherstellung
+
+| | Windows | Linux/macOS |
+|---|---|---|
+| Backup | `server\scripts\backup.ps1` | `bash server/scripts/backup.sh` |
+| Wiederherstellen | `server\scripts\restore.ps1 backups\talvix-….dump` | `bash server/scripts/restore.sh backups/talvix-….dump` |
+
+- Das Backup landet in `backups/`. Es enthält Passwort-Hashes, also geschützt aufbewahren, am besten auf einem anderen
+  Rechner. `server/.env` ist nicht enthalten und muss getrennt gesichert werden.
+- Bei Docker müssen die Container laufen.
+- Weg B: In `server/.env` zusätzlich `TALVIX_DB_ADMIN_DSN` mit einer Rolle setzen, die alle Mandanten lesen darf, zum
+  Beispiel `postgres`.
+- Die Wiederherstellung überschreibt die Datenbank nach Rückfrage. Bei Docker stoppt und startet das Skript den Server
+  selbst, bei Weg B vorher selbst stoppen. Scheitert sie, bleibt die Datenbank unverändert.
+
+## Deinstallation
+
+**Server (Docker):**
+
+| Windows | Linux/macOS | Wirkung |
+|---|---|---|
+| `server\scripts\uninstall-docker.ps1` | `bash server/scripts/uninstall-docker.sh` | entfernt Container und Server-Image, **Daten bleiben** |
+| `… -DeleteData` | `… --delete-data` | löscht zusätzlich Datenbank und Zertifikate **endgültig**, nach Eingabe des Volume-Namens |
+
+`server/.env` bleibt in beiden Fällen liegen.
+
+**Server (ohne Docker):** Prozess `talvix-server` beenden, dann als PostgreSQL-Verwalter `DROP DATABASE talvix;` und
+`DROP ROLE talvix;` (löscht alle Daten).
+
+**Desktop-App:** Windows-Einstellungen, „Apps“, „TALVIX ERP“, „Deinstallieren“. Still:
+`& "<Zielordner>\Uninstall TALVIX ERP.exe" /S /currentuser`. Verbindungsliste und gespeicherte Passwörter bleiben in
+`%APPDATA%\talvix-client`. Diesen Ordner bei Bedarf selbst löschen.
+
+## Fehlerhilfe
+
+| Meldung oder Symptom | Vorgehen |
+|---|---|
+| Docker-Dienst antwortet nicht | Docker Desktop starten; Linux: `sudo systemctl start docker` |
+| Docker läuft im Modus für Windows-Container | Rechtsklick auf das Docker-Symbol, „Switch to Linux containers“ |
+| Port … ist belegt | Vorschlag in der Meldung befolgen. Verursacher unter Windows: `Get-NetTCPConnection -LocalPort 8080 -State Listen` |
+| Volume enthält schon eine Datenbank, `POSTGRES_PASSWORD` fehlt | Früheres Passwort in `server/.env` eintragen |
+| Rolle talvix ist Superuser | Alter Datenbestand: [RUNBOOK, Abschnitt 3](RUNBOOK.md#3-datenbankrolle) |
+| Server nach … s nicht bereit | Ausgegebene Servermeldungen lesen, dann [RUNBOOK, Abschnitt 2](RUNBOOK.md#2-fehlerbilder) |
+| App erreicht den Server im Netz nicht | HTTPS nötig, siehe [TLS und Domain](#tls-und-domain); Firewall für Port 443 prüfen |
+| Anmeldung meldet `RATE_LIMITED` | Eine Minute warten; hinter einem Proxy `TALVIX_TRUSTED_PROXIES` prüfen |
+| Weißes Fenster in der App | [RUNBOOK, Abschnitt 6](RUNBOOK.md#6-desktop-app) |

@@ -1,0 +1,82 @@
+package txn
+
+import "strings"
+
+// CatalogEntry beschreibt eine Transaktion für Menü und Command Bar.
+type CatalogEntry struct {
+	Code  string // registrierter Code; Berechtigungen und Sperren laufen immer darauf
+	Own   string // eigener Code nach dem Schema aus docs/GAPS.md G-21 (DOMÄNE.OBJEKT.LFD)
+	Title string
+	Group string
+}
+
+// catalog ist die einzige Stelle mit der Zuordnung der Codes. Einträge ohne
+// registriertes Programm erscheinen nicht. MM.PUR.001 ist in Seeds und bootstrap
+// als eigenständiger Code vergeben, deshalb beginnen Bestellungen bei 010.
+var catalog = []CatalogEntry{
+	{"ME21N", "MM.PUR.010", "Bestellung anlegen", "Einkauf"},
+	{"ME22N", "MM.PUR.020", "Bestellung ändern", "Einkauf"},
+	{"ME23N", "MM.PUR.030", "Bestellung anzeigen", "Einkauf"},
+	{"MM01", "MM.MAT.010", "Material anlegen", "Material"},
+	{"MM02", "MM.MAT.020", "Material ändern", "Material"},
+	{"MM03", "MM.MAT.030", "Material anzeigen", "Material"},
+	{"MIGO", "MM.BEW.010", "Wareneingang", "Bestand"},
+	{"MMBE", "MM.BST.010", "Bestandsübersicht", "Bestand"},
+	{"MB51", "MM.BEW.020", "Materialbewegungen", "Bestand"},
+	{"VA01", "SD.AUF.010", "Kundenauftrag anlegen", "Vertrieb"},
+	{"VA02", "SD.AUF.020", "Kundenauftrag ändern", "Vertrieb"},
+	{"VA03", "SD.AUF.030", "Kundenauftrag anzeigen", "Vertrieb"},
+	{"VL01N", "SD.LIE.010", "Warenausgang", "Vertrieb"},
+	{"VF01", "SD.FAK.010", "Faktura", "Vertrieb"},
+	{"FB50", "FI.BEL.010", "Sachkontenbeleg erfassen", "Buchhaltung"},
+	{"FBL3N", "FI.KTO.010", "Kontensalden", "Buchhaltung"},
+	{"MIRO", "FI.REC.010", "Eingangsrechnung", "Buchhaltung"},
+	{"SU01", "SY.BEN.010", "Benutzer pflegen", "Verwaltung"},
+}
+
+func lookup(code string) (CatalogEntry, bool) {
+	for _, e := range catalog {
+		if e.Code == code || e.Own == code {
+			return e, true
+		}
+	}
+	return CatalogEntry{}, false
+}
+
+// Catalog liefert die Einträge aller registrierten Programme in Menüreihenfolge.
+func (r *Registry) Catalog() []CatalogEntry {
+	var out []CatalogEntry
+	for _, e := range catalog {
+		if r.Has(e.Code) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// Resolve übersetzt einen eingegebenen Code in den registrierten. Mit ownOnly
+// gelten die vertrauten Kürzel als unbekannt (ok = false). Codes außerhalb von
+// Katalog und Registry bleiben unverändert.
+func (r *Registry) Resolve(code string, ownOnly bool) (resolved string, ok bool) {
+	e, found := lookup(code)
+	if ownOnly && code != e.Own && (found || r.Has(code)) {
+		return "", false
+	}
+	if found {
+		return e.Code, true
+	}
+	return code, true
+}
+
+// WithOwnID liefert die Maske mit eigenem Code in der Masken-ID (MM02.1 →
+// MM.MAT.020.1). Das Original bleibt unverändert, es gehört dem Programm.
+func (s *Screen) WithOwnID() *Screen {
+	code, rest, _ := strings.Cut(s.ID, ".")
+	e, found := lookup(code)
+	if !found {
+		return s
+	}
+	view := *s
+	view.ID = e.Own + "." + rest
+	return &view
+}

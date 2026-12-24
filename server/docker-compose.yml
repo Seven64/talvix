@@ -1,0 +1,103 @@
+# Dev-Stack: Server + PostgreSQL + Redis (Phase 1)
+# Start: docker compose up --build
+# Installation mit eigenen Secrets: server/scripts/docker-install.sh bzw. server\scripts\docker-install.ps1
+#   danach immer: docker compose --env-file server/.env …
+# ACHTUNG: Die Standardpasswörter sind nur für lokale Entwicklung. Alle Ports
+# sind deshalb nur auf diesem Rechner erreichbar; nach außen führt der
+# TLS-Proxy (--profile tls) oder bewusst TALVIX_BIND=0.0.0.0.
+name: talvix
+services:
+  server:
+    build:
+      context: .
+    restart: unless-stopped
+    ports:
+      - "${TALVIX_BIND:-127.0.0.1}:${TALVIX_PORT:-8080}:8080"
+    environment:
+      TALVIX_DB_DSN: postgres://talvix:${POSTGRES_PASSWORD:-talvix}@postgres:5432/talvix?sslmode=disable
+      TALVIX_REDIS_ADDR: redis:6379
+      TALVIX_LOG_LEVEL: ${TALVIX_LOG_LEVEL:-info}
+      TALVIX_MIGRATIONS_DIR: /app/db/migrations
+      # Leer = Standardwert des Servers
+      TALVIX_SESSION_TTL: ${TALVIX_SESSION_TTL:-}
+      TALVIX_BCRYPT_COST: ${TALVIX_BCRYPT_COST:-}
+      TALVIX_PASSWORD_MIN_LENGTH: ${TALVIX_PASSWORD_MIN_LENGTH:-}
+      TALVIX_RATE_LIMIT_PER_MINUTE: ${TALVIX_RATE_LIMIT_PER_MINUTE:-}
+      # false = nur eigene Aktionscodes, ohne vertraute Kürzel (docs/GAPS.md G-21)
+      TALVIX_FAMILIAR_CODES: ${TALVIX_FAMILIAR_CODES:-true}
+      TALVIX_MFA_SECRET: ${TALVIX_MFA_SECRET:-}
+      TALVIX_METRICS_TOKEN: ${TALVIX_METRICS_TOKEN:-}
+      # Start verweigern, wenn die DB-Rolle die Mandantentrennung (RLS) umgeht
+      TALVIX_REQUIRE_RLS: "true"
+      TALVIX_ALLOWED_ORIGINS: ${TALVIX_ALLOWED_ORIGINS:-}
+      # Mit --profile tls das Compose-Netz eintragen (z. B. 172.16.0.0/12),
+      # sonst zählt das Rate-Limit alle Clients als eine Adresse.
+      TALVIX_TRUSTED_PROXIES: ${TALVIX_TRUSTED_PROXIES:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/server", "healthcheck"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      # Superuser nur für Verwaltung/Backup. Der Server nutzt die Rolle talvix
+      # (kein Superuser), die init-app-role.sql beim ersten Start anlegt.
+      # Bestehende Volumes: siehe docs/RUNBOOK.md, Abschnitt Datenbankrolle.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-talvix}
+      TALVIX_DB_PASSWORD: ${POSTGRES_PASSWORD:-talvix}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TALVIX_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-app-role.sql:/docker-entrypoint-initdb.d/10-app-role.sql:ro
+    healthcheck:
+      # -h: Während der Ersteinrichtung lauscht PostgreSQL nur auf dem Unix-Socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U talvix -d talvix"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TALVIX_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+
+  # Optionaler Reverse-Proxy mit automatischem TLS (Let's Encrypt):
+  #   TALVIX_DOMAIN=erp.example.com docker compose --profile tls up -d
+  proxy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    environment:
+      TALVIX_DOMAIN: ${TALVIX_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - server
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

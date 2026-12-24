@@ -1,0 +1,60 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/talvix/server
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  host: talvix.example.local
+  # Ohne TLS gehen Passwörter und Session-Token im Klartext durchs Netz.
+  tls: false
+  tlsSecretName: talvix-tls
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532  # nonroot im distroless-Image
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+env:
+  TALVIX_LOG_LEVEL: info
+  TALVIX_REQUIRE_RLS: "true"
+  # Pod-Netz des Ingress-Controllers, sonst zählt das Rate-Limit alle Clients als eine Adresse
+  TALVIX_TRUSTED_PROXIES: ""
+
+secrets:
+  # Name eines vorhandenen Secrets mit TALVIX_DB_DSN (Rolle ohne
+  # SUPERUSER/BYPASSRLS) und TALVIX_MFA_SECRET (Pflicht bei mehr als einer
+  # Instanz), optional TALVIX_OIDC_*, TALVIX_LDAP_*, TALVIX_CONN_*
+  existingSecret: talvix-secrets

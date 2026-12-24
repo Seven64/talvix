@@ -1,0 +1,123 @@
+// Package logistics verbindet Bestellung und Kundenauftrag mit Bestand und
+// Buchhaltung: Wareneingang (MIGO), Eingangsrechnung (MIRO), Warenausgang (VL01N),
+// Faktura (VF01), Bestandsübersicht (MMBE) und Materialbewegungen (MB51).
+// Regeln zu Bewertung und Rundung: docs/transactions/logistik.md.
+package logistics
+
+import (
+	"math/big"
+	"time"
+
+	"github.com/talvix/server/internal/modules/finance"
+	"github.com/talvix/server/internal/modules/flow"
+	"github.com/talvix/server/internal/txn"
+)
+
+const (
+	maxAmount   = 99_999_999_999_999  // Cent, wie txn.Amount
+	maxQuantity = 999_999_999_999_999 // numeric(15,3)
+	maxHits     = 100
+	maxList     = 500
+)
+
+// side ist die Auftragsseite einer Kette. SQL-Bezeichner stammen nur aus den festen Werten unten.
+type side struct {
+	table, itemTable, partnerCol string // Auftrag
+	orderCol, itemCol            string // Verweise in Bewegung und Rechnung
+	name, partnerName            string
+}
+
+var (
+	purchase = side{"purchase_order", "purchase_order_item", "supplier_id", "purchase_order_id", "purchase_item_id", "Bestellung", "Lieferant"}
+	sales    = side{"sales_order", "sales_order_item", "customer_id", "sales_order_id", "sales_item_id", "Kundenauftrag", "Kunde"}
+)
+
+// kind ist eine Vorgangsart mit eigener Transaktion.
+type kind struct {
+	side
+	code    string
+	flow    flow.Kind
+	db      string // Wert der Spalte kind
+	invoice bool   // sonst Warenbewegung
+	first   int64
+	tax     string // Art der Steuerkennzeichen, nur Rechnungen
+	taxCode string // Vorgabe
+}
+
+var (
+	goodsReceipt    = kind{side: purchase, code: "MIGO", flow: flow.GoodsReceipt, db: "RECEIPT", first: 5000000001}
+	supplierInvoice = kind{side: purchase, code: "MIRO", flow: flow.SupplierInvoice, db: "SUPPLIER", invoice: true, first: 5100000001, tax: finance.InputTax, taxCode: "V19"}
+	goodsIssue      = kind{side: sales, code: "VL01N", flow: flow.GoodsIssue, db: "ISSUE", first: 4900000001}
+	customerInvoice = kind{side: sales, code: "VF01", flow: flow.CustomerInvoice, db: "CUSTOMER", invoice: true, first: 9000000001, tax: finance.OutputTax, taxCode: "A19"}
+
+	kinds = []*kind{&goodsReceipt, &supplierInvoice, &goodsIssue, &customerInvoice}
+)
+
+func (k *kind) receipt() bool { return k.db == "RECEIPT" }
+func (k *kind) buying() bool  { return k.db == "SUPPLIER" }
+
+func init() {
+	for _, k := range kinds {
+		flow.SetViewer(k.flow, func(c *txn.Ctx, number string) (*txn.Screen, error) {
+			d, err := loadDoc(c, k, number)
+			if err != nil {
+				return nil, err
+			}
+			return docScreen(d), nil
+		})
+	}
+}
+
+// Register meldet die Transaktionen des Moduls an.
+func Register(r *txn.Registry) {
+	for _, k := range kinds {
+		r.Program(k.code, func() txn.Program { return &program{k: k} })
+	}
+	r.Program("MMBE", func() txn.Program { return stockOverview{} })
+	r.Program("MB51", func() txn.Program { return &movementList{} })
+}
+
+// share = total · part / whole, kaufmännisch gerundet; alle Werte nicht negativ, whole > 0.
+func share(total, part, whole int64) int64 {
+	p := new(big.Int).Mul(big.NewInt(total), big.NewInt(part))
+	p.Add(p.Lsh(p, 1), big.NewInt(whole)).Quo(p, new(big.Int).Lsh(big.NewInt(whole), 1))
+	return p.Int64()
+}
+
+func today() time.Time {
+	y, m, d := time.Now().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+func money(v int64) string { return txn.FormatDecimal(v, 2) }
+func qty(v int64) string   { return txn.FormatDecimal(v, 3) }
+
+func show(name, label, typ, value string) txn.Field {
+	return txn.Field{Name: name, Label: label, Type: typ, ReadOnly: true, Value: value}
+}
+
+func charCol(field, header string, width int) txn.Column {
+	return txn.Column{Field: field, Header: header, Type: txn.Char, Width: width}
+}
+
+func decCol(field, header string) txn.Column {
+	return txn.Column{Field: field, Header: header, Type: txn.Dec, Width: 115, Align: "right"}
+}
+
+// inputCol ist eine editierbare Zahlenspalte.
+func inputCol(field, header string, decimals int) txn.Column {
+	c := decCol(field, header)
+	c.Editable, c.Length, c.Decimals = true, 20, decimals
+	return c
+}
+
+func parseDate(in txn.Input, field, label string) (time.Time, error) {
+	if err := txn.Required(field, label, in.Get(field)); err != nil {
+		return time.Time{}, err
+	}
+	d, err := txn.ParseDate(label, in.Get(field))
+	if err != nil {
+		return d, txn.FieldErrorf(field, "%s", err)
+	}
+	return d, nil
+}

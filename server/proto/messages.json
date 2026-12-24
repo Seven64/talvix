@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://talvix.example.com/proto/messages.json",
+  "title": "TALVIX WebSocket Protocol Messages",
+  "description": "Single source of truth for WebSocket JSON protocol. Server (Go) and Client (TypeScript) generate types from this.",
+  "version": "0.1.0",
+  "definitions": {
+    "Envelope": {
+      "type": "object",
+      "required": ["id", "type", "channel", "op", "tenant", "ts"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid", "description": "Client-side correlation ID (required for requests)" },
+        "type": { "type": "string", "enum": ["request", "response", "event", "error"] },
+        "channel": { "type": "string", "enum": ["dialog", "batch", "spool", "message", "admin"] },
+        "op": { "type": "string", "description": "Operation name" },
+        "payload": { "type": "object", "description": "Typed payload per operation" },
+        "tenant": { "type": "string", "description": "Tenant name (server-validated)" },
+        "ts": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      }
+    },
+    "ErrorPayload": {
+      "type": "object",
+      "required": ["code", "message", "severity"],
+      "properties": {
+        "code": { "type": "string", "description": "Error code class (AUTHN_*, AUTHZ_*, VALIDATION_*, LOCK_*, TENANT_*, TXN_*, BUSY, RATE_LIMITED, INTERNAL)" },
+        "message": { "type": "string" },
+        "severity": { "type": "string", "enum": ["error", "warning", "info"] },
+        "details": { "type": "object" }
+      }
+    },
+    "AuthLoginRequest": {
+      "type": "object",
+      "required": ["tenant", "username", "password"],
+      "properties": {
+        "tenant": { "type": "string" },
+        "username": { "type": "string" },
+        "password": { "type": "string" },
+        "mfa_code": { "type": "string" }
+      }
+    },
+    "AuthLoginResponse": {
+      "type": "object",
+      "required": ["token", "session_id", "user_id", "tenant_id"],
+      "properties": {
+        "token": { "type": "string" },
+        "session_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "string", "format": "uuid" },
+        "tenant_id": { "type": "string", "format": "uuid" },
+        "expires_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "TxnStartRequest": {
+      "type": "object",
+      "required": ["action_code"],
+      "properties": {
+        "action_code": { "type": "string", "pattern": "^[A-Z]{2,}\\.[A-Z]{3,}\\.[0-9]{3}$", "description": "Action code format: DOMÄNE.OBJEKT.NR (e.g., MM.MAT.001)" },
+        "params": { "type": "object", "description": "Optional start parameters" }
+      }
+    },
+    "TxnStartResponse": {
+      "type": "object",
+      "required": ["txn_id", "screen"],
+      "properties": {
+        "txn_id": { "type": "string", "format": "uuid" },
+        "screen": { "$ref": "#/definitions/ScreenModel" }
+      }
+    },
+    "ScreenModel": {
+      "type": "object",
+      "required": ["screen_id", "title", "fields", "table_controls", "gui_status", "messages"],
+      "properties": {
+        "screen_id": { "type": "string" },
+        "title": { "type": "string" },
+        "fields": { "type": "array", "items": { "$ref": "#/definitions/ScreenField" } },
+        "table_controls": { "type": "array", "items": { "$ref": "#/definitions/TableControl" } },
+        "gui_status": { "$ref": "#/definitions/GuiStatus" },
+        "messages": { "type": "array", "items": { "$ref": "#/definitions/Message" } }
+      }
+    },
+    "ScreenField": {
+      "type": "object",
+      "required": ["name", "label", "type"],
+      "properties": {
+        "name": { "type": "string" },
+        "label": { "type": "string" },
+        "type": { "type": "string", "enum": ["CHAR", "NUMC", "DEC", "DATS", "TIMS", "CLNT", "LANG", "CUKY", "UNIT", "RAW", "LCHR", "INT1", "INT2", "INT4", "INT8", "FLTP", "DF16_DEC", "DF34_DEC", "DF34_RAW", "PREC", "ACCP", "STRING", "XSTRING", "GEOM_EWKB", "JSON", "UUID"] },
+        "length": { "type": "integer" },
+        "decimals": { "type": "integer" },
+        "required": { "type": "boolean", "default": false },
+        "readonly": { "type": "boolean", "default": false },
+        "value": { "type": ["string", "number", "boolean", "null"] },
+        "value_help": { "type": "string" }
+      }
+    },
+    "TableControl": {
+      "type": "object",
+      "required": ["name", "columns", "rows"],
+      "properties": {
+        "name": { "type": "string" },
+        "title": { "type": "string" },
+        "columns": { "type": "array", "items": { "$ref": "#/definitions/TableColumn" } },
+        "rows": { "type": "array", "items": { "type": "array", "items": {} } },
+        "selection_mode": { "type": "string", "enum": ["none", "single", "multiple"], "default": "single" },
+        "toolbar": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "TableColumn": {
+      "type": "object",
+      "required": ["field", "header", "type"],
+      "properties": {
+        "decimals": { "type": "integer" },
+        "field": { "type": "string" },
+        "header": { "type": "string" },
+        "type": { "type": "string" },
+        "width": { "type": "integer" },
+        "align": { "type": "string", "enum": ["left", "center", "right"], "default": "left" },
+        "sortable": { "type": "boolean", "default": true },
+        "filterable": { "type": "boolean", "default": true },
+        "summable": { "type": "boolean", "default": false }
+      }
+    },
+    "GuiStatus": {
+      "type": "object",
+      "required": ["functions"],
+      "properties": {
+        "functions": { "type": "array", "items": { "$ref": "#/definitions/GuiFunction" } },
+        "title": { "type": "string" }
+      }
+    },
+    "GuiFunction": {
+      "type": "object",
+      "required": ["code", "text", "icon", "enabled"],
+      "properties": {
+        "code": { "type": "string" },
+        "text": { "type": "string" },
+        "icon": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "type": { "type": "string", "enum": ["normal", "critical", "recommended"], "default": "normal" }
+      }
+    },
+    "Message": {
+      "type": "object",
+      "required": ["type", "text"],
+      "properties": {
+        "type": { "type": "string", "enum": ["E", "W", "I", "S", "A", "X"], "description": "E=Error, W=Warning, I=Info, S=Success, A=Abort, X=Exit" },
+        "id": { "type": "string" },
+        "number": { "type": "string" },
+        "v1": { "type": "string" },
+        "v2": { "type": "string" },
+        "v3": { "type": "string" },
+        "v4": { "type": "string" }
+      }
+    },
+    "ScreenInputRequest": {
+      "type": "object",
+      "required": ["txn_id", "ok_code", "field_values"],
+      "properties": {
+        "txn_id": { "type": "string", "format": "uuid" },
+        "ok_code": { "type": "string", "description": "OK code from GUI status (e.g., ENTER, BACK, SAVE, F3, F12)" },
+        "field_values": { "type": "object", "description": "Field name -> value map" },
+        "table_control_data": { "type": "object", "description": "Table control name -> all rows of the editable table, cells in column order" },
+        "pick": { "type": "object", "description": "Row opened with ok_code PICK, index in server order", "properties": { "table": { "type": "string" }, "row": { "type": "integer" } } }
+      }
+    },
+    "ValueHelpRequest": {
+      "type": "object",
+      "required": ["txn_id", "name", "query"],
+      "properties": {
+        "txn_id": { "type": "string", "format": "uuid" },
+        "name": { "type": "string", "description": "value_help of a field or column of the current screen" },
+        "query": { "type": "string" }
+      }
+    },
+    "ValueHelpResponse": {
+      "type": "object",
+      "required": ["values"],
+      "properties": {
+        "values": { "type": "array", "items": { "type": "object", "properties": { "value": { "type": "string" }, "text": { "type": "string" } } } }
+      }
+    },
+    "ScreenInputResponse": {
+      "type": "object",
+      "required": ["screen"],
+      "properties": {
+        "screen": { "$ref": "#/definitions/ScreenModel" },
+        "navigate": { "type": "object", "properties": { "action": { "type": "string", "enum": ["stay", "back", "forward", "close", "new_txn"] }, "target": { "type": "string" } } }
+      }
+    },
+    "ScreenDeltaEvent": {
+      "type": "object",
+      "required": ["txn_id", "field_updates"],
+      "properties": {
+        "txn_id": { "type": "string", "format": "uuid" },
+        "field_updates": { "type": "object", "description": "Field name -> new value" },
+        "messages": { "type": "array", "items": { "$ref": "#/definitions/Message" } }
+      }
+    },
+    "ListRenderRequest": {
+      "type": "object",
+      "required": ["list_id", "layout"],
+      "properties": {
+        "list_id": { "type": "string" },
+        "layout": { "type": "string" },
+        "variant": { "type": "string" },
+        "filters": { "type": "object" },
+        "sort": { "type": "array", "items": { "type": "object", "properties": { "field": { "type": "string" }, "direction": { "type": "string", "enum": ["asc", "desc"] } } } },
+        "page": { "type": "integer", "default": 1 },
+        "page_size": { "type": "integer", "default": 100 }
+      }
+    },
+    "ListRenderResponse": {
+      "type": "object",
+      "required": ["columns", "rows", "total_count"],
+      "properties": {
+        "columns": { "type": "array", "items": { "$ref": "#/definitions/TableColumn" } },
+        "rows": { "type": "array", "items": { "type": "array", "items": {} } },
+        "total_count": { "type": "integer" },
+        "layout": { "type": "string" },
+        "sums": { "type": "object" }
+      }
+    },
+    "ListActionRequest": {
+      "type": "object",
+      "required": ["list_id", "action"],
+      "properties": {
+        "list_id": { "type": "string" },
+        "action": { "type": "string", "enum": ["sort", "filter", "sum", "export", "layout_save", "layout_load"] },
+        "params": { "type": "object" }
+      }
+    },
+    "MsgShowEvent": {
+      "type": "object",
+      "required": ["message"],
+      "properties": {
+        "message": { "$ref": "#/definitions/Message" }
+      }
+    },
+    "SessionResumeRequest": {
+      "type": "object",
+      "required": ["session_id"],
+      "properties": {
+        "session_id": { "type": "string", "format": "uuid" }
+      }
+    },
+    "SessionResumeResponse": {
+      "type": "object",
+      "required": ["txn_id", "screen"],
+      "properties": {
+        "txn_id": { "type": "string", "format": "uuid" },
+        "screen": { "$ref": "#/definitions/ScreenModel" }
+      }
+    },
+    "AdminCreateUserRequest": {
+      "type": "object",
+      "required": ["username", "password", "roles"],
+      "properties": {
+        "username": { "type": "string" },
+        "password": { "type": "string" },
+        "roles": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "AdminCreateUserResponse": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" }
+      }
+    },
+    "AdminLockUserRequest": {
+      "type": "object",
+      "required": ["user_id"],
+      "properties": {
+        "user_id": { "type": "string", "format": "uuid" },
+        "lock": { "type": "boolean", "default": true, "description": "false entsperrt; fehlt das Feld, wird gesperrt" }
+      }
+    },
+    "TxnCatalogResponse": {
+      "type": "object",
+      "required": ["items", "familiar"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "description": "Nur Transaktionen, die der Benutzer ausführen darf, in Menüreihenfolge",
+          "items": {
+            "type": "object",
+            "required": ["code", "alias", "title", "group"],
+            "properties": {
+              "code": { "type": "string", "description": "Anzuzeigender Code" },
+              "alias": { "type": "string", "description": "Zweiter startbarer Code; leer, wenn familiar=false" },
+              "title": { "type": "string" },
+              "group": { "type": "string" }
+            }
+          }
+        },
+        "familiar": { "type": "boolean", "description": "false: nur eigene Codes sind startbar" }
+      }
+    },
+    "TxnEndRequest": {
+      "type": "object",
+      "required": ["txn_id"],
+      "properties": {
+        "txn_id": { "type": "string", "format": "uuid", "description": "Beendet die Transaktion und gibt ihre Sperre frei; idempotent" }
+      }
+    }
+  },
+  "operations": {
+    "auth.login": { "request": "AuthLoginRequest", "response": "AuthLoginResponse", "channel": "dialog" },
+    "auth.logout": { "request": {}, "response": {}, "channel": "dialog" },
+    "session.resume": { "request": "SessionResumeRequest", "response": "SessionResumeResponse", "channel": "dialog" },
+    "txn.start": { "request": "TxnStartRequest", "response": "TxnStartResponse", "channel": "dialog" },
+    "session.language": { "request": { "language": "de | en" }, "response": { "language": "de | en" }, "channel": "dialog" },
+    "txn.catalog": { "request": {}, "response": "TxnCatalogResponse", "channel": "dialog" },
+    "txn.end": { "request": "TxnEndRequest", "response": {}, "channel": "dialog" },
+    "screen.render": { "request": {}, "response": "ScreenModel", "channel": "dialog" },
+    "screen.input": { "request": "ScreenInputRequest", "response": "ScreenInputResponse", "channel": "dialog" },
+    "screen.delta": { "request": {}, "event": "ScreenDeltaEvent", "channel": "dialog" },
+    "valuehelp.query": { "request": "ValueHelpRequest", "response": "ValueHelpResponse", "channel": "dialog" },
+    "list.render": { "request": "ListRenderRequest", "response": "ListRenderResponse", "channel": "dialog" },
+    "list.action": { "request": "ListActionRequest", "response": {}, "channel": "dialog" },
+    "msg.show": { "event": "MsgShowEvent", "channel": "dialog" },
+    "admin.create_user": { "request": "AdminCreateUserRequest", "response": "AdminCreateUserResponse", "channel": "admin" },
+    "admin.lock_user": { "request": "AdminLockUserRequest", "response": {}, "channel": "admin" }
+  }
+}

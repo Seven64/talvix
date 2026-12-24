@@ -1,0 +1,78 @@
+/* Einzige Quelle für Farben, Schrift, Abstände und Bewegung. Regeln: /design.md
+   light-dark(hell, dunkel) folgt color-scheme: „system“ überlässt die Wahl dem Betriebssystem. */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+:root {
+  /* Flächen und Linien */
+  --bg: light-dark(#f5f5f4, #161616);
+  --surface: light-dark(#ffffff, #1d1d1d);
+  --sunken: light-dark(#ececeb, #292929);
+  --line: light-dark(#dededc, #363636);
+  --line-strong: light-dark(#8a8a86, #7a7a7a);
+  --scrim: light-dark(rgb(20 20 20 / 0.32), rgb(0 0 0 / 0.6));
+
+  /* Text */
+  --ink: light-dark(#1b1b1a, #ececea);
+  --ink-muted: light-dark(#5a5a57, #a8a8a4);
+
+  /* Bedeutung: nur für Meldungen S/W/E, Salden und zerstörende Aktionen */
+  --ok: light-dark(#1d6b3c, #7cc795);
+  --ok-soft: light-dark(#e6f1ea, #1d3325);
+  --warn: light-dark(#7a5200, #dcb25c);
+  --warn-soft: light-dark(#f7eed9, #3a2e14);
+  --error: light-dark(#a8201a, #f0938a);
+  --error-soft: light-dark(#f9e7e5, #43211f);
+
+  /* Schrift */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, Menlo, monospace;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 16px;
+  --text-xl: 24px;
+  --text-hero: 40px;
+
+  /* Raum und Form */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --control: 28px;
+  --radius: 6px;
+  --shadow: 0 8px 32px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
+
+  /* Bewegung: gedämpfte Feder, schwingt kaum über und setzt sich */
+  --settle: linear(0, 0.12 8%, 0.42 20%, 0.7 32%, 0.88 44%, 0.97 56%, 1.006 68%, 1.004 82%, 1);
+  --time: 320ms;
+  --time-fast: 120ms;
+
+  /* Ebenen */
+  --z-menu: 200;
+  --z-modal: 300;
+  --z-palette: 350;
+  --z-toast: 400;
+  --z-lock: 500;
+}
+
+/* System-Akzent: data-accent an <html> oder einem Teilbaum. Jede Farbe hält mindestens 4.5:1
+   als Text auf --bg, --surface, --sunken und --accent-soft sowie unter --on-accent. */
+:root, [data-accent="teal"] { --accent: light-dark(#0e7569, #2ab7a5); }
+[data-accent="blue"] { --accent: light-dark(#1f5fbf, #86b4f5); }
+[data-accent="orange"] { --accent: light-dark(#a0430f, #f09a6a); }
+[data-accent="graphite"] { --accent: light-dark(#454a49, #c4cac8); }
+:root, [data-accent] {
+  --on-accent: light-dark(#ffffff, #161616);
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, var(--ink));
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

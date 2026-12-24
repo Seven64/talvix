@@ -1,0 +1,103 @@
+# ---- Build output ----
+build/
+# Icons und Installer-Bausteine der Desktop-App gehören ins Repo
+!/client/build/
+dist/
+out/
+target/
+bin/
+*.class
+*.jar
+*.war
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# ---- Node / Electron ----
+node_modules/
+.pnpm-store/
+.npm/
+*.tsbuildinfo
+.vite/
+electron-builder/
+release/
+*.asar
+
+# ---- Go ----
+/server/bin/
+*.test
+coverage.out
+coverage.html
+*.prof
+
+# ---- Kotlin / JVM (reserve for future modules) ----
+.gradle/
+.kotlin/
+local.properties
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# ---- Local configuration & secrets (NEVER commit) ----
+.env
+.env.*
+!.env.example
+*.local.yml
+*.local.yaml
+secrets/
+**/application-local.yml
+**/application-local.yaml
+keystore/
+*.jks
+*.keystore
+*.p12
+
+# ---- Datenbank-Dumps (enthalten Passwort-Hashes und TOTP-Secrets) ----
+backups/
+backups_test/
+*.dump
+/server/import/
+# Lokales Hilfsskript mit Zugangsdaten
+/test_login.ps1
+
+# ---- Runtime data ----
+/var/
+/data/
+/logs/
+*.log
+spool/
+.diagnostics/
+
+# ---- Test & coverage artifacts ----
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# ---- Security / scan output ----
+sbom/
+*.sarif
+scan-results/
+
+# ---- OS noise ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Temp ----
+tmp/
+.temp/
+.cache/
+
+# Bildschirmfotos des Visual-Loops
+/artifacts/
+
+# Lokale Zugangsdaten, gehören nie ins Repository
+/zugangsdaten.md

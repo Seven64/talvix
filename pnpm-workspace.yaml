@@ -1,0 +1,18 @@
+packages:
+  - server
+  - client
+
+# Sicherheits-Overrides, weil electron-builder 26 und electron-updater 6 noch ältere
+# Bereiche verlangen (semver ~7.7, tar ^7.5). Entfernen, sobald sie selbst nachziehen.
+# semver 5.x/6.x ist von der Meldung nicht betroffen und bleibt unverändert.
+# node-gyp 12 nutzt die in tar 8 entfernte Stream-API, erst 13 passt zu tar 8.
+overrides:
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
+  'tar@<8.0.2': ^8.0.2
+  'node-gyp@<13': ^13.2.0
+
+# Postinstall-Skripte: electron-winstaller gehört zum Squirrel-Ziel, das hier nicht
+# gebaut wird (NSIS/MSI). electron selbst hat seit Version 42 kein Postinstall mehr;
+# das Binary holt client/scripts/setup-electron.ps1 oder der erste Start.
+allowBuilds:
+  electron-winstaller: false

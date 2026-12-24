@@ -1,0 +1,21 @@
+{
+  "Lieferant": "Supplier",
+  "Kunde": "Customer",
+  "Lieferant anlegen": "Create supplier",
+  "Kunde anlegen": "Create customer",
+  "%s (gesperrt)": "%s (blocked)",
+  "%s %s ist nicht vorhanden": "%s %s does not exist",
+  "%s %s ist gesperrt": "%s %s is blocked",
+  "Material %s ist nicht vorhanden": "Material %s does not exist",
+  "Material %s ist gesperrt": "Material %s is blocked",
+  "Name": "Name",
+  "Straße": "Street",
+  "Postleitzahl": "Postal code",
+  "Ort": "City",
+  "Land": "Country",
+  "E-Mail": "E-mail",
+  "Währung": "Currency",
+  "Sichern": "Save",
+  "Land: bitte das zweistellige Kürzel angeben, z. B. DE": "Country: please enter the two-letter code, e.g. DE",
+  "E-Mail ist ungültig": "E-mail address is invalid"
+}

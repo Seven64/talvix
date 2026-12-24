@@ -1,0 +1,214 @@
+// Spielt jeden Menüeintrag in der laufenden App durch (aufgerufen von e2e-electron.mjs).
+// Legt Daten an: nur gegen eine Testdatenbank verwenden.
+// on(gruppe): material, orders, finance, users, language — begrenzt den Lauf auf geänderte Abläufe.
+export async function menuTests({ js, until, press, insert, check, shot, on = () => true }) {
+  const q = JSON.stringify
+  const run = Date.now().toString(36).toUpperCase()
+  const idle = `!document.querySelector('.sap-commandrow [role=status]')`
+  const messages = () => js(`[...document.querySelectorAll('.sap-screen-scroll .sap-msg-row')].map((e) => e.innerText.replace(/\\s+/g, ' ')).join(' | ')`)
+  const field = (name) => js(`document.getElementById(${q('fld-' + name)})?.value`)
+  const need = async (what, expression) => {
+    if (!await until(`(${expression}) && ${idle}`)) throw new Error(`${what} (Meldungen: ${await messages()})`)
+  }
+
+  const setId = async (id, value) => {
+    await need(`Eingabe ${id} fehlt`, `!!document.getElementById(${q(id)})`)
+    await js(`(() => { const e = document.getElementById(${q(id)}); e.focus()
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, ${q(value)})
+      e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })) })()`)
+  }
+  const set = (name, value) => setId(`fld-${name}`, value)
+  const cell = (row, col, value, table = 'items') => setId(`cell-${table}-${row}-${col}`, value)
+  const fnSel = (code) => `.sap-fkeybar button[title$="(${code})"]`
+  const press1 = async (code) => {
+    await need(`Funktion ${code} fehlt`, `!!document.querySelector(${q(fnSel(code))})`)
+    await js(`document.querySelector(${q(fnSel(code))}).click()`)
+  }
+  const says = async (name, text) => {
+    const ok = await until(`${idle} && [...document.querySelectorAll('.sap-msg-row')].some((e) => e.innerText.includes(${q(text)}))`)
+    check(name, ok)
+    if (!ok) throw new Error(`${name}: erwartet „${text}“, Meldungen: ${await messages()}`)
+    return messages()
+  }
+  const screen = (id) => need(`Maske ${id} fehlt`, `document.querySelector('.sap-screen-title')?.innerText.includes(${q('· ' + id)})`)
+  const openRow = async (text) => {
+    const row = `[...document.querySelectorAll('.sap-table-pickable')].find((r) => r.innerText.includes(${q(text)}))`
+    await need(`Zeile ${text} fehlt`, `!!${row}`)
+    await js(`${row}.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`)
+  }
+  const enter = async (id) => { await js(`document.getElementById(${q(id)}).focus()`); await press('Enter', 13) }
+  // Über den Baum öffnen, nicht über das Befehlsfeld: geprüft wird der Menüeintrag.
+  const menu = async (code) => {
+    for (let i = 0; i < 5; i++) {
+      await js(`[...document.querySelectorAll('.sap-tree-folder')].filter((b) => b.getAttribute('aria-expanded') === 'false').forEach((b) => b.click())`)
+    }
+    const leaf = `[...document.querySelectorAll('.sap-tree-leaf')].find((b) => b.querySelector('.sap-tree-code').innerText === ${q(code)})`
+    await need(`Menüeintrag ${code} fehlt`, `!!${leaf}`)
+    await js(`${leaf}.click()`)
+    await need(`${code} startet nicht`, `document.querySelector('.sap-screen-title')?.innerText.includes(${q(code + ' ·')})`)
+  }
+  const close = async () => {
+    await press('F12', 123)
+    await need('F12 beendet nicht', `!document.querySelector('.sap-tab')`)
+  }
+
+  const material = `E2E-${run}`
+
+  // --- Material ---
+  if (on('material') || on('orders')) {
+    await menu('MM01')
+    await set('number', material); await set('description', 'Schraube'); await set('price', '12,50')
+    await press('F3', 114)
+    check('F3 fragt bei ungesicherten Eingaben nach', await until(`!!document.querySelector('[role=alertdialog]')`))
+    await js(`document.querySelector('[role=alertdialog] .sap-btn-primary').click()`)
+    await shot('MM01'); await press1('SAVE')
+    await says('MM01 legt Material an', `Material ${material} wurde angelegt`); await close()
+
+    await menu('MM02'); await set('number', material); await enter('fld-number'); await screen('MM02.2')
+    await set('description', 'Schraube M8'); await press1('SAVE')
+    await says('MM02 ändert Material', `Material ${material} wurde geändert`); await shot('MM02'); await close()
+
+    await menu('MM03'); await set('search', material.toLowerCase()); await press1('SEARCH'); await openRow(material); await screen('MM03.2')
+    check('MM03 zeigt Material schreibgeschützt', await field('description') === 'Schraube M8' && await js(`document.getElementById('fld-description').readOnly`))
+    await shot('MM03'); await press('F3', 114); await screen('MM03.1')
+    check('F3 führt zur Trefferliste zurück', await js(`!!document.querySelector('.sap-table-pickable')`)); await close()
+  }
+
+  // --- Bestellung und Kundenauftrag ---
+  if (on('orders')) {
+    for (const [create, change, display, name, partner] of [
+      ['ME21N', 'ME22N', 'ME23N', 'Bestellung', 'Lieferant'], ['VA01', 'VA02', 'VA03', 'Kundenauftrag', 'Kunde'],
+    ]) {
+      await menu(create); await press1('PARTNER_NEW')
+      await set('name', `${partner} ${run}`); await press1('SAVE')
+      await says(`${create} legt ${partner} an`, 'angelegt')
+      // Material über die Wertehilfe in der zweiten Zeile, die erste bleibt leer
+      await js(`document.getElementById('cell-items-1-1').focus()`); await press('F4', 115)
+      const search = `document.querySelector('[role=dialog] input')`
+      await need('Wertehilfe öffnet nicht', `!!${search}`)
+      await js(`(() => { const e = ${search}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${q(material)})
+        e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+      await need('Wertehilfe findet Material nicht', `document.querySelectorAll('[role=option]').length === 1`)
+      await shot(`${create}-Wertehilfe`)
+      await js(`document.querySelector('[role=option]').click()`)
+      await enter('cell-items-1-1')
+      await need(`${create}: Material wird nicht ergänzt`, `document.getElementById('cell-items-0-2')?.value === 'Schraube M8'`)
+      await press1('SAVE')
+      await says(`${create} verlangt eine Menge`, 'Menge ist Pflicht')
+      await cell(0, 3, '3'); await enter('cell-items-0-3')
+      await need(`${create}: Gesamtwert falsch`, `document.getElementById('fld-total')?.value === '37,50'`)
+      await shot(create); await press1('SAVE')
+      const number = /(\d+) angelegt, Gesamtwert 37,50/.exec(await says(`${create} legt ${name} an`, 'Gesamtwert 37,50 EUR'))?.[1]
+      await close()
+
+      await menu(change); await set('number', number); await enter('fld-number'); await screen(change === 'ME22N' ? 'PO.DOC' : 'SO.DOC')
+      await cell(0, 3, '4'); await press1('SAVE')
+      await says(`${change} ändert ${name}`, `${number} gesichert`)
+      check(`${change} rechnet neu`, await field('total') === '50,00'); await shot(change); await close()
+
+      await menu(display); await openRow(`${partner} ${run}`)
+      await need(`${display} zeigt den Beleg nicht`, `document.getElementById('fld-number')?.value === ${q(number)} && !!document.getElementById('fld-total')`)
+      check(`${display} zeigt ${name} schreibgeschützt`, await field('total') === '50,00' && !await js(`!!document.querySelector('.sap-table [data-value-input]') || !!document.querySelector(${q(fnSel('SAVE'))})`))
+      await shot(display); await close()
+
+      await menu(change); await set('number', number); await enter('fld-number'); await press1('STORNO'); await press1('STORNO_OK')
+      await says(`${change} storniert ${name}`, `${number} storniert`); await close()
+    }
+  }
+
+  // --- Buchhaltung ---
+  if (on('finance')) {
+    await menu('FB50')
+    if (await js(`!!document.querySelector(${q(fnSel('ACCOUNTS_INIT'))})`)) { await press1('ACCOUNTS_INIT'); await says('FB50 legt Startkontenplan an', 'Startkontenplan') }
+    await set('header_text', `Barabhebung ${run}`)
+    await cell(0, 1, '1010'); await cell(0, 3, '119,75'); await cell(1, 1, '1020'); await cell(1, 4, '100')
+    await press1('SAVE'); await says('FB50 verlangt Soll gleich Haben', 'nicht ausgeglichen')
+    await cell(1, 4, '119,75'); await enter('cell-items-1-4'); await says('FB50 prüft den Beleg', 'ausgeglichen, aber noch nicht gebucht')
+    await shot('FB50'); await press1('SAVE')
+    const doc = /Beleg (\d+)\/\d+ wurde gebucht/.exec(await says('FB50 bucht den Beleg', 'wurde gebucht'))?.[1]
+    await close()
+
+    await menu('FBL3N'); await press1('EXECUTE'); await shot('FBL3N'); await openRow('1010'); await screen('FBL3N.2'); await shot('FBL3N-Einzelposten')
+    await openRow(`Barabhebung ${run}`); await screen('FBL3N.3')
+    check('FBL3N zeigt den Beleg', await field('number') === doc)
+    await press1('REVERSE'); await screen('FBL3N.4'); await press1('SAVE')
+    await says('FBL3N storniert den Beleg', 'storniert'); await close()
+  }
+
+  // --- Benutzer ---
+  if (on('users')) {
+    const name = `e2e-${run.toLowerCase()}`
+    const secret = `Pw-${run}-${Math.random().toString(36).slice(2, 10)}`
+    await menu('SU01'); await press1('CREATE')
+    await set('username', name); await set('password', secret); await set('password_repeat', secret)
+    await cell(0, 0, 'X', 'roles'); await shot('SU01-Anlegen'); await press1('SAVE')
+    await says('SU01 legt Benutzer an', `Benutzer ${name} wurde angelegt`); await shot('SU01')
+    await press1('LOCK'); await says('SU01 sperrt', 'wurde gesperrt')
+    await press1('UNLOCK'); await says('SU01 entsperrt', 'wurde entsperrt')
+    await press1('ROLES'); await cell(0, 0, '', 'roles'); await press1('SAVE'); await says('SU01 ändert Rollen', 'wurden geändert')
+    await press1('RESET'); await set('password', secret + 'x'); await set('password_repeat', secret + 'x'); await press1('SAVE')
+    await says('SU01 setzt Passwort zurück', 'zurückgesetzt'); await close()
+  }
+
+  // --- Sprache: jede Maske offen umschalten, kein deutscher Text darf bleiben ---
+  if (on('language')) {
+    const german = `/[äöüÄÖÜß]|\\b(und|oder|nicht|ist|sind|wird|wurde|kein|keine|bitte|mit|für|von|bis|aus|zu|der|die|das|Beleg|Belege|Konto|Menge|Preis|Datum|Betrag|Kunde|Lieferant|Bestellung|Auftrag|Kundenauftrag|Bezeichnung|Notiz|Suche|Suchen|Anlegen|Anzeigen|Sichern|Abbrechen|Hilfe|Benutzer|Rolle|Rollen|Gesperrt|Aktiv|Summe|Saldo|Bestand|Einheit|Nummer|Referenz|Sprache|Bereit|Mandant|Weiter|Zeile|Zeilen|Position|Positionen|Ja|Nein|Offen|Auswahl)\\b/`
+    // Sichtbare Texte, Tooltips, Platzhalter und Auswahltexte; ohne Eingaben und Stammdaten in Zellen.
+    const leftovers = () => js(`(() => {
+      const out = new Set(), add = (v) => { v = (v ?? '').trim(); if (v && ${german}.test(v)) out.add(v.slice(0, 70)) }
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) { const e = walk.currentNode.parentElement
+        if (!e.closest('script,style,td,option') && e.checkVisibility()) add(walk.currentNode.data) }
+      for (const e of document.querySelectorAll('[title],[aria-label],[placeholder],option')) if (e.checkVisibility() || e.tagName === 'OPTION')
+        for (const v of [e.title, e.getAttribute('aria-label'), e.placeholder, e.tagName === 'OPTION' ? e.textContent : '']) add(v)
+      return [...out].filter((v) => !/^(Sprache: )?Deutsch$|: Deutsch$/.test(v)).join(' | ') })()`)
+    const language = async (to) => {
+      const button = `[...document.querySelectorAll('.sap-menubar button')].find((b) => b.innerText.trim() === 'System')`
+      await js(`${button}.click()`)
+      const item = `[...document.querySelectorAll('.sap-menu-dropdown button')].find((b) => b.innerText.includes(${q(to === 'en' ? 'English' : 'Deutsch')}))`
+      await need('Sprachwechsel fehlt im Menü', `!!${item}`)
+      await js(`${item}.click()`)
+      await need('Sprache wechselt nicht', `document.documentElement.lang === ${q(to)}`)
+    }
+    const title = () => js(`document.querySelector('.sap-screen-title')?.innerText`)
+    await js(`[...document.querySelectorAll('.sap-tree-folder')].filter((b) => b.getAttribute('aria-expanded') === 'false').forEach((b) => b.click())`)
+    const codes = [...new Set(await js(`[...document.querySelectorAll('.sap-tree-leaf .sap-tree-code')].map((e) => e.innerText)`))]
+    await language('en')
+    const start = await leftovers(); check(`Startseite ohne deutsche Texte${start && ': ' + start}`, !start); await shot('Start-EN'); await language('de')
+    for (const c of codes) {
+      await menu(c)
+      const before = await title()
+      await language('en')
+      const changed = await until(`document.querySelector('.sap-screen-title')?.innerText !== ${q(before)}`)
+      const rest = await leftovers()
+      check(`${c} wechselt offen auf Englisch${rest && ': ' + rest}`, changed && !rest)
+      if (['ME21N', 'FBL3N', 'MIGO', 'SU01'].includes(c)) await shot(`${c}-EN`)
+      await language('de')
+      check(`${c} wechselt zurück`, await until(`document.querySelector('.sap-screen-title')?.innerText === ${q(before)}`))
+      await close()
+    }
+
+    await menu('ME21N'); await language('en')
+    await js(`document.querySelector('input[data-date] + button').click()`)
+    check('Kalender ist englisch', await until(`/^(January|February|March|April|May|June|July|August|September|October|November|December) \\d{4}$/.test(document.querySelector('.sap-calendar strong')?.innerText)`))
+    await shot('Kalender-EN'); await press('Escape', 27)
+    check('Escape schließt den Kalender', await until(`!document.querySelector('.sap-calendar')`))
+    await language('de'); await close()
+
+    // Echte Tastatureingabe in Zahlenfelder; der Wert überlebt den Sprachwechsel.
+    await menu('MM01'); await set('description', 'Größe & Maß')
+    await js(`document.getElementById('fld-price').focus()`)
+    await new Promise((r) => setTimeout(r, 100)) // „0,00“ wird beim Fokus markiert
+    for (const text of ['a', '1', 'x', '2', ',', '-', '5']) await insert(text)
+    { const v = await field('price'); check(`Preis nimmt beim Tippen nur Zahlen an (${v})`, v === '12,5') }
+    await insert('EUR 7'); check('Einfügen wird bereinigt', await field('price') === '12,57')
+    await language('en')
+    await until(`document.querySelector('.sap-screen-title')?.innerText.includes('Create')`)
+    check('Eingaben überleben den Sprachwechsel', await field('price') === '12,57' && await field('description') === 'Größe & Maß')
+    await language('de'); await press('F12', 123)
+    const discard = `[...document.querySelectorAll('[role=alertdialog] button')].find((b) => b.innerText === 'Verwerfen')`
+    const asked = await until(`!!${discard}`); check('F12 fragt bei ungesicherten Eingaben nach', asked)
+    if (asked) await js(`${discard}.click()`)
+    await need('Verwerfen beendet nicht', `!document.querySelector('.sap-tab')`)
+  }
+}

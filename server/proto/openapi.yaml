@@ -1,0 +1,375 @@
+openapi: 3.1.0
+info:
+  title: TALVIX REST/OData API
+  version: 0.1.0
+  description: REST and OData interface for external systems. Generated from the same source as WebSocket protocol.
+servers:
+  - url: https://api.talvix.example.com/odata/v1
+    description: Production server
+  - url: http://localhost:8080/odata/v1
+    description: Development server
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      operationId: healthz
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+  /readyz:
+    get:
+      summary: Readiness check (DB connectivity)
+      operationId: readyz
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ready]
+        '503':
+          description: Not ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/login:
+    post:
+      summary: User login with tenant
+      operationId: authLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthLoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthLoginResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/verify:
+    get:
+      summary: Verify session token (client restore after restart)
+      operationId: authVerify
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Session valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user_id:
+                    type: string
+                    format: uuid
+                  tenant_id:
+                    type: string
+                    format: uuid
+                  valid:
+                    type: boolean
+        '401':
+          description: Invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/logout:
+    post:
+      summary: Logout (invalidate session)
+      operationId: authLogout
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [logged_out]
+        '401':
+          description: Invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users:
+    post:
+      summary: Create user (admin only)
+      operationId: adminCreateUser
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCreateUserRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCreateUserResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - missing USER.ADMIN.create permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{id}/lock:
+    post:
+      summary: Lock user (admin only)
+      operationId: adminLockUser
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLockUserRequest'
+      responses:
+        '200':
+          description: User locked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [locked]
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [type, code, message]
+      properties:
+        type:
+          type: string
+          enum: [error]
+        code:
+          type: string
+          description: Error code class (AUTHN_*, AUTHZ_*, VALIDATION_*, LOCK_*, TENANT_*, TXN_*, BUSY, RATE_LIMITED, INTERNAL)
+        message:
+          type: string
+        severity:
+          type: string
+          enum: [error, warning, info]
+        details:
+          type: object
+    AuthLoginRequest:
+      type: object
+      required: [tenant, username, password]
+      properties:
+        tenant:
+          type: string
+          description: Tenant name
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+        mfa_code:
+          type: string
+    AuthLoginResponse:
+      type: object
+      required: [token, session_id, user_id, tenant_id]
+      properties:
+        token:
+          type: string
+          description: Session token (Bearer)
+        session_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+    AdminCreateUserRequest:
+      type: object
+      required: [username, password, roles]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+        roles:
+          type: array
+          items:
+            type: string
+    AdminCreateUserResponse:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+    AdminLockUserRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+    Tenant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, locked, deleted]
+        schema_version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    UserAccount:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        status:
+          type: string
+          enum: [active, locked, deleted]
+        last_login_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    Role:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    PermObject:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        obj_type:
+          type: string
+        obj_name:
+          type: string
+    PermActivity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity:
+          type: string
+    AuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        tenant_id:
+          type: string
+          format: uuid
+        actor:
+          type: string
+        action:
+          type: string
+        obj_type:
+          type: string
+        obj_id:
+          type: string
+        old_value:
+          type: object
+        new_value:
+          type: object
+        created_at:
+          type: string
+          format: date-time
+        prev_hash:
+          type: string
+        hash:
+          type: string
