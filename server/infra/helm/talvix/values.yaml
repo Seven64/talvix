@@ -13,6 +13,12 @@ ingress:
   enabled: true
   className: nginx
   host: talvix.example.local
+  # Offene Transaktionen liegen im Speicher einer Instanz: Der Client muss nach
+  # einem Verbindungsabbruch dieselbe erreichen. Bei anderem Controller anpassen.
+  annotations:
+    nginx.ingress.kubernetes.io/affinity: cookie
+    nginx.ingress.kubernetes.io/affinity-mode: persistent
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
   # Ohne TLS gehen Passwörter und Session-Token im Klartext durchs Netz.
   tls: false
   tlsSecretName: talvix-tls

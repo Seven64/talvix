@@ -276,11 +276,11 @@ Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5]
 |---|---|
 | Docker unter Linux | Installation, Anmeldung, Wiederholung und Deinstallation laufen bei jeder Änderung automatisch mit echtem Docker |
 | Docker unter Windows | PowerShell-Skripte nur mit nachgestelltem Docker geprüft |
-| HTTPS mit Caddy | nicht erprobt |
-| Kubernetes (Helm) | Vorlage in `server/infra/helm`, nicht erprobt |
+| HTTPS mit Caddy | Weiterleitung, Anmeldung und WebSocket automatisch geprüft, mit internem Zertifikat; ein öffentliches Zertifikat (Let's Encrypt) nicht |
+| Kubernetes (Helm) | Installation, Aktualisierung und Anmeldung mit zwei Instanzen automatisch in einem Testcluster geprüft; Ingress und Lastskalierung nicht |
 | Windows-Dienst | startet voraussichtlich nicht, siehe [RUNBOOK, Abschnitt 7](RUNBOOK.md#7-windows-dienst) |
-| Setup-EXE | stille Installation, Start und Deinstallation geprüft, nicht der Weg durch die Fenster |
-| MSI, Installation für alle Benutzer | nicht erprobt |
+| Setup-EXE | stille Installation, Start und Deinstallation automatisch geprüft, nicht der Weg durch die Fenster |
+| MSI, Installation für alle Benutzer | stille Installation, Start und Deinstallation automatisch geprüft |
 | Signatur, automatische Updates | nicht vorhanden; Windows SmartScreen warnt vor der Setup-Datei |
 | Desktop-App für macOS und Linux | nicht angeboten |
 

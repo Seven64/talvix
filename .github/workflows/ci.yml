@@ -54,8 +54,7 @@ jobs:
           TALVIX_TEST_DB_DSN: postgres://talvix:talvix@localhost:5432/talvix_test?sslmode=disable
         run: go test -race -coverprofile=coverage.out ./...
       - name: Coverage prüfen
-        # Zwischen-Gate: Ziel sind 80 % zum Abschluss des Ausbaus,
-        # nicht für den laufenden Stand (mit Datenbank ~55 %). Gate schützt vor Rückschritten.
+        # Untergrenze gegen Rückschritte, kein Zielwert
         run: |
           total=$(go tool cover -func=coverage.out | awk '/^total:/ {gsub(/%/,"",$3); print $3}')
           echo "coverage_total=${total}" >> "$GITHUB_OUTPUT"
