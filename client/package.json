@@ -1,6 +1,6 @@
 {
   "name": "talvix-client",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "TALVIX Client — Electron + React + TypeScript, Web + Desktop aus einer Codebasis",
   "author": "TALVIX",

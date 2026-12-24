@@ -22,8 +22,8 @@ describe('Optionen', () => {
   it.each([
     ['kein JSON', '{kaputt'], ['null', 'null'], ['leerer Zustand', '{"state":null,"version":1}'], ['Liste', '{"state":[1],"version":1}'],
     ['alte Version ohne Zustand', '{"state":null,"version":0}'],
-    ['falsche Typen', JSON.stringify({ state: { textSize: 7, startView: {}, scripting: 'true', theme: 1, accent: [], language: 'xx', autoLockMinutes: '5', fieldHistory: 'ja', rememberPassword: 1 }, version: 1 })],
-    ['geerbte Namen', JSON.stringify({ state: { textSize: 'constructor', startView: 'toString', theme: 'valueOf', accent: '__proto__', autoLockMinutes: 1e9 }, version: 1 })],
+    ['falsche Typen', JSON.stringify({ state: { textSize: 7, startView: {}, scripting: 'true', theme: 1, accent: [], language: 'xx', autoLockMinutes: '5', fieldHistory: 'ja', rememberPassword: 1, treeWidth: '300' }, version: 1 })],
+    ['geerbte Namen', JSON.stringify({ state: { textSize: 'constructor', startView: 'toString', theme: 'valueOf', accent: '__proto__', autoLockMinutes: 1e9, treeWidth: 1e9 }, version: 1 })],
   ])('beschädigter Speicher ergibt den Standard: %s', async (_name, content) => {
     await load('talvix-options', content)
     await load('talvix-ui', content)
@@ -48,7 +48,7 @@ describe('Optionen', () => {
   })
 
   it('Zurücksetzen lässt Sprache und gespeichertes Passwort stehen', () => {
-    useUiStore.setState({ theme: 'dark', accent: 'blue', language: 'en', autoLockMinutes: 5, fieldHistory: false, rememberPassword: true })
+    useUiStore.setState({ theme: 'dark', accent: 'blue', language: 'en', autoLockMinutes: 5, fieldHistory: false, rememberPassword: true, treeWidth: 400 })
     useOptionsStore.setState({ textSize: 'xlarge', startView: 'admin', scripting: true })
     resetOptions()
     expect(useOptionsStore.getState()).toMatchObject(OPTIONS)

@@ -66,7 +66,7 @@ export const scriptingOn = (s: Pick<OptionsState, 'scripting' | 'scriptingAllowe
 
 /** Alles auf Standard; Sprache, Historie und gespeichertes Passwort bleiben. */
 export function resetOptions() {
-  const { theme, accent, autoLockMinutes, fieldHistory } = UI_DEFAULTS
-  useUiStore.setState({ theme, accent, autoLockMinutes, fieldHistory })
+  const { theme, accent, autoLockMinutes, fieldHistory, treeWidth } = UI_DEFAULTS
+  useUiStore.setState({ theme, accent, autoLockMinutes, fieldHistory, treeWidth })
   useOptionsStore.setState(DEFAULTS)
 }

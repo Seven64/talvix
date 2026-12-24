@@ -19,7 +19,7 @@ TALVIX besteht aus zwei Teilen:
 | Weg A | Docker mit Compose V2. Windows und macOS: [Docker Desktop](https://docs.docker.com/desktop/). Linux: [Docker Engine](https://docs.docker.com/engine/install/) mit Compose-Plugin und `curl` oder `wget` |
 | Weg B | [Go](https://go.dev/dl/) 1.26 oder neuer, PostgreSQL (die Docker-Installation nutzt Version 16) |
 | Desktop-App | Windows 64 Bit |
-| Alle | Projektordner auf dem Server, Internetzugang beim Bauen |
+| Alle | Projektordner auf dem Server, Internetzugang beim Bauen, für Weg A etwa 20 GB Speicherplatz (Empfehlung) |
 
 Freie Ports auf dem Server:
 
@@ -28,7 +28,7 @@ Freie Ports auf dem Server:
 | 8080 | TALVIX-Server | Schalter `-Port` / `--port` |
 | 5432 | PostgreSQL (nur Docker) | `TALVIX_DB_PORT` in `server/.env` |
 | 6379 | Redis (nur Docker) | `TALVIX_REDIS_PORT` in `server/.env` |
-| 80, 443 | HTTPS, nur mit Domain | nicht änderbar |
+| 80, 443 | HTTPS, nur mit `-Domain` / `--domain` | nicht änderbar |
 
 Alle Befehle unten im Projektordner ausführen. Unter Windows eine PowerShell öffnen und die Skripte so starten,
 falls Windows die Ausführung sonst ablehnt:
@@ -39,7 +39,8 @@ powershell -ExecutionPolicy Bypass -File server\scripts\docker-install.ps1
 
 ## Weg A: Server mit Docker
 
-1. Docker starten. `docker info` muss ohne Fehler antworten.
+1. Docker starten. `docker info` muss ohne Fehler antworten. Linux: Meldet es `permission denied`, einmal
+   `sudo usermod -aG docker $USER` ausführen, ganz abmelden und neu anmelden.
 2. Nur prüfen, ohne etwas zu ändern:
 
    ```powershell
@@ -60,7 +61,7 @@ Das Skript lässt sich gefahrlos wiederholen. Vorhandene Passwörter und Daten b
 | Windows | Linux/macOS | Wirkung |
 |---|---|---|
 | `-Port 9090` | `--port 9090` | anderer Port; wird in `server/.env` gemerkt |
-| `-Domain erp.firma.de` | `--domain erp.firma.de` | HTTPS, siehe [TLS und Domain](#tls-und-domain); wird gemerkt |
+| `-Domain erp.firma.de` | `--domain erp.firma.de` | HTTPS, siehe [TLS und Domain](#tls-und-domain), auch [mit IP-Adresse](#https-ohne-domain-direkt-per-ip); wird gemerkt |
 | `-Check` | `--check` | nur prüfen |
 | `-NoStart` | `--no-start` | prüfen und `server/.env` anlegen, nicht starten |
 | `-TimeoutSec 300` | `--timeout 300` | Wartezeit auf den Server in Sekunden (Standard 180) |
@@ -151,14 +152,14 @@ beendet das Setup sie nach Rückfrage. Vorher offene Eingaben sichern.
 ### Stille Installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.2.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.2.1.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installiert ohne Fenster, eine laufende App im Zielordner wird ohne Rückfrage beendet.
 - `/currentuser` installiert für den eigenen, `/allusers` für alle Benutzer (als Administrator ausführen).
 - `/D=` legt den Zielordner fest: letzter Schalter, ohne Anführungszeichen. Einen eigenen, leeren Ordner angeben, in dem
   der Benutzer schreiben darf, denn die Deinstallation löscht den ganzen Ordner. Ohne `/D=` gilt der Standardordner.
-- MSI: `msiexec /i TALVIX-0.2.0.msi /qn` als Administrator.
+- MSI: `msiexec /i TALVIX-0.2.1.msi /qn` als Administrator.
 
 Getestet ist die stille Installation der EXE mit `/currentuser`. `/allusers` und die MSI sind gebaut, aber nicht erprobt.
 
@@ -193,8 +194,51 @@ Das startet zusätzlich den Proxy Caddy, der das Zertifikat selbst holt und erne
 - Kontrolle: `https://erp.firma.de/readyz` zeigt `{"status":"ready"}`.
 - Kommt kein Zertifikat: `docker compose -f server/docker-compose.yml --profile tls logs proxy`.
 - Port 8080 bleibt nur auf dem Server selbst erreichbar.
-- Rein interne Namen ohne öffentliches DNS bekommen so kein Zertifikat. Dann einen eigenen Proxy mit eigenem
+- Ohne Domain im eigenen Netz: [HTTPS direkt per IP](#https-ohne-domain-direkt-per-ip).
+- Rein interne Namen ohne öffentliches DNS bekommen so kein Zertifikat. Dann die IP nehmen oder einen eigenen Proxy mit eigenem
   Zertifikat vor `http://127.0.0.1:8080` setzen, ebenso bei Weg B. Er muss auch WebSocket (`/ws`) weiterleiten.
+
+### HTTPS ohne Domain, direkt per IP
+
+Für ein internes Netz ohne eigene Domain, nur mit Weg A. Caddy stellt das Zertifikat dann selbst aus, und jeder
+Arbeitsplatz muss ihm einmal vertrauen. Im Beispiel hat der Server die Adresse `192.168.1.50`. Sie muss fest vergeben
+sein, denn das Zertifikat gilt nur für diese Adresse.
+
+1. Auf dem Server installieren oder die Installation wiederholen:
+
+   ```powershell
+   server\scripts\docker-install.ps1 -Domain 192.168.1.50      # Windows
+   ```
+   ```sh
+   bash server/scripts/docker-install.sh --domain 192.168.1.50 # Linux/macOS
+   ```
+
+2. Auf dem Server das Stammzertifikat aus dem Proxy kopieren:
+
+   ```sh
+   docker compose -f server/docker-compose.yml --profile tls cp proxy:/data/caddy/pki/authorities/local/root.crt talvix-root.crt
+   ```
+
+3. `talvix-root.crt` auf den Arbeitsplatz übertragen, dort im selben Ordner eintragen und die Rückfrage von Windows
+   mit „Ja“ bestätigen:
+
+   ```powershell
+   certutil -user -addstore Root talvix-root.crt
+   ```
+
+4. Auf dem Arbeitsplatz prüfen. Es muss `{"status":"ready"}` erscheinen, ohne Zertifikatsfehler:
+
+   ```powershell
+   curl.exe --ssl-no-revoke https://192.168.1.50/readyz
+   ```
+
+5. Die App ganz schließen, neu starten und als Server-URL `https://192.168.1.50` eintragen, ohne `:8080`.
+
+- Der Arbeitsplatz vertraut danach allen Zertifikaten, die dieser Server ausstellt. Nur bei eigenen Servern eintragen.
+- `uninstall-docker` mit `-DeleteData` / `--delete-data` löscht auch die Zertifizierungsstelle. Nach einer
+  Neuinstallation die Schritte 2 bis 4 wiederholen.
+- `TALVIX_BIND=0.0.0.0` ist kein Ersatz: Es öffnet Port 8080 unverschlüsselt im Netz, und die App lehnt `http` zu
+  entfernten Servern trotzdem ab.
 
 ## Erste Anmeldung
 
@@ -261,12 +305,16 @@ Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5]
 | Meldung oder Symptom | Vorgehen |
 |---|---|
 | Docker-Dienst antwortet nicht | Docker Desktop starten; Linux: `sudo systemctl start docker` |
+| `permission denied` bei `docker` unter Linux | Benutzer in die Gruppe `docker` aufnehmen (`sudo usermod -aG docker $USER`), ganz abmelden und neu anmelden |
+| `No space left on device` | `df -h /` prüfen. In einer VM die Festplatte vergrößern und neu starten. Wächst die Partition nicht mit, in Ubuntu-Cloud-Images `sudo growpart /dev/sda 1` und `sudo resize2fs /dev/sda1` (Gerät mit `lsblk` prüfen) |
 | Docker läuft im Modus für Windows-Container | Rechtsklick auf das Docker-Symbol, „Switch to Linux containers“ |
 | Port … ist belegt | Vorschlag in der Meldung befolgen. Verursacher unter Windows: `Get-NetTCPConnection -LocalPort 8080 -State Listen` |
 | Volume enthält schon eine Datenbank, `POSTGRES_PASSWORD` fehlt | Früheres Passwort in `server/.env` eintragen |
 | Rolle talvix ist Superuser | Alter Datenbestand: [RUNBOOK, Abschnitt 3](RUNBOOK.md#3-datenbankrolle) |
 | Server nach … s nicht bereit | Ausgegebene Servermeldungen lesen, dann [RUNBOOK, Abschnitt 2](RUNBOOK.md#2-fehlerbilder) |
-| App erreicht den Server im Netz nicht | HTTPS nötig, siehe [TLS und Domain](#tls-und-domain); Firewall für Port 443 prüfen |
+| App meldet „Server nicht erreichbar“, `http://<Server>:8080/readyz` antwortet aber | Die App erlaubt `http` nur zum eigenen Rechner. HTTPS einrichten: [mit Domain](#tls-und-domain) oder [per IP](#https-ohne-domain-direkt-per-ip) |
+| App meldet „Server nicht erreichbar“ trotz `https` | `curl.exe --ssl-no-revoke https://<Server>/readyz` auf dem Arbeitsplatz ausführen. Bei `SEC_E_UNTRUSTED_ROOT` [Stammzertifikat eintragen](#https-ohne-domain-direkt-per-ip), sonst Firewall für Port 443 prüfen |
+| „ungültige Zugangsdaten“ direkt nach der Installation | Prüfen, ob das gewählte System wirklich auf den neuen Server zeigt und das Passwort aus dessen `server/.env` stammt |
 | Anmeldung meldet `RATE_LIMITED` | Eine Minute warten; hinter einem Proxy `TALVIX_TRUSTED_PROXIES` prüfen |
 | Weißes Fenster in der App | [RUNBOOK, Abschnitt 6](RUNBOOK.md#6-desktop-app) |
 
@@ -277,6 +325,7 @@ Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5]
 | Docker unter Linux | Installation, Anmeldung, Wiederholung und Deinstallation laufen bei jeder Änderung automatisch mit echtem Docker |
 | Docker unter Windows | PowerShell-Skripte nur mit nachgestelltem Docker geprüft |
 | HTTPS mit Caddy | Weiterleitung, Anmeldung und WebSocket automatisch geprüft, mit internem Zertifikat; ein öffentliches Zertifikat (Let's Encrypt) nicht |
+| HTTPS per IP | Installation unter Ubuntu 24.04 und Abruf von `/readyz` über die IP von Hand geprüft; Anmeldung mit der App noch nicht bestätigt |
 | Kubernetes (Helm) | Installation, Aktualisierung und Anmeldung mit zwei Instanzen automatisch in einem Testcluster geprüft; Ingress und Lastskalierung nicht |
 | Windows-Dienst | startet voraussichtlich nicht, siehe [RUNBOOK, Abschnitt 7](RUNBOOK.md#7-windows-dienst) |
 | Setup-EXE | stille Installation, Start und Deinstallation automatisch geprüft, nicht der Weg durch die Fenster |
