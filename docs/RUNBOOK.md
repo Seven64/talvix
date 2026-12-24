@@ -31,7 +31,7 @@ Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb les
 | MFA-Codes scheitern nach Neustart oder mit mehreren Instanzen | `TALVIX_MFA_SECRET` fehlt, jeder Prozess würfelt ein eigenes | Festen Wert setzen, auf allen Instanzen gleich |
 | Connector/Webhook meldet `VALIDATION_SECRET_ENV` oder fehlendes Secret | Nur Variablen mit Präfix `TALVIX_CONN_` sind erlaubt | Variable umbenennen, Connector-Konfiguration anpassen, Server neu starten |
 | Datei-Connector scheitert ohne `TALVIX_IMPORT_DIR` | Verzeichnis ist Pflicht | Variable setzen; Dateien müssen darin liegen |
-| Client erreicht ein entferntes System nicht | Die CSP erlaubt entfernte Systeme nur über `https`/`wss` | TLS vorschalten (`--profile tls`) |
+| Client erreicht ein entferntes System nicht | Die CSP erlaubt entfernte Systeme nur über `https`/`wss` | TLS vorschalten, auch ohne Domain möglich: [INSTALLATION, HTTPS per IP](INSTALLATION.md#https-ohne-domain-direkt-per-ip). `TALVIX_BIND=0.0.0.0` hilft nicht |
 | Browser: CORS- oder WebSocket-Fehler | Origin fehlt | `TALVIX_ALLOWED_ORIGINS` ergänzen |
 
 ## 3. Datenbankrolle
