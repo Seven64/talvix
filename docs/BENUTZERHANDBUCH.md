@@ -487,6 +487,22 @@ Umsätze ohne Rechnung, etwa Gebühren, mit `FB50` buchen und „Ohne Zahlung er
 
 „Buchungsperiode … ist gesperrt“: ein Buchungsdatum in einem offenen Monat wählen oder den Monat öffnen lassen.
 
+### Bilanz und GuV: `FC10`
+
+**Zweck:** Ergebnis eines Zeitraums und Vermögen zum Stichtag je Währung. Zeitraum, Stichtag und Währung wählen, „Ausführen“.
+Details: [buchhaltung.md](transactions/buchhaltung.md#fc10-bilanz-und-guv).
+
+### Jahresabschluss: `FAGLGVTR`
+
+**Zweck:** ein beendetes Geschäftsjahr abschließen und das Ergebnis vortragen. Details:
+[buchhaltung.md](transactions/buchhaltung.md#faglgvtr-jahresabschluss).
+
+1. In `OB52` alle zwölf Monate sperren.
+2. Geschäftsjahr eingeben, „Testlauf“. Hindernisse stehen unter „Meldungen“.
+3. Zahlen prüfen, „Jahr abschließen“.
+
+Ein abgeschlossenes Jahr lässt sich nur mit „Abschluss zurücknehmen“ wieder öffnen, das jüngste zuerst.
+
 ### Benutzer pflegen: `SU01`
 
 **Zweck:** Benutzer anlegen, Rollen zuordnen, sperren, Passwort zurücksetzen. Nur für die Administration.
@@ -528,6 +544,8 @@ der Bereich leer und „keine Berechtigung“ erscheint. Rückfragen gibt es hie
 | Connectoren | Daten aus anderen Quellen einlesen |
 
 ### Rollen
+
+Für die üblichen Aufgaben gibt es fertige [Vorlagenrollen](transactions/benutzer.md#vorlagenrollen). Eine eigene Rolle anlegen:
 
 1. Unter „Neue Rolle“ einen Namen eintragen, „Rolle anlegen“.
 2. Rolle wählen, Objekttyp `transaction`, Objektname zum Beispiel `MM03`, Aktivität `execute`, dann „Geben“. Je Transaktion einmal.
@@ -647,7 +665,7 @@ GoBD-Konformität gibt es nicht. Klären Sie den Einsatz mit Ihrer Steuerberatun
 
 - Umsatzsteuer auf Anzahlungen, mehrere Skontostufen, Mahngebühren, Verzugszinsen und Zahlungsdateien
 - Direkte Anbindung an die Bank; Kontoauszüge werden als CAMT.053 eingefügt
-- Jahresabschluss
+- Abschreibungen, Rückstellungen und eine Bilanzgliederung nach HGB
 - Freigaben, Inventur, Lagerorte und Chargen
 - Umrechnung von Einheiten und Währungen
 - Rechnungsformular und Versand von Belegen

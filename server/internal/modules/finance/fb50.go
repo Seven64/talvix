@@ -33,6 +33,7 @@ var starterAccounts = []struct{ number, name, kind string }{
 	{"2110", "WE/RE-Verrechnung", "LIABILITY"},
 	{"2510", "Darlehen", "LIABILITY"},
 	{"3010", "Eigenkapital", "EQUITY"},
+	{"3020", "Ergebnisvortrag", "EQUITY"},
 	{"4010", "Umsatzerlöse", "REVENUE"},
 	{"4020", "Gewährte Skonti", "REVENUE"},
 	{"4510", "Sonstige Erträge", "REVENUE"},

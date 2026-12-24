@@ -27,5 +27,6 @@
   "Anzahlung an Lieferant": "Down payment to vendor",
   "Verrechnung Kunde": "Application customer",
   "Verrechnung Lieferant": "Application vendor",
-  "Verrechnung Anzahlung": "Application of down payment"
+  "Verrechnung Anzahlung": "Application of down payment",
+  "Jahresabschluss %s": "Year-end closing %s"
 }

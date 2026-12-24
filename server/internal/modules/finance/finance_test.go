@@ -216,7 +216,7 @@ func TestStartkontenplanGleichzeitig(t *testing.T) {
 		}
 	}
 	accounts := e.Scalar(`SELECT count(*) FROM gl_account`)
-	if created != 1 || accounts != "22" || e.Scalar(`SELECT count(*) FROM audit_log WHERE obj_type='gl_account'`) != accounts {
+	if created != 1 || accounts != "23" || e.Scalar(`SELECT count(*) FROM audit_log WHERE obj_type='gl_account'`) != accounts {
 		t.Errorf("%d-mal angelegt, %s Konten", created, accounts)
 	}
 }

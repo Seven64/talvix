@@ -61,6 +61,8 @@ BEGIN
         (demo_tenant_id, 'transaction', 'F150'),
         (demo_tenant_id, 'transaction', 'FF_5'),
         (demo_tenant_id, 'transaction', 'OB52'),
+        (demo_tenant_id, 'transaction', 'FC10'),
+        (demo_tenant_id, 'transaction', 'FAGLGVTR'),
         (demo_tenant_id, 'transaction', 'VL01N'),
         (demo_tenant_id, 'transaction', 'VF01'),
         (demo_tenant_id, 'transaction', 'MMBE'),
@@ -84,7 +86,7 @@ BEGIN
     FROM perm_object po JOIN perm_activity pa ON pa.object_id = po.id
     WHERE po.tenant_id = demo_tenant_id
       AND (
-        (po.obj_type = 'transaction' AND pa.activity = 'execute')
+        (po.obj_type = 'transaction' AND pa.activity = 'execute' AND po.obj_name NOT IN ('OB52', 'FAGLGVTR'))
         OR (po.obj_type = 'screen' AND pa.activity = 'display')
         OR (po.obj_type = 'list' AND po.obj_name IN ('EKPO', 'MARA') AND pa.activity = 'display')
       )

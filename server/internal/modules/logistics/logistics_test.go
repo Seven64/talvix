@@ -386,7 +386,7 @@ func TestStandardkontenErgaenzen(t *testing.T) {
 	e := txntest.New(t, modules.Registry(config.Config{}))
 	exec(e, `INSERT INTO gl_account (tenant_id, number, name, kind, created_by) VALUES ($1,'2010','Kreditoren','LIABILITY','t')`, e.Tenant)
 	d := e.Start("FB50").Do("ACCOUNTS_ADD", nil, nil).WantOK("ergänzen")
-	want(e, "Meldung", d.Msg("S"), "13 Standardkonten ergänzt")
+	want(e, "Meldung", d.Msg("S"), "14 Standardkonten ergänzt")
 	want(e, "Name bleibt", e.Scalar(`SELECT name FROM gl_account WHERE number = '2010'`), "Kreditoren")
 	d.Do("ACCOUNTS_ADD", nil, nil).WantError("nicht verfügbar", "alles vorhanden")
 }

@@ -39,6 +39,15 @@ func checkPeriod(c *txn.Ctx, date time.Time) error {
 	if locked {
 		return txn.Errorf("Buchungsperiode %s ist gesperrt. Bitte ein anderes Buchungsdatum wählen", periodKey(year, month))
 	}
+	// Auch ein früheres, bei seinem Abschluss leeres Jahr ist zu: Sonst ändert sich der Vortrag nachträglich.
+	var closed *int
+	if err := c.Tx.QueryRow(c, `SELECT max(fiscal_year) FROM fiscal_closing WHERE tenant_id = $1 AND fiscal_year >= $2 AND reopened_at IS NULL`,
+		c.TenantID, year).Scan(&closed); err != nil {
+		return err
+	}
+	if closed != nil {
+		return txn.FieldErrorf("posting_date", "Geschäftsjahr %d ist abgeschlossen. Bitte ein späteres Buchungsdatum wählen", *closed)
+	}
 	return nil
 }
 
@@ -104,9 +113,9 @@ func periodScreen(year int, list []periodRow) *txn.Screen {
 }
 
 func (p *periods) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
-	year, err := strconv.Atoi(in.Get("year"))
-	if err != nil || year < 1900 || year > 2199 {
-		return nil, txn.FieldErrorf("year", "Geschäftsjahr: bitte ein Jahr von 1900 bis 2199 angeben")
+	year, err := parseYear(in.Get("year"))
+	if err != nil {
+		return nil, err
 	}
 	if year != p.year {
 		if in.OK == txn.OKSave {
@@ -151,8 +160,13 @@ func (p *periods) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		}
 		return s.Msg("I", "Es wurde nichts geändert"), nil
 	}
-	if _, err := c.Tx.Exec(c, `SELECT pg_advisory_xact_lock(hashtext($1))`, periodLockKey(c)); err != nil {
+	if err := lockPeriodsExclusive(c); err != nil {
 		return nil, err
+	}
+	if closed, err := activeClosing(c, year); err != nil {
+		return nil, err
+	} else if closed != nil {
+		return nil, txn.Errorf("Geschäftsjahr %d ist abgeschlossen. Bitte zuerst den Abschluss in FAGLGVTR zurücknehmen", year)
 	}
 	for n := 1; n <= 12; n++ {
 		state, changed := want[n]

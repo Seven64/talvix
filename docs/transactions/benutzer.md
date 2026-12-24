@@ -36,6 +36,24 @@ Die Liste zeigt höchstens 200 Benutzer. Gibt es mehr, erscheint ein Hinweis; da
 Abgelaufene Zuordnungen gelten als nicht vorhanden und lassen sich neu vergeben; sie gelten dann ab sofort und
 unbefristet. Künftige Zuordnungen gelten als vorhanden. Bleibt eine Rolle auf „Ja“, bleibt auch ihre Befristung.
 
+### Vorlagenrollen
+
+Jeder neue Mandant erhält diese Rollen. In bestehenden Mandanten ergänzt sie der Befehl `bootstrap`; eine vorhandene Rolle gleichen
+Namens bleibt dabei unverändert, auch wenn später Transaktionen hinzukommen.
+
+| Rolle | Aufgabe | Transaktionen |
+|---|---|---|
+| `PURCHASING` | Einkauf | `ME21N`–`ME23N`, `MM01`–`MM03`, `MMBE`, `MB51` |
+| `SALES` | Verkauf | `VA01`–`VA03`, `VF01`, `MM03`, `MMBE` |
+| `WAREHOUSE` | Lager | `MIGO`, `VL01N`, `MMBE`, `MB51`, `MM03`, `ME23N`, `VA03` |
+| `ACCOUNTING` | Buchhaltung | `FB50`, `FBL3N`, `FC10`, `MIRO`, Zahlungen und offene Posten, dazu `ME23N`, `VA03`, `MB51` |
+| `ACCOUNTING_LEAD` | Buchhaltungsleitung | wie `ACCOUNTING`, dazu `OB52` und `FAGLGVTR` |
+| `DISPLAY` | nur Anzeige | `ME23N`, `VA03`, `MM03`, `MMBE`, `MB51`, `FBL3N`, `FC10` und offene Posten |
+
+Keine Vorlagenrolle darf Benutzer, Rollen oder Mandanten verwalten. Bestellen und Bezahlen liegen in getrennten Rollen; TALVIX prüft
+aber nicht, ob jemand beide zugleich hat. Rechnung und Zahlung liegen gemeinsam in `ACCOUNTING`: Wer hier ein Vier-Augen-Prinzip
+braucht, legt dafür eigene Rollen an.
+
 ### Sperren und Entsperren
 
 Benutzer öffnen, „Sperren“ oder „Entsperren“ wählen. Beides wirkt sofort und ohne Rückfrage. Das Sperren beendet alle

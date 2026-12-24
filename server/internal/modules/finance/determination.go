@@ -28,6 +28,7 @@ const (
 	DiscountReceived Purpose = "DISCOUNT_RECEIVED" // Skonto von Lieferanten, netto
 	CustomerAdvance  Purpose = "CUSTOMER_ADVANCE"  // Zahlung eines Kunden ohne Rechnung
 	SupplierAdvance  Purpose = "SUPPLIER_ADVANCE"  // Zahlung an einen Lieferanten ohne Rechnung
+	Retained         Purpose = "RETAINED"          // Ergebnisvortrag beim Jahresabschluss
 )
 
 type purposeRule struct {
@@ -54,6 +55,7 @@ var (
 		DiscountReceived: {"Erhaltene Skonti", "5030", profitLoss},
 		CustomerAdvance:  {"Erhaltene Anzahlungen", "2060", []string{"LIABILITY"}},
 		SupplierAdvance:  {"Geleistete Anzahlungen", "1160", []string{"ASSET"}},
+		Retained:         {"Ergebnisvortrag", "3020", []string{"EQUITY"}},
 	}
 )
 

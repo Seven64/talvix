@@ -33,8 +33,9 @@ Transaktionscodes und Tastatur, als Windows-App oder im Browser. Der Server läu
 | **Einkauf** | Bestellung `ME21N`–`ME23N`, Wareneingang `MIGO`, Eingangsrechnung `MIRO` mit Vorsteuer |
 | **Verkauf** | Kundenauftrag `VA01`–`VA03`, Warenausgang `VL01N`, Faktura `VF01` mit Umsatzsteuer |
 | **Material und Bestand** | Materialstamm `MM01`–`MM03`, Bestand `MMBE`, Bewegungen `MB51`, Bewertung zum gleitenden Durchschnitt |
-| **Buchhaltung** | Belege `FB50`, Salden und Einzelposten `FBL3N`, Zahlungen mit Ausgleich `F-28`/`F-53`, Buchungsperioden `OB52` |
-| **Verwaltung** | Benutzer und Rollen, Mandanten, Audit-Log mit Hashkette, API-Keys, Webhooks, Connectoren |
+| **Buchhaltung** | Belege `FB50`, Salden und Einzelposten `FBL3N`, Buchungsperioden `OB52`, Bilanz und GuV `FC10`, Jahresabschluss `FAGLGVTR` |
+| **Zahlungen** | Zahlungseingang und -ausgang mit Skonto und Anzahlung `F-28`/`F-53`, offene Posten `FBL5N`/`FBL1N`, Mahnlauf `F150`, Kontoauszug CAMT.053 `FF_5` |
+| **Verwaltung** | Geschäftspartner `BP`, Benutzer und fertige Rollen je Aufgabe, Mandanten, Audit-Log mit Hashkette, API-Keys, Webhooks, Connectoren |
 
 Alle Transaktionen mit Anleitung: [docs/TRANSACTIONS.md](docs/TRANSACTIONS.md).
 

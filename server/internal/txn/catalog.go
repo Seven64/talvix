@@ -39,6 +39,8 @@ var catalog = []CatalogEntry{
 	{"F-53", "FI.ZAH.020", "Zahlungsausgang buchen", "Buchhaltung"},
 	{"OB52", "FI.PER.010", "Buchungsperioden pflegen", "Buchhaltung"},
 	{"BP", "MD.PAR.010", "Geschäftspartner pflegen", "Verwaltung"},
+	{"FC10", "FI.BIL.010", "Bilanz und GuV", "Buchhaltung"},
+	{"FAGLGVTR", "FI.ABS.010", "Jahresabschluss", "Buchhaltung"},
 	{"SU01", "SY.BEN.010", "Benutzer pflegen", "Verwaltung"},
 }
 

@@ -65,6 +65,8 @@ BEGIN
         (demo_tenant_id, 'transaction', 'F150'),
         (demo_tenant_id, 'transaction', 'FF_5'),
         (demo_tenant_id, 'transaction', 'OB52'),
+        (demo_tenant_id, 'transaction', 'FC10'),
+        (demo_tenant_id, 'transaction', 'FAGLGVTR'),
         (demo_tenant_id, 'transaction', 'MIGO'),
         (demo_tenant_id, 'transaction', 'MIRO'),
         (demo_tenant_id, 'transaction', 'VL01N'),
