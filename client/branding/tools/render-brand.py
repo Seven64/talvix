@@ -140,12 +140,12 @@ def social_preview():
     d = ImageDraw.Draw(img)
     d.text((440, 215), "Talvix", font=font(104, True), fill=(255, 255, 255))
     d.text((444, 345), "Verbinden. Verwalten. Absichern.", font=font(38, False), fill=(168, 220, 205))
-    d.text((444, 405), "Open-Source-Portal für Unternehmenssysteme", font=font(25, False), fill=(160, 175, 170))
+    d.text((444, 405), "ERP für Einkauf, Lager, Verkauf und Buchhaltung", font=font(25, False), fill=(160, 175, 170))
     # Konnektor-Punkte rechts oben als Motiv
     for (x, y, r, col) in [(1120, 90, 10, CORAL), (1180, 130, 7, TEAL), (1085, 150, 6, (140, 160, 150)), (1160, 185, 5, CORAL)]:
         d.ellipse([x - r, y - r, x + r, y + r], fill=col)
     finish(img, out("social-preview-1280x640.png"))
-    finish(img, out("readme-header.png"))
+    finish(img.crop((0, 60, W, 580)), out("readme-header.png"))
 
 # ---------- Installer-Banner (NSIS-Sidebar 164x314) ----------
 def installer_banner():

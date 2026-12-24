@@ -241,7 +241,7 @@ func TestIntegrationParalleleMandanten(t *testing.T) {
 }
 
 // Jede Tabelle mit tenant_id braucht FORCE RLS; dokumentierte Ausnahmen:
-// session und api_key (GAPS G-09, Migration 00004).
+// session und api_key (Migration 00004).
 func TestIntegrationForceRLSVollstaendig(t *testing.T) {
 	ctx := context.Background()
 	p := testPool(t, 2)

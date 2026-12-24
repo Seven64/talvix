@@ -104,7 +104,7 @@ func CheckActive(ctx context.Context, s Store, tenantID, userID uuid.UUID) error
 // ValidateSession prüft ein Roh-Token und gibt tenant_id/user_id zurück.
 // Zweistufig: Der erste Lookup läuft bewusst ohne Mandanten-Kontext (er ermittelt
 // den Mandanten erst). Die session-Tabelle ist daher von RLS ausgenommen
-// (Migration 00003, GAPS G-09) — der Lookup erfolgt nur über den SHA-256-Hash
+// (Migration 00003) — der Lookup erfolgt nur über den SHA-256-Hash
 // des zufälligen 256-Bit-Tokens. Danach wird im Mandanten-Kontext geprüft, ob
 // Benutzer und Mandant aktiv sind. Ein JOIN auf user_account im ersten Schritt
 // liefert unter FORCE RLS nie Zeilen.

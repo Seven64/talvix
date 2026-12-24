@@ -310,7 +310,7 @@ func TestIntegrationLogin(t *testing.T) {
 // ---------- Session ----------
 
 // Ein eben ausgestelltes Token muss gelten — mit unverändertem Pool, d. h. so
-// wie der Server unter einer Nicht-Superuser-Rolle betrieben wird (ADR-0009).
+// wie der Server unter einer Nicht-Superuser-Rolle betrieben wird.
 func TestIntegrationSessionGueltigHTTP(t *testing.T) {
 	e := newEnv(t)
 	tok := e.login("admin", testPassword)
@@ -379,7 +379,7 @@ func TestIntegrationMandantentrennung(t *testing.T) {
 		t.Fatalf("Benutzer in B hat Status %q", s)
 	}
 
-	// Sessions und API-Keys sind RLS-frei (G-09): Filter muss im Code greifen.
+	// Sessions und API-Keys sind RLS-frei: Filter muss im Code greifen.
 	tokB := b.login("admin", testPassword)
 	r = a.call("GET", "/api/v1/admin/sessions", tokA, "")
 	a.want(r, 200, "", "Sitzungsliste A")

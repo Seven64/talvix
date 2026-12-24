@@ -1,4 +1,4 @@
-# Dev-Stack: Server + PostgreSQL + Redis (Phase 1)
+# Dev-Stack: Server + PostgreSQL + Redis
 # Start: docker compose up --build
 # Installation mit eigenen Secrets: server/scripts/docker-install.sh bzw. server\scripts\docker-install.ps1
 #   danach immer: docker compose --env-file server/.env …
@@ -23,7 +23,7 @@ services:
       TALVIX_BCRYPT_COST: ${TALVIX_BCRYPT_COST:-}
       TALVIX_PASSWORD_MIN_LENGTH: ${TALVIX_PASSWORD_MIN_LENGTH:-}
       TALVIX_RATE_LIMIT_PER_MINUTE: ${TALVIX_RATE_LIMIT_PER_MINUTE:-}
-      # false = nur eigene Aktionscodes, ohne vertraute Kürzel (docs/GAPS.md G-21)
+      # false = nur eigene Aktionscodes, ohne vertraute Kürzel
       TALVIX_FAMILIAR_CODES: ${TALVIX_FAMILIAR_CODES:-true}
       # true = UI-Scripting erlauben (Standard aus)
       TALVIX_UI_SCRIPTING: ${TALVIX_UI_SCRIPTING:-false}

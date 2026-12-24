@@ -1,6 +1,6 @@
 # Buchhaltung: FB50, FBL3N, F-28, F-53 und OB52
 
-**Stand:** 2026-12-24. Allgemeine Bedienung der Masken: `../TRANSACTIONS.md`.
+**Stand:** 2026-12-24. Allgemeine Bedienung der Masken: [TRANSACTIONS.md](../TRANSACTIONS.md).
 
 | Code | Name | Zweck |
 |---|---|---|

@@ -1,4 +1,17 @@
-# Shell-Skripte und Container-Dateien brauchen auch nach Checkout unter Windows LF
+# Text liegt im Repository immer mit LF
+* text=auto
+
+# Diese Dateien brauchen auch nach einem Checkout unter Windows LF
 *.sh text eol=lf
 Caddyfile text eol=lf
 Dockerfile text eol=lf
+
+*.png binary
+*.ico binary
+*.bmp binary
+*.woff2 binary
+*.exe binary
+*.msi binary
+*.dump binary
+
+pnpm-lock.yaml linguist-generated=true

@@ -1,7 +1,7 @@
 -- +goose Up
 -- 00004_admin_oidc_connectors.sql — Verwaltung (Teil 2): Systemmeldungen, API-Keys,
 -- Webhooks, Connectoren (Konfig/Läufe/Staging), MFA-Pending-Secret für TOTP-Enrollment.
--- RLS wie 00003 (FORCE, fail-closed). Ausnahmen wie session (GAPS G-09):
+-- RLS wie 00003 (FORCE, fail-closed). Ausnahmen wie session:
 -- api_key wird per Hash-Lookup vor Mandanten-Kontext aufgelöst (Capability).
 
 -- MFA: ausstehendes Secret während der Enrollment (wird beim Aktivieren nach mfa_secret übernommen)
@@ -108,7 +108,7 @@ ALTER TABLE webhook_delivery    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE connector_config    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE connector_run       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE connector_stage_row ENABLE ROW LEVEL SECURITY;
--- api_key: RLS deaktiviert (Hash-Lookup vor Mandanten-Kontext, wie session/GAPS G-09)
+-- api_key: RLS deaktiviert (Hash-Lookup vor Mandanten-Kontext, wie session)
 ALTER TABLE api_key             DISABLE ROW LEVEL SECURITY;
 
 ALTER TABLE system_message      FORCE ROW LEVEL SECURITY;

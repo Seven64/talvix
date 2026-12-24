@@ -1,6 +1,6 @@
 # Connectoren
 
-**Stand:** 2026-12-23. Code: `server/internal/connector/`, REST: `server/internal/api/connectors.go`.
+**Stand:** 2026-12-24. Für alle, die fremde Daten anbinden. Anmeldung und Fehlerformat: [PROTOCOL.md](PROTOCOL.md).
 `GET /api/v1/admin/connectors/catalog` liefert die gültige Liste samt Beispielkonfiguration.
 
 ## Ablauf
@@ -13,19 +13,26 @@ bei mehreren Instanzen übernimmt genau eine den Lauf.
 ## Secrets
 
 Konfigurationen enthalten nie Secrets, sondern Namen von Umgebungsvariablen (`token_env`, `dsn_env`, …).
-Zulässig sind nur Namen mit dem Präfix `TALVIX_CONN_` (ADR-0010). Dasselbe gilt für `secret_env` von Webhooks;
+Zulässig sind nur Namen mit dem Präfix `TALVIX_CONN_`. Dasselbe gilt für `secret_env` von Webhooks;
 fehlt die Variable, wird der Webhook nicht gesendet.
 
 ## Dateien und Netz
 
 - Datei-Connectoren arbeiten nur unter `TALVIX_IMPORT_DIR`.
-- Ausgehende HTTP-Aufrufe zu Link-Local-, Multicast- und unspezifizierten Adressen sind gesperrt.
+- Ausgehende HTTP-Aufrufe zu Link-Local-, Multicast- und unspezifizierten Adressen sind gesperrt. Private Netze sind erreichbar.
+- PostgreSQL-Quellen werden nur lesend abgefragt.
 
 ## Nicht enthalten
 
 Oracle, ODBC, SFTP, SMB, IMAP, MQTT und SQLite stehen im Katalog, melden aber „nicht unterstützt“: Ihre
-Treiber sind nicht Teil des Builds. Einen neuen Connector fügt man hinzu, indem man das Interface `Connector`
-implementiert (Grundgerüst: `Base`) und ihn in der Registry anmeldet.
+Treiber sind nicht Teil des Programms.
+
+## Grenzen
+
+- Ein Lauf endet nach 10000 Zeilen, ohne darauf hinzuweisen.
+- Webhooks werden einmal gesendet, ohne Wiederholung.
+- XLSX, LDIF und CSV werden nur in einfacher Form gelesen. Vor dem Einsatz mit `dry_run` und eigenen Dateien prüfen.
+- Betrieb und Sicherheit: [RUNBOOK, Abschnitt 9](RUNBOOK.md#9-bekannte-grenzen).
 
 ## SSO
 

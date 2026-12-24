@@ -477,7 +477,7 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		if err := CheckPermission(r.Context(), tx, "session", "*", "display"); err != nil {
 			return err
 		}
-		// session-Tabelle ist RLS-frei (GAPS G-09) — Mandant explizit filtern.
+		// session-Tabelle ist RLS-frei — Mandant explizit filtern.
 		rows, err := tx.Query(r.Context(), `
 			SELECT s.id, s.user_id, u.username, s.created_at, s.last_activity, s.expires_at
 			FROM session s JOIN user_account u ON u.id = s.user_id
@@ -875,7 +875,7 @@ func (s *Server) createApiKey(w http.ResponseWriter, r *http.Request) {
 		req.Scopes = []string{}
 	}
 	var newID uuid.UUID
-	// api_key ist RLS-frei (Lookup vor Mandanten-Kontext, G-09): Mandant explizit setzen.
+	// api_key ist RLS-frei (Lookup vor Mandanten-Kontext): Mandant explizit setzen.
 	err = s.pool.WithTenant(r.Context(), tenantID, func(tx pgx.Tx) error {
 		if err := CheckPermission(r.Context(), tx, "apikey", "*", "create"); err != nil {
 			return err

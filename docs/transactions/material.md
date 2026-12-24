@@ -1,6 +1,6 @@
 # Materialstamm: MM01, MM02, MM03
 
-**Stand:** 2026-12-23. Aufbau der Laufzeit: `../TRANSACTIONS.md`.
+**Stand:** 2026-12-23. Allgemeine Bedienung: [TRANSACTIONS.md](../TRANSACTIONS.md).
 
 | Code | Zweck |
 |---|---|

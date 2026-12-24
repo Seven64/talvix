@@ -36,7 +36,7 @@ type Config struct {
 	MetricsToken string
 
 	// true (TALVIX_FAMILIAR_CODES=false): nur eigene Aktionscodes sind startbar und
-	// sichtbar, vertraute Kürzel nicht (docs/GAPS.md G-21)
+	// sichtbar, vertraute Kürzel nicht
 	OwnCodesOnly bool
 
 	// true: Clients dürfen aufgezeichnete Eingaben abspielen (UI-Scripting, Standard aus)

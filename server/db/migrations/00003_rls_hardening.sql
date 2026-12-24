@@ -1,12 +1,12 @@
 -- +goose Up
--- 00003_rls_hardening.sql — RLS-Härtung (ADR-0003)
+-- 00003_rls_hardening.sql — RLS-Härtung
 -- Behebt drei Fundstellen aus dem Code-Review:
 --  1. FORCE ROW LEVEL SECURITY: Bisher umging der Tabellen-Eigentümer (App-User)
 --     die RLS-Policies — die Mandantentrennung war damit nicht erzwungen.
 --  2. Fail-closed Policies: current_setting(..., true) + nullif(...) ergibt bei
 --     fehlendem Mandanten-Kontext NULL (keine Zeilen) statt eines Cast-Fehlers
 --     oder — schlimmer — einer stillen „alles offen"-Semantik.
---  3. session-Tabelle: RLS entfernt (GAPS G-09). Der Session-Lookup ermittelt den
+--  3. session-Tabelle: RLS entfernt. Der Session-Lookup ermittelt den
 --     Mandanten erst aus dem Token; eine Policy könnte ihn nicht auswerten.
 --     Lookup nur über SHA-256-Hash eines 256-Bit-Zufallstokens (Capability).
 

@@ -18,7 +18,7 @@ var blockedAddrs = map[netip.Addr]bool{
 // checkOutboundAddr lehnt Ziele ab, die für Connectoren/Webhooks nie sinnvoll
 // sind. Geprüft wird die aufgelöste IP beim Verbinden (greift damit auch bei
 // Redirects und DNS-Rebinding). Private Netze bleiben erlaubt: Quellsysteme
-// stehen typischerweise im internen Netz (siehe docs/GAPS.md G-13).
+// stehen typischerweise im internen Netz.
 func checkOutboundAddr(address string) error {
 	ap, err := netip.ParseAddrPort(address)
 	if err != nil {

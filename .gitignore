@@ -101,3 +101,29 @@ tmp/
 
 # Lokale Zugangsdaten, gehören nie ins Repository
 /zugangsdaten.md
+
+# ---- Lokale Datenbanken ----
+*.sqlite
+*.sqlite3
+*.db
+/pgdata/
+
+# ---- Werkzeuge und Notizen ----
+.remember/
+.claude/worktrees/
+.claude/settings.local.json
+
+# ---- Interne Planung, Analysen und Rechtliches (gehören nicht ins Repository) ----
+/docs/adr/
+/docs/GTM/
+/docs/legal/
+/docs/intern/
+MASTERPLAN*.md
+GAPS*.md
+DECISIONS*.md
+PRODUCT*.md
+ARCHITECTURE*.md
+DATA_DICTIONARY*.md
+TESTING*.md
+DESIGN*.md
+STYLEGUIDE*.md

@@ -1,0 +1,58 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie beschrieben
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Bitte keine Passwörter, Tokens oder echten Geschäftsdaten eintragen, auch nicht in Bildschirmfotos.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was passiert?
+      description: Was haben Sie erwartet, was ist stattdessen passiert? Meldungstext bitte wörtlich.
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Transaktion MIGO starten
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      options:
+        - Einkauf
+        - Verkauf
+        - Material und Bestand
+        - Buchhaltung
+        - Benutzer und Verwaltung
+        - Installation und Betrieb
+        - Schnittstellen
+        - Oberfläche
+    validations:
+      required: true
+  - type: dropdown
+    id: umgebung
+    attributes:
+      label: Client
+      options:
+        - Windows-App
+        - Browser
+        - Server oder Skripte
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Diagnosedatei oder Log
+      description: In der App unter „Hilfe“ erstellbar. Sie enthält die Serveradresse, aber keine Passwörter und Belege.
