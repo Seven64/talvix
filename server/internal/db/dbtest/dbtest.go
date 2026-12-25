@@ -4,6 +4,7 @@ package dbtest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -11,9 +12,11 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/talvix/server/internal/audit"
 	"github.com/talvix/server/internal/db"
@@ -62,8 +65,19 @@ func Create(t *testing.T) (name string) {
 			return
 		}
 		defer conn.Close(ctx)
-		if _, err := conn.Exec(ctx, `DROP DATABASE `+quoted+` WITH (FORCE)`); err != nil {
-			t.Error(err)
+		// Prozesse eines Superusers (Autovacuum, eine gerade schließende Admin-Verbindung)
+		// darf die Testrolle nicht beenden. Sie enden von selbst.
+		for try := 0; ; try++ {
+			_, err := conn.Exec(ctx, `DROP DATABASE `+quoted+` WITH (FORCE)`)
+			var pgErr *pgconn.PgError
+			if err == nil {
+				return
+			}
+			if try == 100 || !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+				t.Error(err)
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
 	})
 	return name
