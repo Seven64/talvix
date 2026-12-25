@@ -49,7 +49,7 @@ Betrieb stehen in den Handbüchern, die Änderungen im [CHANGELOG](../CHANGELOG.
 | Bereich | Geprüft | Nicht geprüft |
 |---|---|---|
 | Gesamtablauf | Import, Einkauf, Fertigung, Verkauf, Retoure, Zahlung, DATEV, Prüferexport, Voranmeldung und Belegablage in einem Test | Bedienung dieser Kette in der Oberfläche |
-| E-Rechnung | eigene Regeln und Tests | veraPDF und KoSIT laufen nur in der CI, in dieser Sitzung nicht |
+| E-Rechnung | eigene Regeln und Tests; Beispielrechnungen in der CI mit veraPDF und KoSIT | Annahme durch echte Empfängerportale |
 | DATEV | Salden aus dem Buchungsstapel gleichen dem Hauptbuch, SKR03 und SKR04 | Import in DATEV |
 | Prüferexport | `index.xml` gegen CSV, Summen gegen Hauptbuch | Prüfsoftware |
 | Voranmeldung | Kennzahlen, Aufbau der Datei | amtliches Schema 2026 |
