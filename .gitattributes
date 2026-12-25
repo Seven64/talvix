@@ -13,5 +13,6 @@ Dockerfile text eol=lf
 *.exe binary
 *.msi binary
 *.dump binary
+*.tvxbak binary
 
 pnpm-lock.yaml linguist-generated=true

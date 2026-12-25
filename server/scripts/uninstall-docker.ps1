@@ -13,6 +13,7 @@ try {
     $down = @('down', '--rmi', 'local')
     if ($DeleteData) {
         Write-Host "ACHTUNG: Löscht die Datenbank (Volume $volume) und die TLS-Zertifikate endgültig."
+        Write-Host "Auch Backups im Volume $($volume -replace '_pgdata$', '_backups') gehen verloren, vorher herauskopieren (docs/BACKUP.md)."
         Write-Host 'Ein Backup erstellt server\scripts\backup.ps1 (vorher, bei laufenden Containern).'
         if ((Read-Host 'Zum Löschen den Namen des Volumes eingeben') -cne $volume) {
             Write-Host 'Abgebrochen, nichts geändert.'
