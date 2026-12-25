@@ -1,15 +1,18 @@
 openapi: 3.1.0
 info:
-  title: TALVIX REST/OData API
-  version: 0.1.0
-  description: REST and OData interface for external systems. Generated from the same source as WebSocket protocol.
+  title: TALVIX REST API
+  version: 0.5.0
+  description: Part of the REST interface (health, login, user creation, files). Maintained by hand, see docs/PROTOCOL.md for the rest.
 servers:
-  - url: https://api.talvix.example.com/odata/v1
+  - url: https://erp.example.com/api/v1
     description: Production server
-  - url: http://localhost:8080/odata/v1
+  - url: http://localhost:8080/api/v1
     description: Development server
 paths:
   /healthz:
+    servers:
+      - url: https://erp.example.com
+      - url: http://localhost:8080
     get:
       summary: Health check
       operationId: healthz
@@ -25,6 +28,9 @@ paths:
                     type: string
                     enum: [ok]
   /readyz:
+    servers:
+      - url: https://erp.example.com
+      - url: http://localhost:8080
     get:
       summary: Readiness check (DB connectivity)
       operationId: readyz
@@ -174,6 +180,102 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /files:
+    post:
+      summary: Upload a file for a transaction
+      description: The body is the raw file content (no multipart). Requires permission transaction/<code> execute. Uploads expire after 7 days.
+      operationId: uploadFile
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          description: Transaction the file is meant for, familiar or own code
+          schema:
+            type: string
+          example: ZIMPORT
+        - name: name
+          in: query
+          description: File name; sanitized by the server
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: At most 20 MiB (20971520 bytes)
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: File stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileRef'
+        '400':
+          description: VALIDATION_REQUIRED (code missing or unknown), FILE_EMPTY or VALIDATION_INVALID_BODY
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: AUTHZ_DENIED - missing permission for the transaction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: FILE_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /files/{id}:
+    get:
+      summary: Download a file
+      operationId: downloadFile
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: File content, always sent as attachment
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NOT_FOUND - missing, expired, other tenant or no permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/users:
     post:
       summary: Create user (admin only)
@@ -260,6 +362,23 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    FileRef:
+      type: object
+      required: [id, name, mime, size, sha256]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        mime:
+          type: string
+        size:
+          type: integer
+          description: Bytes
+        sha256:
+          type: string
+          description: Hexadecimal
     ErrorResponse:
       type: object
       required: [type, code, message]
