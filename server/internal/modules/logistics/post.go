@@ -27,6 +27,7 @@ type requestLine struct {
 	quantity int64
 	net      int64 // nur Rechnungen
 	tax      finance.TaxCode
+	final    bool // Restmenge schließen, nur Bewegungen
 }
 
 // totals summiert Buchungsbeträge je Vorgang.
@@ -51,12 +52,12 @@ func (t totals) entries(text string) (out []finance.Entry) {
 
 func newDoc(k *kind, o *order, r request) *doc {
 	return &doc{k: k, OrderID: o.ID, Order: o.Number, PartnerID: o.PartnerID, Partner: o.Partner, PartnerName: o.PartnerName,
-		DocumentDate: r.documentDate, PostingDate: r.postingDate, Reference: r.reference, Note: r.note, Currency: o.Currency}
+		OrderType: o.Type, Credit: k.invoice && o.credit(), DocumentDate: r.documentDate, PostingDate: r.postingDate, Reference: r.reference, Note: r.note, Currency: o.Currency}
 }
 
 // text ist der Kopftext des Buchungsbelegs.
 func (d *doc) text() string {
-	s := fmt.Sprintf("%s %s zu %s %s", d.k.flow, d.Number, d.k.name, d.Order)
+	s := fmt.Sprintf("%s %s zu %s %s", d.kind(), d.Number, d.k.name(d.OrderType), d.Order)
 	if d.k.buying() {
 		s += " (" + d.Reference + ")"
 	}
@@ -78,8 +79,14 @@ func (k *kind) nextNumber(c *txn.Ctx) (string, error) { return c.NextNumber("LOG
 //
 // Wareneingang: Bestand (oder Aufwand) an WE/RE-Verrechnung, bewertet zum Bestellpreis.
 // Warenausgang: Wareneinsatz an Bestand, bewertet zum gleitenden Durchschnitt.
+// Kundenretoure: Bestand an Wareneinsatz, bewertet zum ursprünglichen Abgangswert.
 func postMovement(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 	d := newDoc(k, o, r)
+	if o.credit() {
+		if err := lockOrigin(c, o); err != nil {
+			return nil, err
+		}
+	}
 	var ids []uuid.UUID
 	for _, l := range r.lines {
 		if l.pos.MaterialID != nil {
@@ -93,7 +100,7 @@ func postMovement(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 	sums, valuation := totals{}, ""
 	for _, l := range r.lines {
 		p := l.pos
-		it := docItem{Pos: p.Pos, ItemID: p.ID, MaterialID: p.MaterialID, Material: p.Material, Description: p.Description, Unit: p.Unit, Quantity: l.quantity}
+		it := docItem{Pos: p.Pos, ItemID: p.ID, MaterialID: p.MaterialID, Material: p.Material, Description: p.Description, Unit: p.Unit, Quantity: l.quantity, Final: l.final}
 		var s *stockRow
 		if p.MaterialID != nil {
 			if s = stocks[*p.MaterialID]; s.Service {
@@ -103,9 +110,7 @@ func postMovement(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 			}
 		}
 		if k.receipt() {
-			if it.Value, err = txn.Amount(l.quantity, p.Price); err != nil {
-				return nil, err
-			}
+			it.Value = p.moveValue(l.quantity)
 			account := finance.Expense
 			if s != nil {
 				if err := s.add(l.quantity, it.Value, o.Currency); err != nil {
@@ -116,16 +121,28 @@ func postMovement(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 			sums[account] += it.Value
 			sums[finance.GRIR] -= it.Value
 		} else if s != nil {
-			if it.Value, err = s.remove(l.quantity); err != nil {
+			currency := ""
+			if k == &goodsReturn {
+				if it.Value, currency, err = returnValue(c, p, l.quantity); err == nil {
+					err = s.add(l.quantity, it.Value, currency)
+				}
+			} else {
+				it.Value, err = s.remove(l.quantity)
+			}
+			if err != nil {
 				return nil, err
 			}
 			if valuation != "" && valuation != s.Currency {
 				return nil, txn.Errorf("Die Materialien werden in verschiedenen Währungen bewertet (%s, %s). Bitte getrennt ausbuchen", valuation, s.Currency)
 			}
 			valuation = s.Currency
-			it.StockQuantity, it.StockValue = -l.quantity, -it.Value
-			sums[finance.COGS] += it.Value
-			sums[finance.Stock] -= it.Value
+			sign := int64(-1)
+			if k == &goodsReturn {
+				sign = 1
+			}
+			it.StockQuantity, it.StockValue = sign*l.quantity, sign*it.Value
+			sums[finance.COGS] -= sign * it.Value
+			sums[finance.Stock] += sign * it.Value
 		}
 		d.Items = append(d.Items, it)
 	}
@@ -141,7 +158,10 @@ func postMovement(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 	if d.Number, err = k.nextNumber(c); err != nil {
 		return nil, err
 	}
-	return d, d.book(c, sums.entries(d.text()))
+	if err := d.book(c, sums.entries(d.text())); err != nil {
+		return nil, err
+	}
+	return d, closeItems(c, k, o.ID, o.Number, d.Items, true)
 }
 
 func (t totals) check() error {
@@ -179,11 +199,20 @@ func (p *position) clearing(quantity int64) int64 {
 // postInvoice bucht Eingangsrechnung oder Faktura. o muss gesperrt gelesen sein.
 //
 // Eingangsrechnung: WE/RE-Verrechnung, Preisdifferenz und Vorsteuer an Verbindlichkeiten.
-// Faktura: Forderungen an Erlöse und Umsatzsteuer.
+// Faktura: Forderungen an Erlöse und Umsatzsteuer; die Rechnungskorrektur umgekehrt, mit
+// negativen Mengen und Beträgen.
 func postInvoice(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 	d := newDoc(k, o, r)
-	var codes map[string]finance.TaxCode
-	d.Net, d.Tax, d.Taxes, codes = taxes(r.lines)
+	if d.Credit {
+		if err := lockInvoice(c, o.BaseID); err != nil {
+			return nil, err
+		}
+	}
+	net, tax, list, codes, err := computeTaxes(c, o, r.lines)
+	if err != nil {
+		return nil, err
+	}
+	d.Net, d.Tax, d.Taxes = net, tax, list
 	if d.Gross = d.Net + d.Tax; d.Gross > maxAmount {
 		return nil, txn.Errorf("Rechnungsbetrag ist zu groß")
 	}
@@ -191,13 +220,21 @@ func postInvoice(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 	if err != nil {
 		return nil, err
 	}
+	quantitySign := int64(1)
+	if d.Credit { // sofort verrechenbar, ohne Skonto
+		terms, quantitySign = master.Terms{}, -1
+		d.Net, d.Tax, d.Gross = -d.Net, -d.Tax, -d.Gross
+		for i := range d.Taxes {
+			d.Taxes[i].Base, d.Taxes[i].Tax = -d.Taxes[i].Base, -d.Taxes[i].Tax
+		}
+	}
 	due := terms.Due(d.DocumentDate)
 	d.Due, d.DiscountUntil, d.DiscountRate = &due, terms.DiscountUntil(d.DocumentDate), terms.DiscountRate
 	sums, sign := totals{}, int64(1)
 	for _, l := range r.lines {
 		p := l.pos
 		it := docItem{Pos: p.Pos, ItemID: p.ID, MaterialID: p.MaterialID, Material: p.Material, Description: p.Description, Unit: p.Unit,
-			Quantity: l.quantity, Value: l.net, TaxCode: l.tax.Code}
+			Quantity: quantitySign * l.quantity, Value: quantitySign * l.net, TaxCode: l.tax.Code}
 		if k.buying() {
 			it.Cleared = p.clearing(l.quantity)
 			sums[finance.GRIR] += it.Cleared
@@ -236,13 +273,13 @@ func postInvoice(c *txn.Ctx, k *kind, o *order, r request) (*doc, error) {
 // checkReversible prüft, ob der Beleg storniert werden darf.
 func (d *doc) checkReversible(c *txn.Ctx) error {
 	if d.ReversalOf != nil {
-		return txn.Errorf("%s %s ist selbst ein Stornobeleg und kann nicht storniert werden", d.k.flow.Text(), d.Number)
+		return txn.Errorf("%s %s ist selbst ein Stornobeleg und kann nicht storniert werden", d.kind().Text(), d.Number)
 	}
 	if d.By != "" {
-		return txn.Errorf("%s %s wurde bereits durch %s storniert", d.k.flow.Text(), d.Number, d.By)
+		return txn.Errorf("%s %s wurde bereits durch %s storniert", d.kind().Text(), d.Number, d.By)
 	}
 	if d.k.invoice {
-		return nil
+		return d.checkNoReturns(c)
 	}
 	var invoice string
 	err := c.Tx.QueryRow(c, `SELECT v.number FROM goods_movement_item m
@@ -269,7 +306,11 @@ func reverseDoc(c *txn.Ctx, d *doc, date time.Time) (*doc, error) {
 		return nil, txn.FieldErrorf("reversal_date", "Stornodatum darf nicht vor dem Buchungsdatum des Belegs liegen")
 	}
 	if d.k.invoice {
-		if err := finance.CheckUnpaid(c, d.ID, txn.T("%s %s", d.k.flow.Text(), d.Number)); err != nil {
+		if err := finance.CheckUnpaid(c, d.ID, txn.T("%s %s", d.kind().Text(), d.Number)); err != nil {
+			return nil, err
+		}
+		// Noch einmal nach der Zeilensperre: Eine gleichzeitige Retoure ist jetzt sichtbar.
+		if err := d.checkNoReturns(c); err != nil {
 			return nil, err
 		}
 	}
@@ -293,11 +334,7 @@ func reverseDoc(c *txn.Ctx, d *doc, date time.Time) (*doc, error) {
 	var diff int64 // ursprünglicher Wert minus tatsächlich abgebuchter Bestandswert
 	for _, it := range d.Items {
 		if it.StockQuantity > 0 {
-			s := stocks[*it.MaterialID]
-			if s.Quantity > 0 && s.Currency != d.Currency {
-				return nil, txn.Errorf("Material %s wird inzwischen in %s bewertet; der Beleg ist in %s", s.Material, s.Currency, d.Currency)
-			}
-			value, err := s.undoReceipt(it.StockQuantity, it.StockValue)
+			value, err := stocks[*it.MaterialID].undo(it.StockQuantity, it.StockValue, d.Currency)
 			if err != nil {
 				return nil, err
 			}
@@ -334,11 +371,15 @@ func reverseDoc(c *txn.Ctx, d *doc, date time.Time) (*doc, error) {
 	if d.k.invoice {
 		tag, err := c.Tx.Exec(c, `UPDATE invoice SET cancelled = true WHERE tenant_id = $1 AND id = $2 AND NOT cancelled`, c.TenantID, d.ID)
 		if err == nil && tag.RowsAffected() != 1 {
-			err = txn.Errorf("%s %s wurde bereits storniert", d.k.flow.Text(), d.Number)
+			err = txn.Errorf("%s %s wurde bereits storniert", d.kind().Text(), d.Number)
 		}
 		if err != nil {
 			return nil, err
 		}
+	}
+	// Das Storno einer Endlieferung öffnet die Restmenge wieder.
+	if err := closeItems(c, d.k, d.OrderID, d.Order, d.Items, false); err != nil {
+		return nil, err
 	}
 	return &r, c.Audit("reverse", d.auditType(), d.Number, map[string]any{"reversed_by": nil}, map[string]any{"reversed_by": r.Number})
 }

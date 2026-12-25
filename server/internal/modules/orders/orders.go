@@ -5,6 +5,7 @@ package orders
 import (
 	"github.com/talvix/server/internal/modules/flow"
 	"github.com/talvix/server/internal/modules/master"
+	"github.com/talvix/server/internal/modules/pricing"
 	"github.com/talvix/server/internal/txn"
 )
 
@@ -24,6 +25,7 @@ type kind struct {
 	partnerCol string
 	refCol     string // leer: keine Kundenreferenz
 	linkCol    string // Verweis auf die Position in Warenbewegung und Rechnung
+	priceSide  string // Seite der Preislisten
 	flow       flow.Kind
 
 	name        string
@@ -36,31 +38,37 @@ type kind struct {
 }
 
 var purchaseOrder = kind{
-	table: "purchase_order", itemTable: "purchase_order_item", partnerCol: "supplier_id", linkCol: "purchase_item_id", flow: flow.PurchaseOrder,
+	table: "purchase_order", itemTable: "purchase_order_item", partnerCol: "supplier_id", linkCol: "purchase_item_id", flow: flow.PurchaseOrder, priceSide: pricing.Purchase,
 	name: "Bestellung", partnerName: "Lieferant", role: master.Supplier, help: master.HelpSupplier,
 	screen: "PO", firstNumber: 4500000001, codes: [3]string{"ME21N", "ME22N", "ME23N"},
 }
 
 var salesOrder = kind{
 	table: "sales_order", itemTable: "sales_order_item", partnerCol: "customer_id", refCol: "customer_reference",
-	linkCol: "sales_item_id", flow: flow.SalesOrder,
+	linkCol: "sales_item_id", flow: flow.SalesOrder, priceSide: pricing.Sales,
 	name: "Kundenauftrag", partnerName: "Kunde", role: master.Customer, help: master.HelpCustomer,
 	screen: "SO", firstNumber: 1, codes: [3]string{"VA01", "VA02", "VA03"},
 }
 
 func init() {
 	for _, k := range []*kind{&purchaseOrder, &salesOrder} {
-		flow.SetViewer(k.flow, func(c *txn.Ctx, number string) (*txn.Screen, error) {
-			doc, err := k.load(c, number)
-			if err != nil {
-				return nil, err
-			}
-			p := &program{k: k, mode: display}
-			p.show(doc)
-			return p.documentScreen(p.form), nil
-		})
+		flow.SetViewer(k.flow, k.view)
 	}
+	flow.SetViewer(flow.ReturnOrder, salesOrder.view)
+	flow.SetViewer(flow.CreditRequest, salesOrder.view)
 }
+
+func (k *kind) view(c *txn.Ctx, number string) (*txn.Screen, error) {
+	doc, err := k.load(c, number)
+	if err != nil {
+		return nil, err
+	}
+	p := &program{k: k, mode: display}
+	p.show(doc)
+	return p.documentScreen(p.form), nil
+}
+
+func (k *kind) selling() bool { return k.refCol != "" }
 
 // Register meldet die Transaktionen des Moduls an.
 func Register(r *txn.Registry) {

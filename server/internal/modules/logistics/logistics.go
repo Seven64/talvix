@@ -1,6 +1,6 @@
 // Package logistics verbindet Bestellung und Kundenauftrag mit Bestand und
 // Buchhaltung: Wareneingang (MIGO), Eingangsrechnung (MIRO), Warenausgang (VL01N),
-// Faktura (VF01), Bestandsübersicht (MMBE) und Materialbewegungen (MB51).
+// Faktura (VF01), Kundenretoure (ZRET), Bestandsübersicht (MMBE) und Materialbewegungen (MB51).
 // Regeln zu Bewertung und Rundung: docs/transactions/logistik.md.
 package logistics
 
@@ -23,12 +23,13 @@ const (
 type side struct {
 	table, itemTable, partnerCol string // Auftrag
 	orderCol, itemCol            string // Verweise in Bewegung und Rechnung
-	name, partnerName            string
+	orderName, partnerName       string
+	typeCol, baseCol             string // Auftragsart und Faktura zum Auftrag o
 }
 
 var (
-	purchase = side{"purchase_order", "purchase_order_item", "supplier_id", "purchase_order_id", "purchase_item_id", "Bestellung", "Lieferant"}
-	sales    = side{"sales_order", "sales_order_item", "customer_id", "sales_order_id", "sales_item_id", "Kundenauftrag", "Kunde"}
+	purchase = side{"purchase_order", "purchase_order_item", "supplier_id", "purchase_order_id", "purchase_item_id", "Bestellung", "Lieferant", "'STANDARD'", "NULL::uuid"}
+	sales    = side{"sales_order", "sales_order_item", "customer_id", "sales_order_id", "sales_item_id", "Kundenauftrag", "Kunde", "o.type", "o.base_invoice_id"}
 )
 
 // kind ist eine Vorgangsart mit eigener Transaktion.
@@ -48,22 +49,30 @@ var (
 	supplierInvoice = kind{side: purchase, code: "MIRO", flow: flow.SupplierInvoice, db: "SUPPLIER", invoice: true, first: 5100000001, tax: finance.InputTax, taxCode: "V19"}
 	goodsIssue      = kind{side: sales, code: "VL01N", flow: flow.GoodsIssue, db: "ISSUE", first: 4900000001}
 	customerInvoice = kind{side: sales, code: "VF01", flow: flow.CustomerInvoice, db: "CUSTOMER", invoice: true, first: 9000000001, tax: finance.OutputTax, taxCode: "A19"}
+	goodsReturn     = kind{side: sales, code: "ZRET", flow: flow.GoodsReturn, db: "RETURN", first: 4800000001}
 
-	kinds = []*kind{&goodsReceipt, &supplierInvoice, &goodsIssue, &customerInvoice}
+	kinds = []*kind{&goodsReceipt, &supplierInvoice, &goodsIssue, &customerInvoice, &goodsReturn}
 )
 
 func (k *kind) receipt() bool { return k.db == "RECEIPT" }
 func (k *kind) buying() bool  { return k.db == "SUPPLIER" }
 
 func init() {
-	for _, k := range kinds {
-		flow.SetViewer(k.flow, func(c *txn.Ctx, number string) (*txn.Screen, error) {
+	viewer := func(k *kind) flow.Viewer {
+		return func(c *txn.Ctx, number string) (*txn.Screen, error) {
 			d, err := loadDoc(c, k, number)
 			if err != nil {
 				return nil, err
 			}
 			return docScreen(d), nil
-		})
+		}
+	}
+	for _, k := range kinds {
+		flow.SetViewer(k.flow, viewer(k))
+	}
+	flow.SetViewer(flow.CreditNote, viewer(&customerInvoice))
+	for k := range internalKinds {
+		flow.SetViewer(k, func(c *txn.Ctx, number string) (*txn.Screen, error) { return internalScreen(c, k, number) })
 	}
 }
 

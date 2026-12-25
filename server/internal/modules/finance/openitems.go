@@ -36,7 +36,7 @@ type itemSelection struct {
 // ledgerRow ist ein Posten zum Stichtag. Anzahlungen und Zahlungen ohne am
 // Stichtag gebuchte Rechnung stehen mit negativem Vorzeichen.
 type ledgerRow struct {
-	Kind                    string // INVOICE, ADVANCE oder PAYMENT
+	Kind                    string // INVOICE, CREDIT, ADVANCE oder PAYMENT
 	Partner, Name           string
 	Number, Reference       string
 	Date, Due               time.Time
@@ -59,15 +59,16 @@ func queryLedger(c *txn.Ctx, k *payKind, sel itemSelection) ([]ledgerRow, error)
 			WHERE p.tenant_id = $1 AND p.kind = $3 AND d.currency = $4 AND d.posting_date <= $5
 				AND NOT EXISTS (SELECT 1 FROM gl_document r WHERE r.tenant_id = d.tenant_id AND r.reversal_of = d.id AND r.posting_date <= $5)
 		), inv AS (
-			SELECT v.id, v.partner_id, v.number, v.reference, v.document_date, coalesce(v.due_date, v.document_date) AS due_date, v.discount_date, v.gross
-			FROM invoice v WHERE v.tenant_id = $1 AND v.kind = $2 AND v.currency = $4 AND v.posting_date <= $5 AND v.reversal_of IS NULL AND v.gross > 0
+			SELECT v.id, v.partner_id, v.number, v.reference, v.document_date, coalesce(v.due_date, v.document_date) AS due_date, v.discount_date, v.gross, v.credit_note
+			FROM invoice v WHERE v.tenant_id = $1 AND v.kind = $2 AND v.currency = $4 AND v.posting_date <= $5 AND v.reversal_of IS NULL AND v.gross <> 0
 				AND NOT EXISTS (SELECT 1 FROM invoice r WHERE r.tenant_id = v.tenant_id AND r.reversal_of = v.id AND r.posting_date <= $5)
 		), item AS (
-			SELECT i.invoice_id, i.amount, pay.* FROM payment_item i JOIN pay ON pay.id = i.payment_id WHERE i.tenant_id = $1
+			SELECT i.invoice_id, CASE WHEN x.credit_note THEN -i.amount ELSE i.amount END AS amount, pay.* FROM payment_item i JOIN pay ON pay.id = i.payment_id
+			JOIN invoice x ON x.tenant_id = i.tenant_id AND x.id = i.invoice_id WHERE i.tenant_id = $1
 		), used AS (
 			SELECT a.advance_id, a.amount, pay.* FROM payment_advance a JOIN pay ON pay.id = a.payment_id WHERE a.tenant_id = $1
 		), ledger AS (
-			SELECT 'INVOICE' AS kind, partner_id, number, reference, document_date, due_date, discount_date, gross,
+			SELECT CASE WHEN credit_note THEN 'CREDIT' ELSE 'INVOICE' END AS kind, partner_id, number, reference, document_date, due_date, discount_date, gross,
 				coalesce((SELECT sum(amount) FROM item WHERE item.invoice_id = inv.id), 0) AS paid FROM inv
 			UNION ALL
 			SELECT 'ADVANCE', partner_id, key, reference, posting_date, posting_date, NULL, -advance,
@@ -120,6 +121,8 @@ func (p *openItems) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		ref := flow.Ref{Kind: flow.Posting, Number: in.PickRow["number"]}
 		if in.PickRow["kind"] == txn.T("Rechnung") {
 			ref.Kind = p.k.invoiceName
+		} else if in.PickRow["kind"] == flow.CreditNote.Text() {
+			ref.Kind = flow.CreditNote
 		}
 		return p.flow.Open(c, ref)
 	}
@@ -164,7 +167,8 @@ func (p *openItems) list(c *txn.Ctx, sel itemSelection) (*txn.Screen, error) {
 		{Field: "discount_date", Header: "Skonto bis", Type: txn.Date, Width: 100},
 		amountCol("gross", "Betrag"), amountCol("paid", "Ausgeglichen"),
 	}}
-	kinds := map[string]string{"INVOICE": txn.T("Rechnung"), "ADVANCE": txn.T("Anzahlung"), "PAYMENT": txn.T("Zahlung")}
+	kinds := map[string]string{"INVOICE": txn.T("Rechnung"), "ADVANCE": txn.T("Anzahlung"), "PAYMENT": txn.T("Zahlung"),
+		"CREDIT": flow.CreditNote.Text()}
 	var total, overdue, records int64
 	for _, r := range list {
 		total, overdue, records = r.Total, r.Overdue, r.Records

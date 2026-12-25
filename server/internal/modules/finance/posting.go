@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/talvix/server/internal/modules/flow"
 	"github.com/talvix/server/internal/txn"
 )
 
@@ -114,9 +115,9 @@ func Reverse(c *txn.Ctx, id uuid.UUID, date time.Time, reference string, extra .
 // origin nennt den Vorgang, der den Beleg erzeugt hat, sonst leer.
 func origin(c *txn.Ctx, id uuid.UUID) (string, error) {
 	var kind, number string
-	err := c.Tx.QueryRow(c, `SELECT CASE kind WHEN 'RECEIPT' THEN 'GR' ELSE 'GI' END, number
+	err := c.Tx.QueryRow(c, `SELECT kind, number
 		FROM goods_movement WHERE tenant_id = $1 AND gl_document_id = $2
-		UNION ALL SELECT CASE kind WHEN 'SUPPLIER' THEN 'SI' ELSE 'CI' END, number
+		UNION ALL SELECT CASE WHEN kind = 'SUPPLIER' THEN 'SI' WHEN credit_note THEN 'CN' ELSE 'CI' END, number
 		FROM invoice WHERE tenant_id = $1 AND gl_document_id = $2
 		UNION ALL SELECT 'YC', f.fiscal_year::text FROM fiscal_closing_document x
 		JOIN fiscal_closing f ON f.tenant_id = x.tenant_id AND f.id = x.closing_id
@@ -128,10 +129,14 @@ func origin(c *txn.Ctx, id uuid.UUID) (string, error) {
 		return "", err
 	}
 	switch kind {
-	case "GR":
+	case "RECEIPT":
 		return txn.T("Wareneingang %s", number), nil
-	case "GI":
+	case "ISSUE":
 		return txn.T("Warenausgang %s", number), nil
+	case "RETURN", "OPENING", "CONSUME", "PRODUCE":
+		return txn.T("%s %s", flow.MovementKind(kind).Text(), number), nil
+	case "CN":
+		return txn.T("%s %s", flow.CreditNote.Text(), number), nil
 	case "SI":
 		return txn.T("Eingangsrechnung %s", number), nil
 	case "YC":

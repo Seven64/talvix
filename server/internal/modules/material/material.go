@@ -135,8 +135,8 @@ func (p create) Start(*txn.Ctx) (*txn.Screen, error) {
 
 func (p create) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	number := strings.ToUpper(in.Get("number"))
-	if number != "" && !numberPattern.MatchString(number) {
-		return nil, txn.FieldErrorf("number", "Materialnummer: höchstens 18 Zeichen, erlaubt sind A-Z, 0-9 und - _ . /")
+	if err := checkNumber(number); err != nil {
+		return nil, err
 	}
 	d, err := parse(in)
 	if err != nil {
@@ -152,11 +152,7 @@ func (p create) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 				return nil, err
 			}
 		}
-		tag, err := c.Tx.Exec(c, `INSERT INTO material (tenant_id, number, description, type, material_group, base_unit, price, currency,
-				net_weight, weight_unit, note, created_by, changed_by)
-			VALUES ($1,$2,$3,$4,$5,$6,$7::text::numeric,$8,$9::text::numeric,$10,$11,$12,$12) ON CONFLICT (tenant_id, number) DO NOTHING`,
-			c.TenantID, d.Number, d.Description, d.Type, d.Group, d.Unit, txn.SQLDecimal(d.Price, 2), d.Currency,
-			txn.SQLDecimal(d.Weight, 3), d.WeightUnit, d.Note, c.UserID.String())
+		tag, err := c.Tx.Exec(c, insertSQL, d.insertArgs(c)...)
 		if err != nil {
 			return nil, err
 		}

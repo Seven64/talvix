@@ -35,8 +35,19 @@ type doc struct {
 	Due, DiscountUntil   *time.Time
 	DiscountRate         int64 // Hundertstel Prozent
 	Paid                 int64 // durch Zahlungen ausgeglichen, nur Rechnungen
+	OrderType            string
+	Credit               bool   // Rechnungskorrektur: Mengen und Beträge negativ
+	Base                 string // Nummer der korrigierten Faktura
 	Items                []docItem
 	Taxes                []docTax
+}
+
+// kind ist die Belegart: Rechnungen zu Retoure und Gutschrift sind Rechnungskorrekturen.
+func (d *doc) kind() flow.Kind {
+	if d.Credit {
+		return flow.CreditNote
+	}
+	return d.k.flow
 }
 
 // docItem: Value ist bei Bewegungen der gebuchte Wert, bei Rechnungen der Nettobetrag.
@@ -53,6 +64,7 @@ type docItem struct {
 	StockValue    int64
 	Cleared       int64
 	TaxCode       string
+	Final         bool // hat die Restmenge der Position geschlossen
 }
 
 type docTax struct {
@@ -66,12 +78,16 @@ func (d *doc) status() string {
 }
 
 func loadDoc(c *txn.Ctx, k *kind, number string) (*doc, error) {
-	table, extra := "goods_movement", "x.posting_date, 0::bigint, 0::bigint, 0::bigint, NULL::date, NULL::date, 0::bigint"
+	table, extra := "goods_movement", "x.posting_date, 0::bigint, 0::bigint, 0::bigint, NULL::date, NULL::date, 0::bigint, false"
 	if k.invoice {
-		table, extra = "invoice", "x.document_date, (x.net*100)::bigint, (x.tax*100)::bigint, (x.gross*100)::bigint, coalesce(x.due_date, x.document_date), x.discount_date, (x.discount_rate*100)::bigint"
+		table, extra = "invoice", "x.document_date, (x.net*100)::bigint, (x.tax*100)::bigint, (x.gross*100)::bigint, coalesce(x.due_date, x.document_date), x.discount_date, (x.discount_rate*100)::bigint, x.credit_note"
 	}
 	d := &doc{k: k}
-	err := c.Tx.QueryRow(c, `SELECT x.id, x.seq, x.number, o.id, o.number, p.id, p.number, p.name, x.posting_date, x.reference, x.note, x.currency,
+	base := "''"
+	if k.table == sales.table {
+		base = "coalesce((SELECT b.number FROM invoice b WHERE b.tenant_id = o.tenant_id AND b.id = o.base_invoice_id), '')"
+	}
+	err := c.Tx.QueryRow(c, `SELECT `+k.typeCol+`, `+base+`, x.id, x.seq, x.number, o.id, o.number, p.id, p.number, p.name, x.posting_date, x.reference, x.note, x.currency,
 			x.reversal_of, coalesce(orig.number, ''), coalesce(rev.number, ''), x.gl_document_id, coalesce(g.number || '/' || g.fiscal_year, ''), `+extra+`
 		FROM `+table+` x
 		JOIN `+k.table+` o ON o.tenant_id = x.tenant_id AND o.id = x.`+k.orderCol+`
@@ -80,8 +96,8 @@ func loadDoc(c *txn.Ctx, k *kind, number string) (*doc, error) {
 		LEFT JOIN `+table+` rev ON rev.tenant_id = x.tenant_id AND rev.reversal_of = x.id
 		LEFT JOIN gl_document g ON g.tenant_id = x.tenant_id AND g.id = x.gl_document_id
 		WHERE x.tenant_id = $1 AND x.kind = $2 AND x.number = $3`, c.TenantID, k.db, number).
-		Scan(&d.ID, &d.Seq, &d.Number, &d.OrderID, &d.Order, &d.PartnerID, &d.Partner, &d.PartnerName, &d.PostingDate, &d.Reference, &d.Note, &d.Currency,
-			&d.ReversalOf, &d.Of, &d.By, &d.GLID, &d.GL, &d.DocumentDate, &d.Net, &d.Tax, &d.Gross, &d.Due, &d.DiscountUntil, &d.DiscountRate)
+		Scan(&d.OrderType, &d.Base, &d.ID, &d.Seq, &d.Number, &d.OrderID, &d.Order, &d.PartnerID, &d.Partner, &d.PartnerName, &d.PostingDate, &d.Reference, &d.Note, &d.Currency,
+			&d.ReversalOf, &d.Of, &d.By, &d.GLID, &d.GL, &d.DocumentDate, &d.Net, &d.Tax, &d.Gross, &d.Due, &d.DiscountUntil, &d.DiscountRate, &d.Credit)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, txn.FieldErrorf("document_number", "%s %s ist nicht vorhanden", k.flow.Text(), number)
 	}
@@ -89,12 +105,12 @@ func loadDoc(c *txn.Ctx, k *kind, number string) (*doc, error) {
 		return nil, err
 	}
 	sql := `SELECT i.pos, i.` + k.itemCol + `, i.material_id, coalesce(m.number, ''), i.description, i.unit, (i.quantity*1000)::bigint,
-			(i.value*100)::bigint, (i.stock_quantity*1000)::bigint, (i.stock_value*100)::bigint, 0::bigint, ''
+			(i.value*100)::bigint, (i.stock_quantity*1000)::bigint, (i.stock_value*100)::bigint, 0::bigint, '', i.final
 		FROM goods_movement_item i LEFT JOIN material m ON m.tenant_id = i.tenant_id AND m.id = i.material_id
 		WHERE i.tenant_id = $1 AND i.movement_id = $2 ORDER BY i.pos`
 	if k.invoice {
 		sql = `SELECT i.pos, i.` + k.itemCol + `, i.material_id, coalesce(m.number, ''), i.description, i.unit, (i.quantity*1000)::bigint,
-				(i.net*100)::bigint, 0::bigint, 0::bigint, (i.cleared*100)::bigint, i.tax_code
+				(i.net*100)::bigint, 0::bigint, 0::bigint, (i.cleared*100)::bigint, i.tax_code, false
 			FROM invoice_item i LEFT JOIN material m ON m.tenant_id = i.tenant_id AND m.id = i.material_id
 			WHERE i.tenant_id = $1 AND i.invoice_id = $2 ORDER BY i.pos`
 	}
@@ -126,6 +142,9 @@ func (d *doc) snapshot() map[string]any {
 			items[i]["tax_code"] = it.TaxCode
 		} else {
 			items[i]["stock_value"] = txn.SQLDecimal(it.StockValue, 2)
+			if it.Final {
+				items[i]["final"] = true
+			}
 		}
 	}
 	s := map[string]any{"kind": d.k.db, "order": d.Order, "posting_date": d.PostingDate.Format(time.DateOnly), "reference": d.Reference,
@@ -135,6 +154,9 @@ func (d *doc) snapshot() map[string]any {
 	}
 	if d.k.invoice {
 		s["net"], s["tax"], s["gross"] = txn.SQLDecimal(d.Net, 2), txn.SQLDecimal(d.Tax, 2), txn.SQLDecimal(d.Gross, 2)
+		if d.Credit {
+			s["credit_note"], s["base_invoice"] = true, d.Base
+		}
 	}
 	return s
 }
@@ -151,11 +173,11 @@ func (d *doc) insert(c *txn.Ctx) error {
 	b := &pgx.Batch{}
 	if d.k.invoice {
 		if err := c.Tx.QueryRow(c, `INSERT INTO invoice (tenant_id, number, kind, `+d.k.orderCol+`, partner_id, document_date, posting_date, reference, note,
-				currency, net, tax, gross, reversal_of, gl_document_id, created_by, due_date, discount_date, discount_rate)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::text::numeric,$12::text::numeric,$13::text::numeric,$14,$15,$16,$17,$18,$19::text::numeric) RETURNING id`,
+				currency, net, tax, gross, reversal_of, gl_document_id, created_by, due_date, discount_date, discount_rate, credit_note)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::text::numeric,$12::text::numeric,$13::text::numeric,$14,$15,$16,$17,$18,$19::text::numeric,$20) RETURNING id`,
 			c.TenantID, d.Number, d.k.db, d.OrderID, d.PartnerID, d.DocumentDate, d.PostingDate, d.Reference, d.Note, d.Currency,
 			txn.SQLDecimal(d.Net, 2), txn.SQLDecimal(d.Tax, 2), txn.SQLDecimal(d.Gross, 2), d.ReversalOf, d.GLID, c.UserID.String(),
-			d.Due, d.DiscountUntil, txn.SQLDecimal(d.DiscountRate, 2)).Scan(&d.ID); err != nil {
+			d.Due, d.DiscountUntil, txn.SQLDecimal(d.DiscountRate, 2), d.Credit).Scan(&d.ID); err != nil {
 			return err
 		}
 		for _, it := range d.Items {
@@ -177,10 +199,10 @@ func (d *doc) insert(c *txn.Ctx) error {
 		}
 		for _, it := range d.Items {
 			b.Queue(`INSERT INTO goods_movement_item (tenant_id, movement_id, pos, `+d.k.itemCol+`, material_id, description, unit, quantity, value,
-					stock_quantity, stock_value)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::numeric,$9::text::numeric,$10::text::numeric,$11::text::numeric)`, c.TenantID, d.ID, it.Pos, it.ItemID,
+					stock_quantity, stock_value, final)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::numeric,$9::text::numeric,$10::text::numeric,$11::text::numeric,$12)`, c.TenantID, d.ID, it.Pos, it.ItemID,
 				it.MaterialID, it.Description, it.Unit, txn.SQLDecimal(it.Quantity, 3), txn.SQLDecimal(it.Value, 2),
-				txn.SQLDecimal(it.StockQuantity, 3), txn.SQLDecimal(it.StockValue, 2))
+				txn.SQLDecimal(it.StockQuantity, 3), txn.SQLDecimal(it.StockValue, 2), it.Final)
 		}
 	}
 	if err := c.Tx.SendBatch(c, b).Close(); err != nil {
@@ -191,13 +213,16 @@ func (d *doc) insert(c *txn.Ctx) error {
 
 func docScreen(d *doc) *txn.Screen {
 	k := d.k
-	s := txn.NewScreen(k.code+".DOC", txn.T("%s %s", k.flow.Text(), d.Number)).WithBack().Add(
-		show("document_number", string(k.flow), txn.Char, d.Number),
+	s := txn.NewScreen(k.code+".DOC", txn.T("%s %s", d.kind().Text(), d.Number)).WithBack().Add(
+		show("document_number", string(d.kind()), txn.Char, d.Number),
 		show("status", "Status", txn.Char, d.status()),
-		show("order_number", k.name, txn.Char, d.Order),
+		show("order_number", string(k.name(d.OrderType)), txn.Char, d.Order),
 		show("partner", k.partnerName, txn.Char, d.Partner),
 		show("partner_name", "Name", txn.Char, d.PartnerName),
 	)
+	if d.Base != "" {
+		s.Add(show("base_invoice", "Bezug zur Faktura", txn.Char, d.Base))
+	}
 	if k.invoice {
 		s.Add(show("document_date", "Rechnungsdatum", txn.Date, txn.FormatDate(d.DocumentDate)))
 	}
@@ -220,7 +245,9 @@ func docScreen(d *doc) *txn.Screen {
 	}}
 	if k.invoice {
 		s.Add(show("net", "Netto", txn.Dec, money(d.Net)), show("tax", "Steuer", txn.Dec, money(d.Tax)), show("gross", "Brutto", txn.Dec, money(d.Gross)))
-		if d.ReversalOf == nil && d.By == "" {
+		if d.Credit && d.ReversalOf == nil && d.By == "" {
+			s.Add(show("paid", "Verrechnet", txn.Dec, money(-d.Paid)), show("open", "Offen", txn.Dec, money(d.Gross+d.Paid)))
+		} else if d.ReversalOf == nil && d.By == "" {
 			s.Add(show("due_date", "Fällig am", txn.Date, txn.FormatDate(*d.Due)))
 			if d.DiscountUntil != nil {
 				s.Add(show("discount_date", "Skonto bis", txn.Date, txn.FormatDate(*d.DiscountUntil)), show("discount_rate", "Skonto %", txn.Dec, money(d.DiscountRate)))

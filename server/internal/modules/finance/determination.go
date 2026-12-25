@@ -29,6 +29,9 @@ const (
 	CustomerAdvance  Purpose = "CUSTOMER_ADVANCE"  // Zahlung eines Kunden ohne Rechnung
 	SupplierAdvance  Purpose = "SUPPLIER_ADVANCE"  // Zahlung an einen Lieferanten ohne Rechnung
 	Retained         Purpose = "RETAINED"          // Ergebnisvortrag beim Jahresabschluss
+
+	Opening Purpose = "OPENING" // Gegenkonto übernommener Anfangsbestände
+	WIP     Purpose = "WIP"     // Fertigung: entnommene Komponenten bis zum Zugang des Erzeugnisses
 )
 
 type purposeRule struct {
@@ -56,6 +59,9 @@ var (
 		CustomerAdvance:  {"Erhaltene Anzahlungen", "2060", []string{"LIABILITY"}},
 		SupplierAdvance:  {"Geleistete Anzahlungen", "1160", []string{"ASSET"}},
 		Retained:         {"Ergebnisvortrag", "3020", []string{"EQUITY"}},
+
+		Opening: {"Eröffnungskonto", "3090", []string{"EQUITY"}},
+		WIP:     {"Fertigung in Arbeit", "1320", []string{"ASSET"}},
 	}
 )
 
