@@ -1,6 +1,6 @@
 # Schnellstart: vom Anmelden bis zur gebuchten Rechnung
 
-**Stand:** 2026-12-24, Version 0.3.0. Dauer: etwa 10 Minuten. Alles Weitere steht im [Benutzerhandbuch](BENUTZERHANDBUCH.md).
+**Stand:** 2026-12-25, Version 0.3.0. Dauer: etwa 10 Minuten. Alles Weitere steht im [Benutzerhandbuch](BENUTZERHANDBUCH.md).
 
 Sie kaufen 100 Schrauben für 2,50 EUR ein, verkaufen 40 davon für 4,00 EUR und sehen am Ende die Buchungen.
 Bitte in einem Testmandanten üben: Gebuchte Belege lassen sich nicht löschen, nur stornieren.
@@ -19,7 +19,7 @@ Belegnummern vergibt das System. Ihre Nummern weichen von den Beispielen ab.
 
 ## 1. Anmelden
 
-System wählen, Mandant, Benutzer und Passwort eintragen, „Anmelden“. Ist für Sie die Zwei-Faktor-Anmeldung aktiv, folgt die
+Desktop-App starten oder die Adresse des Servers im Browser öffnen. System wählen, Mandant, Benutzer und Passwort eintragen, „Anmelden“. Ist für Sie die Zwei-Faktor-Anmeldung aktiv, folgt die
 Abfrage des 6-stelligen Codes.
 
 ## 2. Konten vorbereiten (`FB50`, einmal je Mandant)
