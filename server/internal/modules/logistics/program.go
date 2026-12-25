@@ -25,13 +25,14 @@ const (
 
 // program ist MIGO, MIRO, VL01N oder VF01.
 type program struct {
-	k      *kind
-	view   view
-	search string
-	order  *order // Stand der Buchungsmaske
-	shown  map[int]row
-	doc    *doc
-	flow   flow.Pane
+	k        *kind
+	view     view
+	search   string
+	reversed bool   // stornierte Rechnungen anzeigen
+	order    *order // Stand der Buchungsmaske
+	shown    map[int]row
+	doc      *doc
+	flow     flow.Pane
 }
 
 // row sind die Eingaben einer Position, wie sie angezeigt werden.
@@ -41,7 +42,7 @@ func (p *program) Start(c *txn.Ctx) (*txn.Screen, error) {
 	if err := finance.EnsureDefaults(c); err != nil {
 		return nil, err
 	}
-	return p.entryScreen(c, "")
+	return p.entryScreen(c, "", false)
 }
 
 func (p *program) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
@@ -68,14 +69,14 @@ func (p *program) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 
 // --- Einstieg ---
 
-func (p *program) entryScreen(c *txn.Ctx, search string) (*txn.Screen, error) {
+func (p *program) entryScreen(c *txn.Ctx, search string, reversed bool) (*txn.Screen, error) {
 	k := p.k
 	pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
 	orders, err := openOrders(c, k, pattern)
 	if err != nil {
 		return nil, err
 	}
-	docs, err := recentDocs(c, k, pattern)
+	docs, err := recentDocs(c, k, pattern, reversed)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +84,11 @@ func (p *program) entryScreen(c *txn.Ctx, search string) (*txn.Screen, error) {
 		txn.Field{Name: "order_number", Label: k.name, Type: txn.Numc, Length: 20},
 		txn.Field{Name: "document_number", Label: string(k.flow) + " anzeigen", Type: txn.Numc, Length: 20},
 		txn.Field{Name: "search", Label: "Suche (Nummer, " + k.partnerName + ")", Type: txn.Char, Length: 80, Value: search},
-	).AddTable(
+	)
+	if k.invoice {
+		s.Add(finance.ReversedField(reversed))
+	}
+	s.AddTable(
 		txn.Table{Name: "orders", Title: "Offen", Pickable: true, Rows: orders, Columns: []txn.Column{
 			charCol("order_number", k.name, 130), {Field: "order_date", Header: "Belegdatum", Type: txn.Date, Width: 100},
 			charCol("partner", k.partnerName, 100), charCol("partner_name", "Name", 240), decCol("total", "Gesamtwert"), charCol("currency", "Währung", 80)}},
@@ -107,6 +112,7 @@ func (p *program) entryScreen(c *txn.Ctx, search string) (*txn.Screen, error) {
 
 func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	number, document, search := in.Get("order_number"), in.Get("document_number"), in.Get("search")
+	reversed := finance.ShowReversed(in)
 	if in.OK == txn.OKPick {
 		number, document = "", ""
 		if in.PickTable == "orders" {
@@ -126,6 +132,7 @@ func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		s, err := p.docView(c, d)
 		if err == nil {
 			p.view, p.doc, p.search = viewDoc, d, search
+			p.reversed = reversed
 		}
 		return s, err
 	case number != "":
@@ -160,12 +167,13 @@ func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		s, err := p.postScreen(c, o, f, rows)
 		if err == nil {
 			p.view, p.order, p.shown, p.search = viewPost, o, rows, search
+			p.reversed = reversed
 		}
 		return s, err
 	}
-	s, err := p.entryScreen(c, search)
+	s, err := p.entryScreen(c, search, reversed)
 	if err == nil {
-		p.search = search
+		p.search, p.reversed = search, reversed
 	}
 	return s, err
 }
@@ -187,12 +195,12 @@ func (p *program) postable(o *order) error {
 
 // back zeigt die Einstiegsmaske und gibt Sperren frei.
 func (p *program) back(c *txn.Ctx) (*txn.Screen, error) {
-	s, err := p.entryScreen(c, p.search)
+	s, err := p.entryScreen(c, p.search, p.reversed)
 	if err != nil {
 		return nil, err
 	}
 	c.ReleaseLocks()
-	*p = program{k: p.k, search: p.search}
+	*p = program{k: p.k, search: p.search, reversed: p.reversed}
 	return s, nil
 }
 

@@ -1,6 +1,6 @@
 # Installationshandbuch
 
-**Stand:** 2026-12-25. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
+**Stand:** 2026-12-25, Version 0.4.0. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
 Betrieb und Fehlersuche: [RUNBOOK.md](RUNBOOK.md) · [Bekannte Grenzen](#bekannte-grenzen)
 
 TALVIX besteht aus zwei Teilen:
@@ -12,6 +12,10 @@ TALVIX besteht aus zwei Teilen:
 
 > Vor dem produktiven Einsatz auf einem Testrechner ausprobieren. Welche Wege noch nicht erprobt sind, steht unter
 > [Bekannte Grenzen](#bekannte-grenzen).
+
+> **Lizenz:** Private Nutzung, nicht-kommerzielles Lernen und der Betrieb im Homelab sind frei. Kommerzielle Nutzung und jede
+> Nutzung in Unternehmen und anderen Organisationen, auch zum Test, nur nach schriftlicher Anfrage und ausdrücklicher Freigabe:
+> [LICENSING.md](../LICENSING.md).
 
 ## Voraussetzungen
 
@@ -26,7 +30,7 @@ Freie Ports auf dem Server:
 
 | Port | Wofür | Ändern |
 |---|---|---|
-| 8080 | TALVIX-Server | Schalter `-Port` / `--port` |
+| 8080 | TALVIX-Server | Schalter `-Port` / `--port`; Adresse: [Zugriff im eigenen Netz](#zugriff-im-eigenen-netz) |
 | 5432 | PostgreSQL (nur Docker) | `TALVIX_DB_PORT` in `server/.env` |
 | 6379 | Redis (nur Docker) | `TALVIX_REDIS_PORT` in `server/.env` |
 | 80, 443 | HTTPS, nur mit `-Domain` / `--domain` | nicht änderbar |
@@ -55,7 +59,7 @@ powershell -ExecutionPolicy Bypass -File server\scripts\docker-install.ps1
 
 Das Skript legt `server/.env` mit zufälligen Passwörtern an, baut und startet die Container, wartet auf den Server
 und legt Mandant und ersten Benutzer an. Am Ende stehen dort Adresse, Mandant und Benutzer. Das Passwort zeigt es
-nicht an: Es steht in `server/.env` im Eintrag `TALVIX_BOOTSTRAP_PASSWORD`.
+nicht an: Es steht in `server/.env`, siehe [Erste Anmeldung](#erste-anmeldung).
 
 Das Skript lässt sich gefahrlos wiederholen. Vorhandene Passwörter und Daten bleiben erhalten.
 
@@ -63,12 +67,14 @@ Das Skript lässt sich gefahrlos wiederholen. Vorhandene Passwörter und Daten b
 |---|---|---|
 | `-Port 9090` | `--port 9090` | anderer Port; wird in `server/.env` gemerkt |
 | `-Domain erp.firma.de` | `--domain erp.firma.de` | HTTPS, siehe [TLS und Domain](#tls-und-domain), auch [mit IP-Adresse](#https-ohne-domain-direkt-per-ip); wird gemerkt |
+| `-Lan` | `--lan` | Port 8080 im eigenen Netz öffnen, **unverschlüsselt**; gleich `--bind 0.0.0.0`, siehe [Zugriff im eigenen Netz](#zugriff-im-eigenen-netz) |
+| `-Bind 192.168.1.50` | `--bind 192.168.1.50` | IPv4-Adresse, auf der Port 8080 lauscht (Standard `127.0.0.1`, nur dieser Rechner); wird als `TALVIX_BIND` gemerkt |
 | `-Check` | `--check` | nur prüfen |
 | `-NoStart` | `--no-start` | prüfen und `server/.env` anlegen, nicht starten |
 | `-TimeoutSec 300` | `--timeout 300` | Wartezeit auf den Server in Sekunden (Standard 180) |
 
 **Wichtig:** `server/.env` und die Datenbank gehören zusammen. Geht die Datei verloren, passt ein neu erzeugtes
-Datenbankpasswort nicht zur vorhandenen Datenbank. Die Datei deshalb sicher aufbewahren und nie weitergeben.
+Datenbankpasswort nicht zur vorhandenen Datenbank. Die Datei deshalb [getrennt sichern](#serverenv-sichern) und nie weitergeben.
 
 Eigene Compose-Befehle immer mit der Konfiguration aufrufen, zum Beispiel
 `docker compose -f server/docker-compose.yml logs -f server`.
@@ -76,6 +82,77 @@ Eigene Compose-Befehle immer mit der Konfiguration aufrufen, zum Beispiel
 Einstellungen in `server/.env` wirken nur, wenn `docker-compose.yml` sie an den Server weitergibt. Das gilt zum
 Beispiel für `TALVIX_SESSION_TTL`, `TALVIX_PASSWORD_MIN_LENGTH`, `TALVIX_FAMILIAR_CODES` und `TALVIX_UI_SCRIPTING`, nicht aber für OIDC,
 LDAP, `TALVIX_IMPORT_DIR` und `TALVIX_CONN_*`. Nach einer Änderung das Installationsskript erneut ausführen.
+
+### Zugriff im eigenen Netz
+
+Ab Werk ist der Server nur auf dem Rechner erreichbar, auf dem er läuft (`127.0.0.1`). Im Beispiel hat er im Netz die Adresse
+`192.168.1.50`.
+
+| Weg | Wer kann zugreifen | Browser | Desktop-App | Verschlüsselt |
+|---|---|---|---|---|
+| Standard | nur dieser Rechner | ja | ja, auf diesem Rechner | nicht nötig |
+| `--lan` / `-Lan` | alle im Netz, die Port 8080 erreichen | `http://192.168.1.50:8080` | **nein** | **nein** |
+| [SSH-Tunnel](#ssh-tunnel) | wer ein SSH-Konto auf dem Server hat | `http://localhost:8080` | ja | ja, durch SSH |
+| [HTTPS per IP](#https-ohne-domain-direkt-per-ip) | alle im Netz, die Port 443 erreichen | `https://192.168.1.50` | ja | ja, Stammzertifikat je Arbeitsplatz |
+| [HTTPS mit Domain](#tls-und-domain) | alle, die den Namen erreichen, auch aus dem Internet | `https://erp.firma.de` | ja | ja |
+
+Zum Ausprobieren im Heimnetz genügt `--lan`, für einzelne Personen mit App der SSH-Tunnel, für alles andere HTTPS.
+
+**Mit `--lan` freigeben** (nur Weg A):
+
+1. Auf dem Server ausführen:
+
+   ```powershell
+   server\scripts\docker-install.ps1 -Lan          # Windows
+   ```
+   ```sh
+   bash server/scripts/docker-install.sh --lan     # Linux/macOS
+   ```
+
+2. Auf dem Server prüfen, worauf Port 8080 lauscht (Linux). `0.0.0.0:8080` heißt im Netz erreichbar, `127.0.0.1:8080` nur lokal:
+
+   ```sh
+   ss -ltn | grep ':8080'
+   hostname -I
+   ```
+
+   Der zweite Befehl nennt die Adressen des Servers. Die eigene Netzadresse ist meist die erste, `172.…` gehört oft zu Docker.
+3. Auf einem anderen Rechner `http://192.168.1.50:8080/readyz` im Browser öffnen. Es muss `{"status":"ready"}` erscheinen.
+4. `http://192.168.1.50:8080` öffnen und anmelden.
+
+Zurück auf „nur dieser Rechner“: dasselbe Skript mit `--bind 127.0.0.1` bzw. `-Bind 127.0.0.1` ausführen.
+
+> **Sicherheit bei `--lan`:** Passwörter und alle Daten gehen im Klartext durchs Netz.
+>
+> - Nur in einem Netz verwenden, dessen Teilnehmern Sie vertrauen, nie im Gäste-WLAN.
+> - Im Router keine Portweiterleitung auf 8080 einrichten. Auf einem Server mit öffentlicher IP `--lan` nicht verwenden.
+> - Die Firewall `ufw` hält den Zugriff nicht auf: Docker öffnet seine Ports an ihr vorbei. Mit `--bind` und einer einzelnen Adresse
+>   lauscht der Server nur in diesem Netz.
+
+- Das Skript merkt sich die Adresse, bei einem Update ist der Schalter nicht nötig.
+- PostgreSQL und Redis bleiben in jedem Fall nur lokal erreichbar.
+- Bei einer nicht lokalen Adresse erzeugt das Skript `TALVIX_METRICS_TOKEN`, weil `/metrics` sonst für alle im Netz lesbar wäre.
+- Mit `--bind 192.168.1.50` antwortet der Server **nur** dort, auf dem Server selbst also nicht mehr unter `localhost`.
+
+### SSH-Tunnel
+
+Verschlüsselt und ohne Änderung am Server, auch für die Desktop-App. Nötig ist ein SSH-Zugang zum Server. Auf dem Arbeitsplatz:
+
+```sh
+ssh -N -L 8080:127.0.0.1:8080 benutzer@192.168.1.50
+```
+
+Der Befehl zeigt nach der Anmeldung nichts an und muss offen bleiben. So lange ist TALVIX auf dem Arbeitsplatz unter
+`http://localhost:8080` erreichbar, in der App und im Browser. `Strg+C` beendet den Tunnel.
+
+Ist Port 8080 auf dem Arbeitsplatz belegt, links einen anderen nehmen und dann `http://localhost:18080` eintragen:
+
+```sh
+ssh -N -L 18080:127.0.0.1:8080 benutzer@192.168.1.50
+```
+
+Der rechte Teil ist die Sicht des Servers: Bei `--port 9090` dort `127.0.0.1:9090`, bei `--bind 192.168.1.50` dort
+`192.168.1.50:8080` eintragen.
 
 ### UI-Scripting freigeben
 
@@ -120,7 +197,8 @@ startet den Server im Hintergrund. `-Port` und `-NoStart` gelten auch hier, `--n
 
 - Der Server startet nach einem Neustart des Rechners **nicht** von selbst. Der mitgelieferte Windows-Dienst
   funktioniert voraussichtlich nicht ([RUNBOOK, Abschnitt 7](RUNBOOK.md#7-windows-dienst)). Für Dauerbetrieb Weg A nehmen.
-- Der Server lauscht auf allen Netzwerkadressen. Nur lokal: `TALVIX_HTTP_ADDR=127.0.0.1:8080` in `server/.env`.
+- Der Server lauscht auf allen Netzwerkadressen, unverschlüsselt. Nur lokal: `TALVIX_HTTP_ADDR=127.0.0.1:8080` in `server/.env`.
+  `TALVIX_BIND` gilt nur mit Docker.
 - Ist auf dem Rechner auch Docker installiert, wählen `backup`, `restore` und `update` immer den Docker-Weg.
 
 ## Desktop-App installieren
@@ -153,22 +231,24 @@ beendet das Setup sie nach Rückfrage. Vorher offene Eingaben sichern.
 ### Stille Installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.3.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.4.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installiert ohne Fenster, eine laufende App im Zielordner wird ohne Rückfrage beendet.
 - `/currentuser` installiert für den eigenen, `/allusers` für alle Benutzer (als Administrator ausführen).
 - `/D=` legt den Zielordner fest: letzter Schalter, ohne Anführungszeichen. Einen eigenen, leeren Ordner angeben, in dem
   der Benutzer schreiben darf, denn die Deinstallation löscht den ganzen Ordner. Ohne `/D=` gilt der Standardordner.
-- MSI: `msiexec /i TALVIX-0.3.0.msi /qn` als Administrator.
+- MSI: `msiexec /i TALVIX-0.4.0.msi /qn` als Administrator.
 
-Getestet ist die stille Installation der EXE mit `/currentuser`. `/allusers` und die MSI sind gebaut, aber nicht erprobt.
+Automatisch getestet sind die stille Installation der EXE für den eigenen Benutzer und die der MSI. Die EXE mit `/allusers` ist nicht
+erprobt.
 
 ## Im Browser öffnen
 
 Mit Docker liefert der Server die Oberfläche gleich mit: seine Adresse im Browser öffnen, zum Beispiel
 `http://localhost:8080` oder mit [HTTPS](#tls-und-domain) `https://erp.firma.de`. Das System ist dort schon eingetragen.
-Bei [HTTPS per IP](#https-ohne-domain-direkt-per-ip) muss der Arbeitsplatz zuerst dem Stammzertifikat vertrauen.
+Bei [HTTPS per IP](#https-ohne-domain-direkt-per-ip) muss der Arbeitsplatz zuerst dem Stammzertifikat vertrauen. Von anderen
+Rechnern aus geht es erst nach der Freigabe: [Zugriff im eigenen Netz](#zugriff-im-eigenen-netz).
 
 Ohne Docker (Weg B) die Oberfläche einmal bauen (Node.js und pnpm nötig), in `server/.env` den vollständigen Pfad
 des Ordners `client/dist/web` als `TALVIX_WEB_DIR` eintragen und den Server neu starten:
@@ -182,11 +262,18 @@ pnpm --filter talvix-client build:web
 
 1. App starten, im Anmeldefenster „Verbindungen“ öffnen.
 2. Name, Server-URL und Standard-Mandant eintragen, „System hinzufügen“.
-   - Server auf demselben Rechner: `http://localhost:8080`
-   - Server im Netz: `https://erp.firma.de`
+
+   | Server | Server-URL in der App |
+   |---|---|
+   | auf demselben Rechner | `http://localhost:8080` |
+   | im Netz, über [SSH-Tunnel](#ssh-tunnel) | `http://localhost:8080` (oder der gewählte lokale Port) |
+   | im Netz, mit [HTTPS](#tls-und-domain) | `https://erp.firma.de` oder `https://192.168.1.50`, ohne `:8080` |
+   | im Netz, `http://192.168.1.50:8080` | **geht nicht**, nur im Browser |
+
 3. „Ping“ prüft, ob der Server antwortet. „Anmelden“ wählt das System aus.
 
-**Entfernte Server brauchen HTTPS.** Die App erlaubt unverschlüsseltes `http` nur zu `localhost` und `127.0.0.1`.
+**Entfernte Server brauchen HTTPS oder einen Tunnel.** Die App erlaubt unverschlüsseltes `http` nur zu `localhost` und
+`127.0.0.1`. Daran ändert auch `--lan` nichts.
 
 Für viele Arbeitsplätze: Liste einmal anlegen, mit „Export JSON“ speichern und auf den anderen mit „Importieren …“ laden.
 Passwörter enthält die Liste nicht.
@@ -208,7 +295,7 @@ Das startet zusätzlich den Proxy Caddy, der das Zertifikat selbst holt und erne
 
 - Kontrolle: `https://erp.firma.de/readyz` zeigt `{"status":"ready"}`.
 - Kommt kein Zertifikat: `docker compose -f server/docker-compose.yml --profile tls logs proxy`.
-- Port 8080 bleibt nur auf dem Server selbst erreichbar.
+- Port 8080 bleibt nur auf dem Server selbst erreichbar. Wurde vorher `--lan` verwendet, mit `--bind 127.0.0.1` wieder schließen.
 - Ohne Domain im eigenen Netz: [HTTPS direkt per IP](#https-ohne-domain-direkt-per-ip).
 - Rein interne Namen ohne öffentliches DNS bekommen so kein Zertifikat. Dann die IP nehmen oder einen eigenen Proxy mit eigenem
   Zertifikat vor `http://127.0.0.1:8080` setzen, ebenso bei Weg B. Er muss auch WebSocket (`/ws`) weiterleiten.
@@ -252,13 +339,26 @@ sein, denn das Zertifikat gilt nur für diese Adresse.
 - Der Arbeitsplatz vertraut danach allen Zertifikaten, die dieser Server ausstellt. Nur bei eigenen Servern eintragen.
 - `uninstall-docker` mit `-DeleteData` / `--delete-data` löscht auch die Zertifizierungsstelle. Nach einer
   Neuinstallation die Schritte 2 bis 4 wiederholen.
-- `TALVIX_BIND=0.0.0.0` ist kein Ersatz: Es öffnet Port 8080 unverschlüsselt im Netz, und die App lehnt `http` zu
-  entfernten Servern trotzdem ab.
+- `--lan` (`TALVIX_BIND=0.0.0.0`) ist kein Ersatz für HTTPS: Es öffnet Port 8080 unverschlüsselt, und zwar nur für den Browser. Die
+  App lehnt `http` zu entfernten Servern weiterhin ab.
 
 ## Erste Anmeldung
 
-1. In der App das System wählen. Mandant ist `DEMO`, Benutzer `admin`, solange `server/.env` nichts anderes sagt.
-2. Passwort aus `server/.env` kopieren, Eintrag `TALVIX_BOOTSTRAP_PASSWORD`.
+1. In der App das System wählen oder den Server im Browser öffnen. Mandant ist `DEMO`, Benutzer `admin`, solange `server/.env`
+   nichts anderes sagt.
+2. Das Passwort steht auf dem **Server** in `server/.env`, Eintrag `TALVIX_BOOTSTRAP_PASSWORD`. Dort im Projektordner anzeigen und
+   den Teil hinter dem `=` kopieren:
+
+   ```sh
+   grep '^TALVIX_BOOTSTRAP_PASSWORD=' server/.env               # Linux/macOS
+   ```
+   ```powershell
+   Select-String '^TALVIX_BOOTSTRAP_PASSWORD=' server\.env      # Windows
+   ```
+
+3. Nach der ersten Anmeldung das Passwort ändern.
+
+Der Eintrag gilt nur, wenn der Benutzer neu angelegt wird. Ihn später zu ändern, ändert das Passwort nicht.
 
 ### Passwort wechseln
 
@@ -267,8 +367,7 @@ sein, denn das Zertifikat gilt nur für diese Adresse.
 
 Ein vergessenes Passwort setzt ein anderer Verwalter in `SU01` zurück.
 
-Danach gilt der Wert in `server/.env` nicht mehr. Erneutes Ausführen der Installation ändert ein vorhandenes Passwort
-nicht. Einzelheiten zu `SU01`: [transactions/benutzer.md](transactions/benutzer.md).
+Danach gilt der Wert in `server/.env` nicht mehr, auch nicht nach erneutem Ausführen der Installation. Einzelheiten zu `SU01`: [transactions/benutzer.md](transactions/benutzer.md).
 
 ## Update
 
@@ -284,7 +383,7 @@ git pull --ff-only
 bash server/scripts/docker-install.sh
 ```
 
-Port und Domain merkt sich das Skript in `server/.env`, die Schalter sind beim Update nicht nötig. Kontrolle: Die Adresse
+Port, Adresse und Domain merkt sich das Skript in `server/.env`, die Schalter sind beim Update nicht nötig. Kontrolle: Die Adresse
 des Servers zeigt im Browser die Anmeldeseite, `/readyz` meldet `{"status":"ready"}`.
 
 Im Einzelnen:
@@ -303,7 +402,7 @@ eingerichtet. Offene Eingaben vorher sichern: `/S` beendet eine laufende App ohn
 aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest):
 
 ```powershell
-$v = '0.3.0'
+$v = '0.4.0'
 $setup = "$env:TEMP\TALVIX-Setup-$v.exe"
 Invoke-WebRequest "https://github.com/Seven64/talvix/releases/download/v$v/TALVIX-Setup-$v.exe" -OutFile $setup -UseBasicParsing
 Start-Process $setup -Wait -ArgumentList '/S /currentuser'
@@ -312,22 +411,46 @@ Start-Process $setup -Wait -ArgumentList '/S /currentuser'
 Wurde die App für alle Benutzer oder in einen eigenen Ordner installiert, dieselben Schalter wie bei der
 [ersten Installation](#stille-installation) verwenden. Der Browser braucht kein Update, er lädt die Oberfläche vom Server.
 
-Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5](RUNBOOK.md#4-deployment).
+Änderungen je Version: [CHANGELOG.md](../CHANGELOG.md). Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5](RUNBOOK.md#4-deployment).
 
 ## Backup und Wiederherstellung
 
 | | Windows | Linux/macOS |
 |---|---|---|
 | Backup | `server\scripts\backup.ps1` | `bash server/scripts/backup.sh` |
-| Wiederherstellen | `server\scripts\restore.ps1 backups\talvix-….dump` | `bash server/scripts/restore.sh backups/talvix-….dump` |
+| Wiederherstellen | `server\scripts\restore.ps1 server\backups\talvix-….dump` | `bash server/scripts/restore.sh server/backups/talvix-….dump` |
 
-- Das Backup landet in `backups/`. Es enthält Passwort-Hashes, also geschützt aufbewahren, am besten auf einem anderen
-  Rechner. `server/.env` ist nicht enthalten und muss getrennt gesichert werden.
+- Das Backup landet in `server/backups/`. Es enthält Passwort-Hashes, also geschützt aufbewahren, am besten auf einem anderen
+  Rechner. `server/.env` ist nicht enthalten: [getrennt sichern](#serverenv-sichern).
 - Bei Docker müssen die Container laufen.
 - Weg B: In `server/.env` zusätzlich `TALVIX_DB_ADMIN_DSN` mit einer Rolle setzen, die alle Mandanten lesen darf, zum
   Beispiel `postgres`.
 - Die Wiederherstellung überschreibt die Datenbank nach Rückfrage. Bei Docker stoppt und startet das Skript den Server
   selbst, bei Weg B vorher selbst stoppen. Scheitert sie, bleibt die Datenbank unverändert.
+
+### server/.env sichern
+
+Die Datei enthält alle Geheimnisse des Servers im Klartext. Nach der Installation und nach jeder Änderung daran sichern, unter Linux
+im Projektordner:
+
+```sh
+install -m 600 server/.env "$HOME/talvix-env-$(date +%Y%m%d).sicherung"
+```
+
+`-m 600` heißt: Nur der eigene Benutzer darf die Kopie lesen. Danach vom eigenen Rechner aus abholen und verschlüsselt ablegen, etwa in
+einem Passwortmanager. Den Dateinamen anpassen:
+
+```sh
+scp benutzer@192.168.1.50:talvix-env-20261225.sicherung .
+```
+
+Unter Windows die Datei in einen Ordner kopieren, den nur Sie lesen dürfen.
+
+- Nicht neben dem Datenbank-Backup aufbewahren, nicht per E-Mail oder Chat senden, nie in Git einchecken.
+- `POSTGRES_PASSWORD` gehört zur vorhandenen Datenbank: Sie behält das Passwort, mit dem sie angelegt wurde. Fehlt die Datei, kommt
+  der Server nicht mehr an die Daten.
+- `TALVIX_MFA_SECRET` sichert laufende Zwei-Faktor-Anmeldungen ab. Ein neuer Wert bricht nur Anmeldungen ab, die gerade laufen.
+- Zurückspielen: `install -m 600 "$HOME/talvix-env-20261225.sicherung" server/.env`, dann das Installationsskript ausführen.
 
 ## Deinstallation
 
@@ -353,7 +476,11 @@ Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5]
 |---|---|
 | Docker-Dienst antwortet nicht | Docker Desktop starten; Linux: `sudo systemctl start docker` |
 | `permission denied` bei `docker` unter Linux | Benutzer in die Gruppe `docker` aufnehmen (`sudo usermod -aG docker $USER`), ganz abmelden und neu anmelden |
-| `No space left on device` | `df -h /` prüfen. In einer VM die Festplatte vergrößern und neu starten. Wächst die Partition nicht mit, in Ubuntu-Cloud-Images `sudo growpart /dev/sda 1` und `sudo resize2fs /dev/sda1` (Gerät mit `lsblk` prüfen) |
+| `No space left on device` | [Speicherplatz voll](#speicherplatz-voll) |
+| Auf dem Server erreichbar, von anderen Rechnern nicht | Der Server lauscht nur auf `127.0.0.1`. Mit `ss -ltn` prüfen und einen Weg wählen: [Zugriff im eigenen Netz](#zugriff-im-eigenen-netz). Steht dort schon `0.0.0.0:8080`, Adresse des Servers und Firewall dazwischen prüfen, bei einer VM auch die der Virtualisierung |
+| `ssh`: `bind … Address already in use` oder `cannot listen to port: 8080` | Port 8080 ist auf dem Arbeitsplatz belegt: [anderen lokalen Port nehmen](#ssh-tunnel) |
+| `ssh`: `channel … open failed: connect failed: Connection refused` | Der Tunnel steht, aber auf dem Server antwortet dort nichts. Auf dem Server `curl http://127.0.0.1:8080/readyz` prüfen und Port und Adresse im Befehl angleichen |
+| `git pull`: `Your local changes … would be overwritten by merge` | [Update durch eigene Änderungen blockiert](#update-durch-eigene-änderungen-blockiert) |
 | Docker läuft im Modus für Windows-Container | Rechtsklick auf das Docker-Symbol, „Switch to Linux containers“ |
 | Port … ist belegt | Vorschlag in der Meldung befolgen. Verursacher unter Windows: `Get-NetTCPConnection -LocalPort 8080 -State Listen` |
 | Volume enthält schon eine Datenbank, `POSTGRES_PASSWORD` fehlt | Früheres Passwort in `server/.env` eintragen |
@@ -361,9 +488,65 @@ Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5]
 | Server nach … s nicht bereit | Ausgegebene Servermeldungen lesen, dann [RUNBOOK, Abschnitt 2](RUNBOOK.md#2-fehlerbilder) |
 | App meldet „Server nicht erreichbar“, `http://<Server>:8080/readyz` antwortet aber | Die App erlaubt `http` nur zum eigenen Rechner. HTTPS einrichten: [mit Domain](#tls-und-domain) oder [per IP](#https-ohne-domain-direkt-per-ip) |
 | App meldet „Server nicht erreichbar“ trotz `https` | `curl.exe --ssl-no-revoke https://<Server>/readyz` auf dem Arbeitsplatz ausführen. Bei `SEC_E_UNTRUSTED_ROOT` [Stammzertifikat eintragen](#https-ohne-domain-direkt-per-ip), sonst Firewall für Port 443 prüfen |
-| „ungültige Zugangsdaten“ direkt nach der Installation | Prüfen, ob das gewählte System wirklich auf den neuen Server zeigt und das Passwort aus dessen `server/.env` stammt |
+| „ungültige Zugangsdaten“ direkt nach der Installation | Prüfen, ob das gewählte System wirklich auf den neuen Server zeigt und das Passwort aus dessen `server/.env` stammt, ohne Leerzeichen kopiert. Bestand die Datenbank schon vorher, gilt das damalige Passwort: Der Eintrag wirkt [nur bei der ersten Anlage](#erste-anmeldung) |
 | Anmeldung meldet `RATE_LIMITED` | Eine Minute warten; hinter einem Proxy `TALVIX_TRUSTED_PROXIES` prüfen |
 | Weißes Fenster in der App | [RUNBOOK, Abschnitt 6](RUNBOOK.md#6-desktop-app) |
+
+### Speicherplatz voll
+
+1. Nachsehen, wo der Platz fehlt:
+
+   ```sh
+   df -h /
+   docker system df
+   ```
+
+2. Belegt Docker viel unter „Build Cache“, löscht `docker builder prune` nur diesen Zwischenspeicher; der nächste Bau dauert länger.
+   `docker system prune --volumes` **nicht** verwenden: Der Befehl kann Datenbanken löschen.
+3. Ist die Platte einer VM zu klein, sie vergrößern. In Proxmox auf dem Proxmox-Host, mit der Nummer der VM (`scsi0` ist der Name
+   der Platte unter „Hardware“):
+
+   ```sh
+   qm resize <VMID> scsi0 +20G
+   ```
+
+4. Die VM neu starten und `df -h /` erneut prüfen. Cloud-Images vergrößern die Partition dabei meist selbst.
+5. Ist `/` noch so klein wie vorher, von Hand vergrößern. Das Gerät zuerst mit `lsblk` prüfen; das Beispiel gilt für
+   Ubuntu-Cloud-Images mit ext4:
+
+   ```sh
+   sudo growpart /dev/sda 1
+   sudo resize2fs /dev/sda1
+   ```
+
+Verkleinern lässt sich die Platte so nicht. Vorher ein [Backup](#backup-und-wiederherstellung) erstellen.
+
+### Update durch eigene Änderungen blockiert
+
+`git pull` bricht ab, wenn eine Datei von Hand geändert wurde, zum Beispiel `docker-compose.yml`, um den Server im Netz zu öffnen.
+Dafür gibt es jetzt `--lan`.
+
+1. Ansehen, was geändert wurde, und eigene Werte notieren:
+
+   ```sh
+   git status --short
+   git diff
+   ```
+
+2. Die Datei auf den ausgelieferten Stand zurücksetzen. Die eigene Änderung ist danach weg:
+
+   ```sh
+   git checkout -- server/docker-compose.yml
+   ```
+
+3. Aktualisieren und den Zugriff über den Schalter einstellen:
+
+   ```sh
+   git pull --ff-only
+   bash server/scripts/docker-install.sh --lan
+   ```
+
+`server/.env` ist nicht betroffen, Git verwaltet die Datei nicht.
 
 ## Bekannte Grenzen
 
@@ -371,12 +554,15 @@ Hinweise für ältere Stände und der Weg zurück: [RUNBOOK, Abschnitte 4 und 5]
 |---|---|
 | Docker unter Linux | Installation, Anmeldung, Wiederholung und Deinstallation laufen bei jeder Änderung automatisch mit echtem Docker |
 | Docker unter Windows | PowerShell-Skripte nur mit nachgestelltem Docker geprüft |
+| Zugriff im Netz mit `--lan` / `--bind` | neu in 0.4.0; ein automatischer Test unter Linux ist angelegt, der Zugriff von einem zweiten Rechner noch nicht von Hand erprobt |
+| SSH-Tunnel | nicht mit App und Server erprobt |
+| Platte einer VM vergrößern | nicht erprobt, Namen von Platte und Partition können abweichen |
 | HTTPS mit Caddy | Weiterleitung, Startseite im Browser, Anmeldung und WebSocket automatisch geprüft, mit internem Zertifikat; ein öffentliches Zertifikat (Let's Encrypt) nicht |
 | HTTPS per IP | Installation unter Ubuntu 24.04 und Abruf von `/readyz` über die IP von Hand geprüft; Anmeldung und Buchungen mit der App über eine IP im eigenen Netz von Hand geprüft |
 | Kubernetes (Helm) | Installation, Aktualisierung und Anmeldung mit zwei Instanzen automatisch in einem Testcluster geprüft; Ingress und Lastskalierung nicht |
 | Windows-Dienst | startet voraussichtlich nicht, siehe [RUNBOOK, Abschnitt 7](RUNBOOK.md#7-windows-dienst) |
 | Setup-EXE | stille Installation, Start und Deinstallation automatisch geprüft, nicht der Weg durch die Fenster |
-| MSI, Installation für alle Benutzer | stille Installation, Start und Deinstallation automatisch geprüft |
+| MSI (installiert für alle Benutzer) | stille Installation, Start und Deinstallation automatisch geprüft; die EXE mit `/allusers` nicht |
 | Signatur, automatische Updates | nicht vorhanden; Windows SmartScreen warnt vor der Setup-Datei |
 | Desktop-App für macOS und Linux | nicht angeboten |
 

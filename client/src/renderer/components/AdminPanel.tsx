@@ -6,6 +6,7 @@ import { apiFetch, responseError } from '../services/http'
 import { useAuthStore, sessionApiBase } from '../stores/authStore'
 import { useUiStore } from '../stores/uiStore'
 import { NumberInput } from './NumberInput'
+import { copyText } from './grid/gridExport'
 
 type Section = 'users' | 'roles' | 'tenants' | 'sessions' | 'audit' | 'messages' | 'apikeys' | 'webhooks' | 'connectors'
 
@@ -304,7 +305,7 @@ function ApiKeysSection() {
       {createdKey && (
         <div className="sap-secret-note">
           {t('keyNew')} <strong className="sap-mono">{createdKey}</strong>{' '}
-          <button type="button" className="sap-btn" onClick={() => void navigator.clipboard?.writeText(createdKey)}>{t('copy')}</button>
+          <button type="button" className="sap-btn" onClick={() => void copyText(createdKey).then((ok) => { if (!ok) toast({ key: 'gridCopyFailed' }, 'E') })}>{t('copy')}</button>
         </div>
       )}
       <table className="sap-admin-table"><thead><tr><th>{t('name')}</th><th>{t('scopes')}</th><th>{t('lastUsedAt')}</th><th>{t('expires')}</th><th>{t('status')}</th><th>{t('action')}</th></tr></thead>

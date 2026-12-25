@@ -19,6 +19,7 @@ while [ $# -gt 0 ]; do
     --timeout) TIMEOUT="${2:-}"; case "$TIMEOUT" in ''|0|*[!0-9]*) die "--timeout: Zahl größer 0 erwartet." ;; esac; shift ;;
     --check) CHECK=1 ;;
     --no-start) NO_START=1 ;;
+    --lan|--bind) die "$1 gibt es nur mit Docker. Ohne Docker legt TALVIX_HTTP_ADDR in server/.env die Adresse fest." ;;
     --domain) die "--domain gibt es nur mit Docker. Ohne Docker einen eigenen TLS-Proxy vorschalten." ;;
     *) die "Unbekannter Schalter: $1" ;;
   esac

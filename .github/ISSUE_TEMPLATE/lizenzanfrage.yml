@@ -1,0 +1,67 @@
+name: Lizenz anfragen
+description: Freigabe für Unternehmen, Selbständige, Behörden, Vereine oder Bildungseinrichtungen anfragen
+title: "Lizenzanfrage: "
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Dieses Issue ist öffentlich.** Bitte keine vertraulichen Angaben eintragen: keine privaten Kontaktdaten, Preise, Verträge, Zugangsdaten oder Geschäftsdaten.
+
+        Private Nutzung, nicht-kommerzielles Lernen und Homelab brauchen keine Anfrage. Einzelheiten: [LICENSING.md](https://github.com/Seven64/talvix/blob/main/LICENSING.md)
+  - type: dropdown
+    id: art
+    attributes:
+      label: Wer möchte TALVIX nutzen?
+      options:
+        - Unternehmen
+        - Selbständige oder Freiberufler
+        - Behörde oder öffentliche Stelle
+        - Verein, Stiftung oder andere Organisation
+        - Bildungs- oder Forschungseinrichtung
+        - Unklar, bitte einordnen
+    validations:
+      required: true
+  - type: input
+    id: organisation
+    attributes:
+      label: Organisation
+      description: Freiwillig. Eine allgemeine Angabe wie „Handelsbetrieb, 20 Beschäftigte“ reicht.
+  - type: dropdown
+    id: zweck
+    attributes:
+      label: Zweck
+      multiple: true
+      options:
+        - Test oder Evaluierung
+        - Interne Nutzung
+        - Unterricht, Schulung oder Labor
+        - Einrichtung oder Betrieb für Kunden
+        - Hosting oder SaaS
+        - Verkauf oder Einbau in ein Produkt
+        - Anderes
+    validations:
+      required: true
+  - type: textarea
+    id: vorhaben
+    attributes:
+      label: Was haben Sie vor?
+      description: Kurz und allgemein. Auch angeben, ob Sie den Quelltext ändern oder TALVIX weitergeben wollen.
+    validations:
+      required: true
+  - type: input
+    id: umfang
+    attributes:
+      label: Umfang und Zeitraum
+      placeholder: z. B. 10 Benutzer, eine Installation, Test für 3 Monate
+    validations:
+      required: true
+  - type: checkboxes
+    id: bestaetigung
+    attributes:
+      label: Bestätigung
+      options:
+        - label: Mir ist bekannt, dass die Nutzung erst nach ausdrücklicher schriftlicher Freigabe durch den Rechteinhaber erlaubt ist. Keine Antwort ist keine Freigabe.
+          required: true
+        - label: Die Anfrage enthält keine vertraulichen Angaben.
+          required: true

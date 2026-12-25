@@ -42,11 +42,18 @@ env_keys() { [ ! -f "$ENV_FILE" ] || sed -nE 's/^[[:space:]]*([A-Za-z_][A-Za-z0-
 
 is_port() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; }
 
+# IPv4-Adresse ohne führende Nullen (die lehnt Docker ab).
+is_ipv4() {
+  local o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+  local re="^$o(\.$o){3}$"
+  [[ "$1" =~ $re ]]
+}
+
 port_used() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
 http_ok() {
   if command -v curl >/dev/null 2>&1; then curl -fs --noproxy '*' -m 3 "$1" >/dev/null 2>&1
-  else wget -q -T 3 -t 1 -O - "$1" >/dev/null 2>&1; fi
+  else http_proxy="" wget -q -T 3 -t 1 -O - "$1" >/dev/null 2>&1; fi
 }
 
 # Wartet, bis der Server samt Datenbank bereit ist (/readyz liefert 200).
@@ -60,10 +67,11 @@ wait_ready() { # url sekunden
   return 1
 }
 
-summary() { # url
+summary() { # url [adresse im netz]
   echo ""
   echo "== Fertig =="
   echo "Adresse:    $1"
+  [ -z "${2:-}" ] || [ "$2" = "$1" ] || echo "Im Netz:    $2 (unverschlüsselt, siehe ACHTUNG oben)"
   echo "Mandant:    $(env_get TALVIX_BOOTSTRAP_TENANT)"
   echo "Benutzer:   $(env_get TALVIX_BOOTSTRAP_USERNAME)"
   echo "Passwort:   steht in $ENV_FILE, Eintrag TALVIX_BOOTSTRAP_PASSWORD"

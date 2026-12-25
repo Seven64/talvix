@@ -11,6 +11,10 @@
     "dist/renderer/**/*",
     "package.json"
   ],
+  "extraFiles": [
+    { "from": "../LICENSE", "to": "LICENSE.talvix.txt" },
+    { "from": "../THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" }
+  ],
   "extraMetadata": {
     "main": "dist/main/main.js"
   },

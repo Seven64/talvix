@@ -1,6 +1,6 @@
 # Schnellstart: vom Anmelden bis zur gebuchten Rechnung
 
-**Stand:** 2026-12-25, Version 0.3.0. Dauer: etwa 10 Minuten. Alles Weitere steht im [Benutzerhandbuch](BENUTZERHANDBUCH.md).
+**Stand:** 2026-12-25, Version 0.4.0. Dauer: etwa 10 Minuten. Alles Weitere steht im [Benutzerhandbuch](BENUTZERHANDBUCH.md).
 
 Sie kaufen 100 Schrauben für 2,50 EUR ein, verkaufen 40 davon für 4,00 EUR und sehen am Ende die Buchungen.
 Bitte in einem Testmandanten üben: Gebuchte Belege lassen sich nicht löschen, nur stornieren.
@@ -19,8 +19,8 @@ Belegnummern vergibt das System. Ihre Nummern weichen von den Beispielen ab.
 
 ## 1. Anmelden
 
-Desktop-App starten oder die Adresse des Servers im Browser öffnen. System wählen, Mandant, Benutzer und Passwort eintragen, „Anmelden“. Ist für Sie die Zwei-Faktor-Anmeldung aktiv, folgt die
-Abfrage des 6-stelligen Codes.
+Desktop-App starten oder die Adresse des Servers im Browser öffnen. System wählen, Mandant, Benutzer und Passwort eintragen,
+„Anmelden“. Ist für Sie die Zwei-Faktor-Anmeldung aktiv, folgt die Abfrage des 6-stelligen Codes.
 
 ## 2. Konten vorbereiten (`FB50`, einmal je Mandant)
 
@@ -101,7 +101,8 @@ Buchungsbelege. Ein Klick öffnet einen Beleg, „Zurück“ (`F3`) führt zurü
 | 4010 Umsatzerlöse | -160,00 | Verkaufserlös |
 | 5010 Materialaufwand | 100,00 | 40 verkaufte Schrauben zu 2,50 |
 
-Habensalden sind negativ. Doppelklick auf ein Konto zeigt die Einzelposten, ein weiterer den Beleg.
+Habensalden sind negativ. Doppelklick auf ein Konto zeigt die Einzelposten, ein weiterer den Beleg. Haben Sie beim Üben etwas
+storniert, blendet „Stornierte Belege: Anzeigen“ diese Belege ein; die Endsalden bleiben gleich.
 
 ## Wenn es hakt
 
@@ -115,5 +116,5 @@ Habensalden sind negativ. Doppelklick auf ein Konto zeigt die Einzelposten, ein 
 | keine Berechtigung für Transaktion | das Recht bei der Administration anfragen |
 | Der Server kennt diese Transaktion nicht mehr | „Mit Eingaben neu öffnen“ wählen; nach einer Buchung zuerst unter „Gebucht“ nachsehen |
 
-Das System ist keine geprüfte Buchhaltung; Zahlungen und Jahresabschluss fehlen
-([Grenzen](BENUTZERHANDBUCH.md#10-grenzen)).
+Zahlungen, Mahnungen und Jahresabschluss beschreibt das [Benutzerhandbuch](BENUTZERHANDBUCH.md). Das System ist keine geprüfte
+Buchhaltung ([Grenzen](BENUTZERHANDBUCH.md#10-grenzen)).

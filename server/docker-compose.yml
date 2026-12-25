@@ -4,7 +4,9 @@
 #   danach immer: docker compose --env-file server/.env …
 # ACHTUNG: Die Standardpasswörter sind nur für lokale Entwicklung. Alle Ports
 # sind deshalb nur auf diesem Rechner erreichbar; nach außen führt der
-# TLS-Proxy (--profile tls) oder bewusst TALVIX_BIND=0.0.0.0.
+# TLS-Proxy (--profile tls) oder im eigenen Netz bewusst TALVIX_BIND=0.0.0.0
+# (unverschlüsselt; Schalter der Installer: --lan/--bind bzw. -Lan/-Bind).
+# PostgreSQL und Redis bleiben immer lokal.
 name: talvix
 services:
   server:
