@@ -20,6 +20,7 @@ prefer_env_file
 VOLUME="$(data_volume)"
 if [ -n "$DELETE" ]; then
   echo "ACHTUNG: Löscht die Datenbank (Volume $VOLUME) und die TLS-Zertifikate endgültig."
+  echo "Auch Backups im Volume ${VOLUME%_pgdata}_backups gehen verloren, vorher herauskopieren (docs/BACKUP.md)."
   echo "Ein Backup erstellt server/scripts/backup.sh (vorher, bei laufenden Containern)."
   printf 'Zum Löschen den Namen des Volumes eingeben: '
   answer=""; read -r answer || true

@@ -62,6 +62,8 @@ keystore/
 backups/
 backups_test/
 *.dump
+*.tvxbak
+*.tvxbak.part
 /server/import/
 # Lokales Hilfsskript mit Zugangsdaten
 /test_login.ps1

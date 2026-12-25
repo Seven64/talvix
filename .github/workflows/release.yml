@@ -1,0 +1,228 @@
+name: Release
+
+# Tag v*: Windows-Pakete bauen, signieren, prüfen und veröffentlichen.
+# Von Hand gestartet: derselbe Ablauf als Probe, veröffentlicht wird nichts.
+# Einrichtung der Signatur: docs/CODE-SIGNING.md
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      signieren:
+        description: "Probelauf auch signieren (verbraucht eine Signaturanfrage bei SignPath)"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# Alle Actions sind auf einen Commit festgelegt: Ein verschobener Tag könnte sonst
+# fremden Code in die Pakete oder an die Zugangsdaten bringen.
+jobs:
+  build:
+    name: Pakete bauen
+    runs-on: windows-latest # SignPath verlangt von GitHub gestellte Runner
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag, Version und CHANGELOG vergleichen
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(jq -er .version client/package.json | tr -d '\r')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::Ungültige Version in client/package.json"; exit 1; }
+          if [ "$EVENT" = push ] && [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG passt nicht zur Version $version in client/package.json"; exit 1
+          fi
+          # Fehlt der Abschnitt, soll das vor dem Bauen auffallen
+          bash .github/scripts/release-notes.sh "$version" nein /dev/null "$GITHUB_REPOSITORY" > /dev/null
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: "12.9.1"
+      # Bewusst ohne Cache: Er könnte aus einem anderen Lauf stammen
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - name: Pakete bauen
+        working-directory: client
+        run: pnpm build:electron && pnpm exec electron-builder --win nsis msi --publish never
+      - name: Pakete einsammeln
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir pakete
+          cp "client/dist/electron/TALVIX-Setup-$VERSION.exe" "client/dist/electron/TALVIX-$VERSION.msi" pakete/
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pakete-unsigniert
+          path: pakete
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    name: Signieren und prüfen
+    needs: build
+    runs-on: windows-latest
+    # Die Freigabe bei SignPath erfolgt von Hand, der Job wartet darauf
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read # SignPath holt das Artefakt und liest die Angaben zum Lauf
+    outputs:
+      signed: ${{ steps.mode.outputs.signed }}
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Signatur möglich?
+        id: mode
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+          SKIP: ${{ github.event_name == 'workflow_dispatch' && !inputs.signieren }}
+        run: |
+          if [ "$SKIP" = true ]; then
+            echo "::notice::Probelauf ohne Signatur"
+            echo "Probelauf ohne Signatur." >> "$GITHUB_STEP_SUMMARY"
+            echo "signed=nein" >> "$GITHUB_OUTPUT"
+          elif [ -z "$TOKEN" ]; then
+            echo "::warning title=Pakete sind nicht signiert::Das Secret SIGNPATH_API_TOKEN fehlt. Windows warnt vor diesen Paketen. Einrichtung: docs/CODE-SIGNING.md"
+            printf '%s\n' '> [!WARNING]' '> **Die Pakete sind nicht signiert.** Das Secret `SIGNPATH_API_TOKEN` fehlt, siehe docs/CODE-SIGNING.md.' >> "$GITHUB_STEP_SUMMARY"
+            echo "signed=nein" >> "$GITHUB_OUTPUT"
+          else
+            for name in ORGANIZATION PROJECT POLICY PUBLISHER; do
+              [ -n "${!name}" ] || { echo "::error::SIGNPATH_API_TOKEN ist gesetzt, aber eine Repository-Variable fehlt ($name), siehe docs/CODE-SIGNING.md"; exit 1; }
+            done
+            echo "signed=ja" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.mode.outputs.signed == 'nein'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pakete-unsigniert
+          path: pakete
+      # Schlägt dieser Schritt fehl, endet der Lauf: kein stiller Rückfall auf unsigniert
+      - if: steps.mode.outputs.signed == 'ja'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: pakete
+      - name: Signatur prüfen
+        env:
+          SIGNED: ${{ steps.mode.outputs.signed }}
+          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $erwartet = "TALVIX-Setup-$env:VERSION.exe", "TALVIX-$env:VERSION.msi" | Sort-Object
+          $da = @(Get-ChildItem pakete -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath((Resolve-Path pakete), $_.FullName) } | Sort-Object)
+          if (Compare-Object $erwartet $da) { throw "Erwartet: $erwartet, vorhanden: $da" }
+          foreach ($name in $erwartet) {
+            $s = Get-AuthenticodeSignature (Join-Path pakete $name)
+            Write-Host "${name}: $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($env:SIGNED -ne 'ja') {
+              if ($s.Status -ne 'NotSigned') { throw "${name}: unerwarteter Status $($s.Status)" }
+              continue
+            }
+            if ($s.Status -ne 'Valid') { throw "${name}: Signatur ist nicht gültig ($($s.Status)): $($s.StatusMessage)" }
+            if ($s.SignerCertificate.GetNameInfo('SimpleName', $false) -cne $env:PUBLISHER) { throw "${name}: signiert von anderem Herausgeber" }
+            # Ohne Zeitstempel würde die Signatur mit dem Zertifikat ablaufen
+            if (-not $s.TimeStamperCertificate) { throw "${name}: Zeitstempel fehlt" }
+          }
+      - name: Setup-EXE installieren, starten, entfernen
+        run: .github/scripts/paket-pruefen.ps1 -Paket (Resolve-Path "pakete/TALVIX-Setup-$env:VERSION.exe").Path
+      - name: MSI installieren, starten, entfernen
+        run: .github/scripts/paket-pruefen.ps1 -Paket (Resolve-Path "pakete/TALVIX-$env:VERSION.msi").Path
+      - name: Prüfsummen und Release-Text
+        shell: bash
+        env:
+          SIGNED: ${{ steps.mode.outputs.signed }}
+        run: |
+          # Git Bash markiert Binärdateien mit *, das Format soll überall gleich sein
+          (cd pakete && sha256sum -- *.exe *.msi | sed 's/ \*/  /' > ../SHA256SUMS && mv ../SHA256SUMS .)
+          bash .github/scripts/release-notes.sh "$VERSION" "$SIGNED" pakete/SHA256SUMS "$GITHUB_REPOSITORY" > RELEASE.md
+          { echo '```'; cat pakete/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            pakete
+            RELEASE.md
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Veröffentlichen
+    needs: [build, sign]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # Release anlegen
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - name: Release anlegen oder ergänzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          (cd pakete && sha256sum -c SHA256SUMS)
+          tag="v$VERSION"
+          files=("pakete/TALVIX-Setup-$VERSION.exe" "pakete/TALVIX-$VERSION.msi" pakete/SHA256SUMS)
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            pre=(); [[ "$VERSION" != *-* ]] || pre=(--prerelease)
+            gh release create "$tag" --verify-tag --title "TALVIX $VERSION" --notes-file RELEASE.md "${pre[@]}" "${files[@]}"
+            exit 0
+          fi
+          # Vorhandene Dateien nie ersetzen: Ihre Prüfsummen sind schon veröffentlicht.
+          gh release view "$tag" --json assets --jq '.assets[] | .name + " " + (.digest // "")' > vorhanden.txt
+          for f in "${files[@]}"; do
+            name="$(basename "$f")"
+            old="$(awk -v n="$name" '$1 == n { print $2; exit }' vorhanden.txt)"
+            if ! awk -v n="$name" '$1 == n { found = 1 } END { exit !found }' vorhanden.txt; then
+              gh release upload "$tag" "$f"
+            elif [ "$old" != "sha256:$(sha256sum "$f" | cut -d' ' -f1)" ]; then
+              echo "::error::$name liegt schon mit anderem Inhalt im Release $tag"; exit 1
+            fi
+          done
+          gh release view "$tag" --json body --jq .body > alt.md
+          if ! grep -q 'SHA256SUMS' alt.md; then
+            { cat alt.md; echo; cat RELEASE.md; } > neu.md
+            gh release edit "$tag" --notes-file neu.md
+          fi
