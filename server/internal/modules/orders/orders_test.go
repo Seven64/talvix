@@ -98,8 +98,8 @@ func TestAnlegen(t *testing.T) {
 		}
 		// ENTER ergänzt und rechnet, speichert aber nicht.
 		d.Do("ENTER", head(nil), items(row("", "m1", "", "3", "", "", ""), row("77", "", "Montage", "1,5", "H", "80", "01.02.2027"))).WantOK("enter")
-		want(t, "ergänzte Zeile", strings.Join(d.Table("items").Rows[0], "|"), "10|M1|Schraube|3,000|ST|2,50|7,50|20270110")
-		want(t, "Freitextzeile", strings.Join(d.Table("items").Rows[1], "|"), "20||Montage|1,500|H|80,00|120,00|20270201")
+		want(t, "ergänzte Zeile", strings.Join(d.Table("items").Rows[0], "|"), "10|M1|Schraube|3,000|ST|2,50|7,50|20270110|||Materialpreis")
+		want(t, "Freitextzeile", strings.Join(d.Table("items").Rows[1], "|"), "20||Montage|1,500|H|80,00|120,00|20270201|||Manuell")
 		want(t, "Kopf", d.Field("total")+d.Field("currency")+d.Field("partner_name"), "127,50EURAlpha")
 		want(t, "Belege nach ENTER", e.Scalar(`SELECT count(*) FROM `+k.table), "0")
 
