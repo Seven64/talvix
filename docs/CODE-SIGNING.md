@@ -51,8 +51,8 @@ Software. Die Foundation prüft den Antrag; ob TALVIX angenommen wird, ist offen
 - Mehr-Faktor-Anmeldung für alle Beteiligten, bei GitHub und SignPath.
 - Jede Signatur wird von Hand freigegeben.
 - Auf der Startseite und bei den Downloads steht eine „Code signing policy“: Dank an SignPath.io und die SignPath Foundation, die Personen je
-  Rolle (Autoren, Prüfer, Freigebende) und ein Hinweis zum Datenschutz. Dieser Abschnitt fehlt noch in der README und ist vor dem
-  Antrag zu ergänzen.
+  Rolle (Autoren, Prüfer, Freigebende) und ein Hinweis zum Datenschutz. Der Abschnitt steht in der
+  [README](../README.md#code-signing-policy); bei den Downloads verweist der Release-Text bisher nur auf diese Seite.
 - Gebaut wird nur auf von GitHub gestellten Runnern. Der Workflow erfüllt das.
 
 ### 2. Projekt in SignPath

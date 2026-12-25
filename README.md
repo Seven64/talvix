@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://github.com/Seven64/talvix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.4.1-0E7569" alt="Release 0.4.1"></a>
+  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.5.0-0E7569" alt="Release 0.5.0"></a>
   <img src="https://img.shields.io/badge/Status-in%20Entwicklung-FF6B4A" alt="Status: in Entwicklung">
   <img src="https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch%20%7C%20English-555555" alt="Oberfläche: Deutsch und Englisch">
   <a href="LICENSING.md"><img src="https://img.shields.io/badge/Lizenz-AGPL--3.0-0E7569" alt="Lizenz: AGPL 3.0"></a>
@@ -23,7 +23,7 @@ Transaktionscodes und Tastatur, als Windows-App oder im Browser. Der Server läu
 ![Startseite von TALVIX](docs/images/startseite.png)
 
 > [!IMPORTANT]
-> Version 0.4, in Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
+> Version 0.5, in Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
 > Vor dem Einsatz lesen: [fachliche Grenzen](docs/BENUTZERHANDBUCH.md#10-grenzen) und
 > [Grenzen im Betrieb](docs/RUNBOOK.md#9-bekannte-grenzen).
 
@@ -31,12 +31,17 @@ Transaktionscodes und Tastatur, als Windows-App oder im Browser. Der Server läu
 
 | Bereich | Umfang |
 |---|---|
-| **Einkauf** | Bestellung `ME21N`–`ME23N`, Wareneingang `MIGO`, Eingangsrechnung `MIRO` mit Vorsteuer |
-| **Verkauf** | Kundenauftrag `VA01`–`VA03`, Warenausgang `VL01N`, Faktura `VF01` mit Umsatzsteuer |
+| **Einkauf** | Bestellung `ME21N`–`ME23N`, Wareneingang `MIGO`, Eingangsrechnung `MIRO` mit Vorsteuer und Einlesen von E-Rechnungen, Einkaufspreise `ME11` |
+| **Verkauf** | Kundenauftrag `VA01`–`VA03`, Warenausgang `VL01N`, Faktura `VF01` als PDF, XRechnung oder ZUGFeRD, Preise und Staffeln `VK11`, Rabatte, Retouren `ZRET` und Rechnungskorrekturen |
 | **Material und Bestand** | Materialstamm `MM01`–`MM03`, Bestand `MMBE`, Bewegungen `MB51`, Bewertung zum gleitenden Durchschnitt |
+| **Fertigung** | Stücklisten `CS01`–`CS03`, Fertigungsaufträge `CO01`–`CO03`, Rückmeldung `CO11N` |
 | **Buchhaltung** | Belege `FB50`, Salden und Einzelposten `FBL3N`, Buchungsperioden `OB52`, Bilanz und GuV `FC10`, Jahresabschluss `FAGLGVTR` |
 | **Zahlungen** | Zahlungseingang und -ausgang mit Skonto und Anzahlung `F-28`/`F-53`, offene Posten `FBL5N`/`FBL1N`, Mahnlauf `F150`, Kontoauszug CAMT.053 `FF_5` |
-| **Verwaltung** | Geschäftspartner `BP`, Benutzer und fertige Rollen je Aufgabe, Mandanten, Audit-Log mit Hashkette, API-Keys, Webhooks, Connectoren |
+| **Steuer und Übergabe** | DATEV-Export `ZDATEV`, Prüferexport `ZGOBD`, Umsatzsteuer-Voranmeldung `FOTV` (ab Werk nur Testbetrieb), Belegablage mit Prüfsummen |
+| **Verwaltung** | Datenübernahme aus CSV und Excel `ZIMPORT`, Geschäftspartner `BP`, Benutzer und fertige Rollen je Aufgabe, Mandanten, Audit-Log mit Hashkette, API-Keys, Webhooks, Connectoren |
+
+DATEV-, Prüfer- und ELSTER-Funktionen sind nicht zertifiziert und nicht mit den amtlichen Programmen geprüft. Was läuft und was Externes
+braucht: [Finanzfunktionen für Deutschland](docs/DACH-FINANZEN.md).
 
 Alle Transaktionen mit Anleitung: [docs/TRANSACTIONS.md](docs/TRANSACTIONS.md).
 
@@ -83,7 +88,8 @@ Das Skript prüft Docker und die Ports, erzeugt zufällige Passwörter in `serve
 Administrator an. Nur prüfen, ohne etwas zu ändern: `-Check` bzw. `--check`.
 
 **2. App** aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest) installieren:
-`TALVIX-Setup-<Version>.exe`. Die Datei ist nicht signiert, Windows zeigt deshalb eine Warnung.
+`TALVIX-Setup-<Version>.exe`. Die Datei ist derzeit nicht signiert, Windows zeigt deshalb eine Warnung.
+[Prüfsumme vergleichen](docs/CODE-SIGNING.md#prüfen).
 
 **3. Verbinden:** unter „Verbindungen“ `http://localhost:8080` eintragen und mit den Angaben aus `server/.env` anmelden.
 Ohne App geht es auch: `http://localhost:8080` im Browser öffnen.
@@ -100,9 +106,11 @@ Docker, HTTPS und Verteilung auf viele Arbeitsplätze: [Installationshandbuch](d
 | Für | Dokument |
 |---|---|
 | Einstieg | [Schnellstart](docs/GUIDE.md) |
-| Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [alle Transaktionen](docs/TRANSACTIONS.md) |
-| Administration | [Installationshandbuch](docs/INSTALLATION.md), [Betrieb, Backup und Fehlersuche](docs/RUNBOOK.md), [Änderungen je Version](CHANGELOG.md) |
+| Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [alle Transaktionen](docs/TRANSACTIONS.md), [Preise, Retouren und Fertigung](docs/LOGISTIK-ERWEITERT.md), [Datenübernahme](docs/IMPORT.md) |
+| Buchhaltung und Steuer | [Finanzfunktionen für Deutschland](docs/DACH-FINANZEN.md), [Vorlage der Verfahrensdokumentation](docs/GOBD-VERFAHRENSDOKUMENTATION.md) |
+| Administration | [Installationshandbuch](docs/INSTALLATION.md), [Betrieb und Fehlersuche](docs/RUNBOOK.md), [Backup](docs/BACKUP.md), [Änderungen je Version](CHANGELOG.md) |
 | Integration | [WebSocket- und REST-Protokoll](docs/PROTOCOL.md), [Connectoren und Webhooks](docs/CONNECTOR_API.md) |
+| Entwicklung | [Entscheidungen und Prüfstand zu 0.5.0](docs/SESSION-ARCHIVE.md), [Signatur der Pakete](docs/CODE-SIGNING.md) |
 
 ## Technik
 
@@ -155,6 +163,25 @@ Umgebungsvariablen des Servers: [Runbook, Abschnitt 8](docs/RUNBOOK.md#8-befehle
 
 Fehler und Wünsche: [Issue anlegen](https://github.com/Seven64/talvix/issues/new/choose). Sicherheitslücken bitte nicht
 öffentlich melden, sondern wie in [SECURITY.md](.github/SECURITY.md) beschrieben.
+
+## Code signing policy
+
+**Stand: Es ist kein Zertifikat eingerichtet, die Windows-Pakete sind nicht signiert.** Vorbereitet ist die Signatur über die SignPath
+Foundation; ob sie TALVIX annimmt, ist offen. Sobald signiert wird, gilt:
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+| Rolle | Wer |
+|---|---|
+| Autoren (Committers) und Prüfer (Reviewers) | [Seven64](https://github.com/Seven64) |
+| Freigebende (Approvers) | [Seven64](https://github.com/Seven64) |
+
+**Datenschutz:** TALVIX überträgt keine Daten an andere Systeme, außer eine Person, die es installiert oder betreibt, veranlasst das. Die App
+spricht mit dem eingetragenen Server; der Server mit fremden Systemen nur, wenn dort zum Beispiel Webhooks, Connectoren oder eine Anmeldung
+über OIDC oder LDAP eingerichtet sind.
+
+Jede Version nennt im [Release](https://github.com/Seven64/talvix/releases), ob ihre Pakete signiert sind. Ablauf und Prüfung:
+[CODE-SIGNING.md](docs/CODE-SIGNING.md).
 
 ## Lizenz
 
