@@ -1,6 +1,6 @@
 # Runbook
 
-**Stand:** 2026-12-25, Version 0.4.0. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
+**Stand:** 2026-12-25, Version 0.4.1. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
 Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb lesen: [Bekannte Grenzen](#9-bekannte-grenzen)
 
 ## 1. Erste Diagnose
@@ -93,7 +93,7 @@ Connector-Läufe. Nach einem harten Abbruch bleiben Sitzungen gültig, Sperren l
 
 ## 5. Rollback
 
-Von 0.4.0 auf 0.3.0 genügt der alte Stand des Servers, denn 0.4.0 bringt keine neue Migration mit. Sonst:
+Von 0.4.1 oder 0.4.0 auf 0.3.0 genügt der alte Stand des Servers, denn beide bringen keine neue Migration mit. Sonst:
 
 1. Server stoppen.
 2. Altes Binary oder Image starten. Migration 00005 fügt nur eine Spalte mit Default und einen Index

@@ -1,6 +1,6 @@
 # Installationshandbuch
 
-**Stand:** 2026-12-25, Version 0.4.0. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
+**Stand:** 2026-12-25, Version 0.4.1. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
 Betrieb und Fehlersuche: [RUNBOOK.md](RUNBOOK.md) · [Bekannte Grenzen](#bekannte-grenzen)
 
 TALVIX besteht aus zwei Teilen:
@@ -13,8 +13,8 @@ TALVIX besteht aus zwei Teilen:
 > Vor dem produktiven Einsatz auf einem Testrechner ausprobieren. Welche Wege noch nicht erprobt sind, steht unter
 > [Bekannte Grenzen](#bekannte-grenzen).
 
-> **Lizenz:** Private Nutzung, nicht-kommerzielles Lernen und der Betrieb im Homelab sind frei. Kommerzielle Nutzung und jede
-> Nutzung in Unternehmen und anderen Organisationen, auch zum Test, nur nach schriftlicher Anfrage und ausdrücklicher Freigabe:
+> **Lizenz:** TALVIX ist freie Software unter der [GNU AGPL 3.0](../LICENSE) und darf privat wie in Unternehmen kostenlos genutzt
+> werden. Pflichten bei Weitergabe und geänderten Fassungen sowie Hinweise zu Version 0.4.0 und älter:
 > [LICENSING.md](../LICENSING.md).
 
 ## Voraussetzungen
@@ -231,14 +231,14 @@ beendet das Setup sie nach Rückfrage. Vorher offene Eingaben sichern.
 ### Stille Installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.4.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.4.1.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installiert ohne Fenster, eine laufende App im Zielordner wird ohne Rückfrage beendet.
 - `/currentuser` installiert für den eigenen, `/allusers` für alle Benutzer (als Administrator ausführen).
 - `/D=` legt den Zielordner fest: letzter Schalter, ohne Anführungszeichen. Einen eigenen, leeren Ordner angeben, in dem
   der Benutzer schreiben darf, denn die Deinstallation löscht den ganzen Ordner. Ohne `/D=` gilt der Standardordner.
-- MSI: `msiexec /i TALVIX-0.4.0.msi /qn` als Administrator.
+- MSI: `msiexec /i TALVIX-0.4.1.msi /qn` als Administrator.
 
 Automatisch getestet sind die stille Installation der EXE für den eigenen Benutzer und die der MSI. Die EXE mit `/allusers` ist nicht
 erprobt.
@@ -402,7 +402,7 @@ eingerichtet. Offene Eingaben vorher sichern: `/S` beendet eine laufende App ohn
 aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest):
 
 ```powershell
-$v = '0.4.0'
+$v = '0.4.1'
 $setup = "$env:TEMP\TALVIX-Setup-$v.exe"
 Invoke-WebRequest "https://github.com/Seven64/talvix/releases/download/v$v/TALVIX-Setup-$v.exe" -OutFile $setup -UseBasicParsing
 Start-Process $setup -Wait -ArgumentList '/S /currentuser'
