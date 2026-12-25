@@ -1,4 +1,5 @@
-// TALVIX-Server. Befehle: serve (Default), migrate, healthcheck, bootstrap, audit-verify.
+// TALVIX-Server. Befehle: serve (Default), migrate, healthcheck, bootstrap, audit-verify,
+// backup, backup-verify, restore.
 package main
 
 import (
@@ -15,9 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
-	"github.com/pressly/goose/v3/lock"
 
 	"github.com/talvix/server/internal/api"
 	"github.com/talvix/server/internal/audit"
@@ -50,6 +48,12 @@ func run(ctx context.Context) error {
 		return bootstrap(ctx)
 	case "audit-verify":
 		return auditVerify(ctx)
+	case "backup":
+		return backupCmd(ctx, os.Args[2:])
+	case "backup-verify":
+		return backupVerifyCmd(os.Args[2:])
+	case "restore":
+		return restoreCmd(ctx, os.Args[2:])
 	case "serve":
 		return serve(ctx)
 	default:
@@ -67,29 +71,6 @@ func load(ctx context.Context) (config.Config, *db.Pool, error) {
 		return cfg, nil, err
 	}
 	return cfg, pool, nil
-}
-
-// runMigrations führt die goose-Migrationen aus. Eine Advisory-Sperre
-// serialisiert gleichzeitig startende Instanzen (Replicas, serve + bootstrap).
-func runMigrations(ctx context.Context, cfg config.Config, pool *db.Pool) error {
-	connCfg := pool.Config().ConnConfig.Copy()
-	connCfg.RuntimeParams["statement_timeout"] = "0" // Schemaänderungen dürfen dauern
-	sqlDB := stdlib.OpenDB(*connCfg)
-	defer sqlDB.Close()
-	locker, err := lock.NewPostgresSessionLocker()
-	if err != nil {
-		return err
-	}
-	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS(cfg.MigrationsDir),
-		goose.WithSessionLocker(locker))
-	if err != nil {
-		return err
-	}
-	results, err := provider.Up(ctx)
-	for _, r := range results {
-		log.Printf("migration: %s", r)
-	}
-	return err
 }
 
 // checkRLS warnt (oder verweigert bei TALVIX_REQUIRE_RLS den Start), wenn die
@@ -117,7 +98,7 @@ func migrateCmd(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
-	return runMigrations(ctx, cfg, pool)
+	return db.Migrate(ctx, pool, cfg.MigrationsDir, 0)
 }
 
 func serve(ctx context.Context) error {
@@ -127,7 +108,7 @@ func serve(ctx context.Context) error {
 	}
 	defer pool.Close()
 
-	if err := runMigrations(ctx, cfg, pool); err != nil {
+	if err := db.Migrate(ctx, pool, cfg.MigrationsDir, 0); err != nil {
 		return fmt.Errorf("migration: %w", err)
 	}
 	if err := checkRLS(ctx, cfg, pool); err != nil {
@@ -259,7 +240,7 @@ func bootstrap(ctx context.Context) error {
 	}
 	defer pool.Close()
 
-	if err := runMigrations(ctx, cfg, pool); err != nil {
+	if err := db.Migrate(ctx, pool, cfg.MigrationsDir, 0); err != nil {
 		return fmt.Errorf("migration: %w", err)
 	}
 

@@ -52,7 +52,9 @@ jobs:
       - name: Test mit Coverage (Unit + Integration)
         env:
           TALVIX_TEST_DB_DSN: postgres://talvix:talvix@localhost:5432/talvix_test?sslmode=disable
-        run: go test -race -coverprofile=coverage.out ./...
+          # Backup-Tests: sieht alle Mandanten. Fehlt die Variable, schlagen sie in der CI fehl.
+          TALVIX_TEST_DB_ADMIN_DSN: postgres://postgres:postgres@localhost:5432/talvix_test?sslmode=disable
+        run: go test -race -timeout 20m -coverprofile=coverage.out ./...
       - name: Coverage prüfen
         # Untergrenze gegen Rückschritte, kein Zielwert
         run: |
@@ -63,6 +65,45 @@ jobs:
         run: go vet ./...
       - name: Vulnerability-Scan (govulncheck)
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # Ein Go-Test schreibt mit TALVIX_EINVOICE_SAMPLES Beispielrechnungen, fremde
+  # Werkzeuge prüfen sie. Pakete, Testname und Profil stehen gesammelt hier.
+  einvoice:
+    name: E-Rechnungen (veraPDF + KoSIT)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EINVOICE_PACKAGES: ./internal/...
+      EINVOICE_TESTS: Samples
+      TALVIX_EINVOICE_SAMPLES: ${{ github.workspace }}/erechnung-beispiele
+      VERAPDF_FLAVOUR: 3b
+      VERAPDF_IMAGE: verapdf/cli:v1.30.4@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88
+      # Prüfsummen laut GitHub-Release
+      KOSIT_VALIDATOR_URL: https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar
+      KOSIT_VALIDATOR_SHA256: 799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9
+      KOSIT_CONFIG_URL: https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip
+      KOSIT_CONFIG_SHA256: 2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Beispielrechnungen erzeugen
+        working-directory: server
+        run: |
+          mkdir -p "$TALVIX_EINVOICE_SAMPLES"
+          # shellcheck disable=SC2086 # mehrere Pakete sind erlaubt
+          go test -count=1 -run "$EINVOICE_TESTS" $EINVOICE_PACKAGES
+      - run: sudo apt-get update -q && sudo apt-get install -yq poppler-utils
+      - name: Mit veraPDF und KoSIT-Validator prüfen
+        run: bash .github/scripts/erechnung-pruefen.sh "$TALVIX_EINVOICE_SAMPLES"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: erechnung-beispiele
+          path: erechnung-beispiele
+          if-no-files-found: ignore
 
   client-build-test:
     name: Client (pnpm) — Build & Test
@@ -159,7 +200,7 @@ jobs:
   docker-install:
     name: Docker-Installer gegen echtes Docker
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: bash server/scripts/docker-install.sh --port 18080
@@ -174,6 +215,13 @@ jobs:
           curl -sf http://127.0.0.1:18080/ | grep -q '<div id="root">'
           bash server/scripts/docker-install.sh --port 18080
           login
+      - name: Backup und Restore im echten Container
+        run: bash .github/scripts/backup-rauchtest.sh
+      - name: Anmeldung nach dem Restore
+        run: |
+          set -a; . server/.env; set +a
+          jq -n '{tenant: env.TALVIX_BOOTSTRAP_TENANT, username: env.TALVIX_BOOTSTRAP_USERNAME, password: env.TALVIX_BOOTSTRAP_PASSWORD}' |
+            curl -sf -o /dev/null -H 'Content-Type: application/json' -d @- http://127.0.0.1:18080/api/v1/auth/login
       - name: Im Netz erreichbar (--lan) und zurück
         run: |
           port() { docker compose -f server/docker-compose.yml port "$@"; }
