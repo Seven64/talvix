@@ -32,7 +32,9 @@ Nicht hier abgedruckt:
 | go.uber.org/multierr | v1.11.0 | MIT | Server |
 | golang.org/x/crypto | v0.60.0 | BSD-3-Clause | Server |
 | golang.org/x/sync | v0.25.0 | BSD-3-Clause | Server |
-| golang.org/x/text | v0.44.0 | BSD-3-Clause | Server |
+| golang.org/x/image | v0.49.0 | BSD-3-Clause | Server |
+| golang.org/x/text | v0.45.0 | BSD-3-Clause | Server |
+| Schriften „Go“ (golang.org/x/image/font/gofont) | v0.49.0 | BSD-3-Clause | Server, eingebettet in erzeugte PDF-Dateien |
 | Go (Laufzeit und Standardbibliothek) | laut Build | BSD-3-Clause | Server |
 | argparse | 2.0.1 | Python-2.0 | Windows-App |
 | builder-util-runtime | 9.7.0 | MIT | Windows-App |
@@ -594,7 +596,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### golang.org/x/crypto, golang.org/x/sync, golang.org/x/text, Go (Laufzeit und Standardbibliothek)
+### golang.org/x/crypto, golang.org/x/image, golang.org/x/sync, golang.org/x/text, Go (Laufzeit und Standardbibliothek)
 
 ~~~~text
 Copyright 2009 The Go Authors.
@@ -626,7 +628,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### golang.org/x/crypto, golang.org/x/sync, golang.org/x/text, Go (Laufzeit und Standardbibliothek) (Patente)
+### golang.org/x/crypto, golang.org/x/image, golang.org/x/sync, golang.org/x/text, Go (Laufzeit und Standardbibliothek) (Patente)
 
 ~~~~text
 Additional IP Rights Grant (Patents)
@@ -651,6 +653,41 @@ implementation of Go constitutes direct or contributory patent
 infringement, or inducement of patent infringement, then any patent
 rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
+~~~~
+
+### Schriften „Go“ (Bigelow & Holmes)
+
+~~~~text
+Copyright (c) 2016 Bigelow & Holmes Inc.. All rights reserved.
+
+Distribution of this font is governed by the following license. If you do not
+agree to this license, including the disclaimer, do not distribute or modify
+this font.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+	* Redistributions of source code must retain the above copyright notice,
+	  this list of conditions and the following disclaimer.
+
+	* Redistributions in binary form must reproduce the above copyright notice,
+	  this list of conditions and the following disclaimer in the documentation
+	  and/or other materials provided with the distribution.
+
+	* Neither the name of Google Inc. nor the names of its contributors may be
+	  used to endorse or promote products derived from this software without
+	  specific prior written permission.
+
+DISCLAIMER: THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
 ### argparse

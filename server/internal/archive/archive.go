@@ -59,7 +59,7 @@ func Attach(c *txn.Ctx, t Target, kind Kind, name, mime string, content []byte) 
 func List(c *txn.Ctx, glDocument, invoice *uuid.UUID) ([]files.Ref, error) {
 	rows, err := c.Tx.Query(c, `SELECT f.id, f.name, f.mime, f.size, f.sha256 FROM document_attachment a
 		JOIN stored_file f ON f.tenant_id = a.tenant_id AND f.id = a.file_id
-		WHERE a.tenant_id = $1 AND (a.gl_document_id = $2 OR a.invoice_id = $3) ORDER BY a.created_at, a.id`, c.TenantID, glDocument, invoice)
+		WHERE a.tenant_id = $1 AND (a.gl_document_id = $2 OR a.invoice_id = $3) ORDER BY a.created_at, f.name, a.id`, c.TenantID, glDocument, invoice)
 	if err != nil {
 		return nil, err
 	}
