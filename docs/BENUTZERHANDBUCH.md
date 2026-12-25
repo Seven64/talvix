@@ -1,6 +1,6 @@
 # Benutzerhandbuch TALVIX ERP
 
-**Stand:** 2026-12-25, Version 0.3.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
+**Stand:** 2026-12-25, Version 0.4.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
 
 **Wichtig:** TALVIX ist keine geprüfte Buchhaltung. Was fehlt, steht unter [Grenzen](#10-grenzen).
 
@@ -373,6 +373,9 @@ Beleg über seine Nummer oder die Liste „Gebucht“ öffnen, „Stornieren“,
 Gegenbeleg, das Original bleibt erhalten. Reihenfolge: erst die Rechnung, dann die Warenbewegung. Sonst erscheint „… kann nicht
 storniert werden: Rechnung … ist nachgefolgt“.
 
+In `MIRO` und `VF01` fehlen stornierte Rechnungen und ihre Stornobelege in der Liste „Gebucht“. „Stornierte Belege“ auf „Anzeigen“
+stellen und `Enter` drücken blendet sie ein. `MIGO` und `VL01N` zeigen Stornos immer.
+
 ### Belegfluss (`FLOW`)
 
 **Zweck:** zusammengehörige Belege auf einen Blick. „Belegfluss“ gibt es in angezeigten Bestellungen und Aufträgen, in
@@ -428,6 +431,9 @@ Zeitraum und Währung wählen, „Ausführen“. Doppelklick auf ein Konto zeigt
 
 Habensalden sind negativ. Belege aus `FB50` lassen sich hier mit „Stornieren“ zurücknehmen, wenn Sie auch das Recht für `FB50`
 haben. Belege aus Lieferung und Rechnung nennen unter „Erzeugt durch“ ihren Ursprung und sind nur dort stornierbar.
+
+Stornierte Belege sind ab Werk ausgeblendet, wenn Beleg und Stornobeleg im Zeitraum liegen und sich genau aufheben. „Stornierte
+Belege“ auf „Anzeigen“ zeigt sie. Anfangs- und Endsalden sind in beiden Fällen gleich.
 
 ### Geschäftspartner pflegen: `BP`
 

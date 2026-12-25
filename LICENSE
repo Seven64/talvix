@@ -1,0 +1,230 @@
+TALVIX-Lizenz für private und nicht-kommerzielle Nutzung
+Fassung 1.0 (Entwurf), Dezember 2026
+
+============================================================================
+ENTWURF. Dieser Text wurde nicht juristisch geprüft.
+Der Quelltext ist einsehbar ("source-available"). TALVIX ist keine
+Open-Source-Software.
+============================================================================
+
+Kurzfassung (unverbindlich, es gilt der Text darunter):
+
+- Privat, zum nicht-kommerziellen Lernen und im eigenen Homelab: erlaubt.
+- Durch oder für Unternehmen, Selbständige, Behörden, Vereine und andere
+  Organisationen: nur mit vorheriger schriftlicher Freigabe. Das gilt auch
+  für interne Nutzung und für Tests.
+- Erläuterungen und Beispiele stehen in LICENSING.md.
+
+
+1. Begriffe
+
+1.1 "Software" ist TALVIX: Quelltext, ausführbare Programme, Skripte,
+    Dokumentation und Grafiken dieses Repositorys, soweit sie nicht von
+    Dritten stammen (Ziffer 8).
+
+1.2 "Rechteinhaber" ist der Inhaber des GitHub-Kontos Seven64
+    (https://github.com/Seven64).
+
+1.3 "Sie" ist jede Person oder Organisation, die die Software nutzt.
+
+1.4 "Private Nutzung" ist die Nutzung durch eine natürliche Person für sich
+    selbst und den eigenen Haushalt, ohne dass sie einer Erwerbstätigkeit
+    dient. Dazu gehören Hobby, Lernen, Ausprobieren und der Betrieb auf
+    eigener oder selbst gemieteter Technik für diese Zwecke (Homelab).
+
+1.5 "Kommerzielle Nutzung und Unternehmensnutzung" ist jede andere Nutzung,
+    insbesondere jede Nutzung
+    a) durch oder für Unternehmen, Selbständige, Freiberufler und
+       Gewerbetreibende, auch im Nebenerwerb,
+    b) durch oder für Behörden und andere öffentliche Stellen,
+    c) durch oder für Vereine, Stiftungen und andere Organisationen, auch
+       wenn sie gemeinnützig sind,
+    d) die auf Einnahmen oder einen anderen wirtschaftlichen Vorteil zielt.
+    Ob Geld fließt, ist bei a) bis c) unerheblich.
+
+
+2. Erlaubte Nutzung
+
+2.1 Sie dürfen die Software für die private Nutzung unentgeltlich
+    installieren, ausführen, kopieren, untersuchen und für sich ändern.
+
+2.2 Dieses Recht ist einfach (nicht ausschließlich), räumlich und zeitlich
+    unbeschränkt und nicht übertragbar. Es endet nur nach Ziffer 9.
+
+2.3 Schüler, Studierende und andere Lernende dürfen die Software für ihr
+    eigenes Lernen nutzen, auch für Hausarbeiten und Abschlussarbeiten,
+    solange die Arbeit nicht für oder mit einem Unternehmen oder einer
+    anderen Organisation entsteht, die die Software dabei nutzt.
+
+
+3. Nutzung nur mit Freigabe
+
+3.1 Jede kommerzielle Nutzung und Unternehmensnutzung ist ohne vorherige
+    Freigabe nach Ziffer 4 nicht gestattet. Dazu gehören insbesondere:
+    a) Produktivbetrieb und rein interne Nutzung,
+    b) Test, Evaluierung, Vorführung und Schulung im Unternehmen oder in
+       einer anderen Organisation,
+    c) Hosting und Bereitstellung für andere, auch als Dienst über das
+       Internet (SaaS),
+    d) Dienstleistungen mit oder an der Software, etwa Einrichtung,
+       Anpassung, Betrieb und Beratung für andere,
+    e) Verkauf, Vermietung und Einbau in andere Produkte.
+
+3.2 Bildungs- und Forschungseinrichtungen benötigen eine Freigabe, wenn die
+    Einrichtung die Software selbst einsetzt, etwa im Unterricht, in Laboren
+    oder in der Verwaltung. Das eigene Lernen nach Ziffer 2.3 bleibt frei.
+
+
+4. Freigabe
+
+4.1 Eine Freigabe erteilt nur der Rechteinhaber, ausdrücklich und
+    mindestens in Textform (§ 126b BGB). Sie nennt den Berechtigten und den
+    Umfang der erlaubten Nutzung.
+
+4.2 Schweigen, eine Eingangsbestätigung oder ein offener oder geschlossener
+    Vorgang auf GitHub sind keine Freigabe.
+
+4.3 Auf eine Freigabe besteht kein Anspruch. Sie kann Bedingungen und eine
+    Vergütung vorsehen.
+
+4.4 Den Ablauf beschreibt LICENSING.md.
+
+
+5. Weitergabe
+
+5.1 Sie dürfen unveränderte, vollständige Kopien der Software unentgeltlich
+    an andere für deren private Nutzung weitergeben. Diese LICENSE und alle
+    Hinweise auf Rechte müssen beiliegen.
+
+5.2 Geänderte Fassungen dürfen Sie nicht weitergeben oder veröffentlichen.
+    Ausgenommen sind Forks auf GitHub nach Ziffer 5.3 und Beiträge nach
+    Ziffer 7.
+
+5.3 Die Rechte, die GitHub-Nutzer nach den Nutzungsbedingungen von GitHub an
+    öffentlichen Repositorys haben, bleiben unberührt, vor allem das Forken
+    innerhalb von GitHub. Ein Fork darf Änderungen enthalten, muss diese
+    LICENSE behalten und Änderungen erkennbar machen. Weitergehende
+    Nutzungsrechte entstehen durch einen Fork nicht.
+
+5.4 Wer eine Kopie erhält, darf sie nur nach dieser Lizenz nutzen.
+    Unterlizenzen dürfen Sie nicht vergeben.
+
+
+6. Namen und Hinweise
+
+    Hinweise auf Urheber, Rechte und diese Lizenz dürfen Sie nicht
+    entfernen. Die Lizenz gibt kein Recht, den Namen TALVIX oder das Logo
+    für eigene Produkte oder Dienste zu verwenden.
+
+
+7. Beiträge
+
+7.1 Wer dem Rechteinhaber einen Beitrag zur Aufnahme in die Software
+    übermittelt, etwa als Pull Request, bleibt Urheber. Er räumt dem
+    Rechteinhaber das einfache, unentgeltliche, zeitlich und räumlich
+    unbeschränkte Recht ein, den Beitrag als Teil der Software zu nutzen, zu
+    ändern, zu verbreiten, öffentlich zugänglich zu machen und unter dieser
+    oder anderen Bedingungen zu lizenzieren, auch kommerziell.
+
+7.2 Wer beiträgt, versichert, dass er dazu berechtigt ist, und nennt
+    fremde Bestandteile samt deren Lizenz.
+
+
+8. Drittkomponenten
+
+    Bestandteile Dritter stehen unter ihren eigenen Lizenzen. Diese Lizenz
+    schränkt Rechte daraus nicht ein; bei Widersprüchen geht für die
+    jeweilige Komponente deren Lizenz vor. Eine Übersicht steht in
+    THIRD_PARTY_NOTICES.md.
+
+
+9. Beendigung
+
+9.1 Verstoßen Sie gegen diese Lizenz, enden Ihre Rechte daraus, ohne dass
+    es einer Kündigung bedarf.
+
+9.2 Beim ersten Verstoß leben die Rechte wieder auf, wenn Sie ihn abstellen,
+    spätestens 30 Tage nachdem der Rechteinhaber Sie darauf hingewiesen hat.
+    Für die Zeit des Verstoßes entsteht dadurch kein Nutzungsrecht.
+
+9.3 Nach dem Ende der Rechte müssen Sie die Nutzung einstellen und Ihre
+    Kopien löschen. Gesetzliche Aufbewahrungspflichten für Ihre eigenen
+    Daten bleiben unberührt.
+
+
+10. Keine geprüfte Buchhaltung
+
+    Die Software ist in Entwicklung. Ihre Buchhaltung ist weder geprüft noch
+    zertifiziert und ersetzt keine Steuer- oder Rechtsberatung. Ob sie für
+    einen Zweck geeignet ist, müssen Sie selbst prüfen.
+
+
+11. Gewährleistung und Haftung
+
+11.1 Die Software wird unentgeltlich überlassen. Für Sach- und Rechtsmängel
+     haftet der Rechteinhaber nur, wenn er sie arglistig verschwiegen hat.
+     Ein Anspruch auf Pflege, Updates oder Unterstützung besteht nicht.
+
+11.2 Der Rechteinhaber haftet unbeschränkt
+     a) bei Vorsatz und grober Fahrlässigkeit,
+     b) bei Verletzung von Leben, Körper oder Gesundheit,
+     c) nach dem Produkthaftungsgesetz,
+     d) soweit er eine Garantie übernommen oder einen Mangel arglistig
+        verschwiegen hat.
+
+11.3 Bei einfacher Fahrlässigkeit haftet er sonst nur, wenn er eine
+     wesentliche Pflicht verletzt, deren Erfüllung die Nutzung nach dieser
+     Lizenz erst ermöglicht und auf die Sie regelmäßig vertrauen dürfen.
+     Die Haftung ist dann auf den vorhersehbaren, typischen Schaden
+     begrenzt.
+
+11.4 Im Übrigen ist die Haftung ausgeschlossen. Dies gilt auch zugunsten der
+     Personen, die für den Rechteinhaber handeln.
+
+11.5 Für freigegebene Nutzungen nach Ziffer 4 kann anderes vereinbart werden.
+
+
+12. Gesetzliche Rechte
+
+    Zwingende gesetzliche Rechte bleiben unberührt, insbesondere aus den
+    §§ 69d und 69e UrhG (unter anderem Sicherungskopie, Beobachten und
+    Untersuchen, Dekompilieren in den gesetzlichen Grenzen) sowie zwingende
+    Rechte von Verbrauchern.
+
+
+13. Geltung und Recht
+
+13.1 Diese Lizenz gilt für jede Version der Software, der sie beiliegt.
+     Spätere Versionen können unter anderen Bedingungen erscheinen. Rechte an
+     bereits erhaltenen Versionen bleiben davon unberührt.
+
+13.2 Es gilt deutsches Recht ohne das UN-Kaufrecht. Verbrauchern bleibt der
+     Schutz der zwingenden Vorschriften des Staates, in dem sie ihren
+     gewöhnlichen Aufenthalt haben.
+
+13.3 Ist eine Bestimmung unwirksam, bleiben die übrigen wirksam. An die Stelle
+     der unwirksamen Bestimmung tritt das Gesetz.
+
+13.4 Maßgeblich ist der deutsche Text.
+
+
+============================================================================
+English summary (not binding, the German text prevails)
+
+DRAFT, not reviewed by a lawyer. TALVIX is source-available, not open source.
+
+- Private use, non-commercial learning and homelab use by individuals is
+  permitted free of charge, including modifying the software for yourself.
+- Any use by or for companies, self-employed persons, public bodies,
+  associations or other organisations requires prior written approval by the
+  rights holder (the owner of the GitHub account Seven64). This includes
+  internal use, testing, evaluation, hosting, SaaS, services and resale.
+- Educational institutions need approval for institutional use. Students may
+  use the software for their own learning.
+- Unmodified copies may be passed on free of charge with this license.
+  Modified versions may not be distributed, except as forks on GitHub and
+  contributions to this project.
+- No reply is not an approval. See LICENSING.md for how to ask.
+- Mandatory statutory rights remain unaffected. Third-party components keep
+  their own licenses.
+============================================================================

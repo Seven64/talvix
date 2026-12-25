@@ -4,9 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://github.com/Seven64/talvix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.3.0-0E7569" alt="Release 0.3.0"></a>
+  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.4.0-0E7569" alt="Release 0.4.0"></a>
   <img src="https://img.shields.io/badge/Status-in%20Entwicklung-FF6B4A" alt="Status: in Entwicklung">
   <img src="https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch%20%7C%20English-555555" alt="Oberfläche: Deutsch und Englisch">
+  <a href="LICENSING.md"><img src="https://img.shields.io/badge/Lizenz-nicht--kommerziell-555555" alt="Lizenz: nicht-kommerziell"></a>
 </p>
 
 <p align="center">
@@ -22,7 +23,7 @@ Transaktionscodes und Tastatur, als Windows-App oder im Browser. Der Server läu
 ![Startseite von TALVIX](docs/images/startseite.png)
 
 > [!IMPORTANT]
-> Version 0.3, in Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
+> Version 0.4, in Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
 > Vor dem Einsatz lesen: [fachliche Grenzen](docs/BENUTZERHANDBUCH.md#10-grenzen) und
 > [Grenzen im Betrieb](docs/RUNBOOK.md#9-bekannte-grenzen).
 
@@ -87,6 +88,10 @@ Administrator an. Nur prüfen, ohne etwas zu ändern: `-Check` bzw. `--check`.
 **3. Verbinden:** unter „Verbindungen“ `http://localhost:8080` eintragen und mit den Angaben aus `server/.env` anmelden.
 Ohne App geht es auch: `http://localhost:8080` im Browser öffnen.
 
+**Im eigenen Netz:** Ab Werk ist der Server nur auf seinem eigenen Rechner erreichbar. `-Lan` bzw. `--lan` öffnet ihn unverschlüsselt
+für den Browser anderer Rechner; die App braucht HTTPS oder einen SSH-Tunnel. Alle Wege im Vergleich:
+[Zugriff im eigenen Netz](docs/INSTALLATION.md#zugriff-im-eigenen-netz).
+
 Danach führt der [Schnellstart in 10 Minuten](docs/GUIDE.md) von der ersten Bestellung bis zur Rechnung. Installation ohne
 Docker, HTTPS und Verteilung auf viele Arbeitsplätze: [Installationshandbuch](docs/INSTALLATION.md).
 
@@ -96,7 +101,7 @@ Docker, HTTPS und Verteilung auf viele Arbeitsplätze: [Installationshandbuch](d
 |---|---|
 | Einstieg | [Schnellstart](docs/GUIDE.md) |
 | Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [alle Transaktionen](docs/TRANSACTIONS.md) |
-| Administration | [Installationshandbuch](docs/INSTALLATION.md), [Betrieb, Backup und Fehlersuche](docs/RUNBOOK.md) |
+| Administration | [Installationshandbuch](docs/INSTALLATION.md), [Betrieb, Backup und Fehlersuche](docs/RUNBOOK.md), [Änderungen je Version](CHANGELOG.md) |
 | Integration | [WebSocket- und REST-Protokoll](docs/PROTOCOL.md), [Connectoren und Webhooks](docs/CONNECTOR_API.md) |
 
 ## Technik
@@ -153,4 +158,8 @@ Fehler und Wünsche: [Issue anlegen](https://github.com/Seven64/talvix/issues/ne
 
 ## Lizenz
 
-Es ist noch keine Lizenz festgelegt.
+Private Nutzung, nicht-kommerzielles Lernen und der Betrieb im Homelab sind frei. Kommerzielle Nutzung und jede Nutzung in
+Unternehmen und anderen Organisationen, auch zum Test, sind nur nach schriftlicher Anfrage und ausdrücklicher Freigabe erlaubt. Maßgeblich
+ist der Lizenztext in [LICENSE](LICENSE); was das im Alltag heißt und wie eine Anfrage läuft, steht in
+[LICENSING.md](LICENSING.md). Der Text ist ein juristisch ungeprüfter Entwurf.
+Fremde Bestandteile: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

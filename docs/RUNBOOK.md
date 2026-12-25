@@ -1,6 +1,6 @@
 # Runbook
 
-**Stand:** 2026-12-25. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
+**Stand:** 2026-12-25, Version 0.4.0. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
 Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb lesen: [Bekannte Grenzen](#9-bekannte-grenzen)
 
 ## 1. Erste Diagnose
@@ -31,7 +31,8 @@ Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb les
 | MFA-Codes scheitern nach Neustart oder mit mehreren Instanzen | `TALVIX_MFA_SECRET` fehlt, jeder Prozess würfelt ein eigenes | Festen Wert setzen, auf allen Instanzen gleich |
 | Connector/Webhook meldet `VALIDATION_SECRET_ENV` oder fehlendes Secret | Nur Variablen mit Präfix `TALVIX_CONN_` sind erlaubt | Variable umbenennen, Connector-Konfiguration anpassen, Server neu starten |
 | Datei-Connector scheitert ohne `TALVIX_IMPORT_DIR` | Verzeichnis ist Pflicht | Variable setzen; Dateien müssen darin liegen |
-| Client erreicht ein entferntes System nicht | Die CSP erlaubt entfernte Systeme nur über `https`/`wss` | TLS vorschalten, auch ohne Domain möglich: [INSTALLATION, HTTPS per IP](INSTALLATION.md#https-ohne-domain-direkt-per-ip). `TALVIX_BIND=0.0.0.0` hilft nicht |
+| Client erreicht ein entferntes System nicht | Die CSP der Desktop-App erlaubt entfernte Systeme nur über `https`/`wss` | TLS vorschalten, auch [ohne Domain](INSTALLATION.md#https-ohne-domain-direkt-per-ip), oder einen [SSH-Tunnel](INSTALLATION.md#ssh-tunnel) nehmen. `--lan` (`TALVIX_BIND=0.0.0.0`) hilft nur dem Browser, nicht der App |
+| Server antwortet auf dem eigenen Rechner, aber nicht im Netz | Port 8080 lauscht nur auf `127.0.0.1` | [INSTALLATION, Zugriff im eigenen Netz](INSTALLATION.md#zugriff-im-eigenen-netz) |
 | Browser: CORS- oder WebSocket-Fehler | Oberfläche kommt von einer anderen Adresse als der Server, oder ein eigener Proxy ändert den Header `Host` | `TALVIX_ALLOWED_ORIGINS` ergänzen |
 | Browser zeigt „404 page not found“ auf `/` | Server älter als die Weboberfläche oder `TALVIX_WEB_DIR` nicht gesetzt (ohne Docker) | [Update](INSTALLATION.md#update) bzw. [INSTALLATION, Im Browser öffnen](INSTALLATION.md#im-browser-öffnen) |
 
@@ -67,7 +68,7 @@ Tabellen übertragen, DSN umstellen und mit `TALVIX_REQUIRE_RLS=true` starten.
 
 ## 4. Deployment
 
-1. Backup: `server/scripts/backup.sh` bzw. `server\scripts\backup.ps1`; `server/.env` getrennt sichern.
+1. Backup: `server/scripts/backup.sh` bzw. `server\scripts\backup.ps1`; [`server/.env` getrennt sichern](INSTALLATION.md#serverenv-sichern).
 2. Update: `server/scripts/update.sh` bzw. `server\scripts\update.ps1`. Gebaut wird vor dem Stopp.
    Kommen neue Transaktionen dazu, stattdessen das [Installationsskript](INSTALLATION.md#update) ausführen: Es ergänzt auch die Rechte.
 3. Migrationen laufen beim Start. Mehrere Instanzen dürfen gleichzeitig starten, ein Advisory Lock
@@ -75,7 +76,9 @@ Tabellen übertragen, DSN umstellen und mit `TALVIX_REQUIRE_RLS=true` starten.
 4. Kontrolle: `/readyz`, Log auf `WARNUNG`, `server audit-verify`.
 
 Docker Compose immer mit `--env-file server/.env` aufrufen, sonst gelten Standardpasswort und ein
-zufälliges MFA-Secret. Standardmäßig lauschen alle Ports nur auf `127.0.0.1` (`TALVIX_BIND` ändert das).
+zufälliges MFA-Secret. Standardmäßig lauschen die Ports 8080, 5432 und 6379 nur auf `127.0.0.1`. `TALVIX_BIND` ändert das allein für
+Port 8080; gesetzt wird es mit `--bind` oder `--lan` ([INSTALLATION](INSTALLATION.md#zugriff-im-eigenen-netz)). PostgreSQL und Redis
+bleiben immer lokal.
 
 **Stopp:** SIGTERM oder Strg+C. Der Server schließt WebSockets, gibt Sperren frei und beendet laufende
 Connector-Läufe. Nach einem harten Abbruch bleiben Sitzungen gültig, Sperren laufen ab.
@@ -89,6 +92,8 @@ Connector-Läufe. Nach einem harten Abbruch bleiben Sitzungen gültig, Sperren l
 - `admin.lock_user` ohne `lock` sperrt; Entsperren braucht `"lock": false`.
 
 ## 5. Rollback
+
+Von 0.4.0 auf 0.3.0 genügt der alte Stand des Servers, denn 0.4.0 bringt keine neue Migration mit. Sonst:
 
 1. Server stoppen.
 2. Altes Binary oder Image starten. Migration 00005 fügt nur eine Spalte mit Default und einen Index
@@ -147,8 +152,17 @@ fehlende Rechte und lässt ein vorhandenes Passwort unverändert.
 | `TALVIX_UI_SCRIPTING` | `false` | `true`: Benutzer dürfen Eingaben aufzeichnen und abspielen, wenn sie es auch im Client einschalten |
 | `TALVIX_LOG_LEVEL` | `info` | Log-Level |
 
-Nur für Skripte: `TALVIX_DB_ADMIN_DSN` (Backup, Restore, Demo-Daten ohne Docker). Nur für Compose: `TALVIX_BIND`, `TALVIX_PORT`,
-`TALVIX_DB_PORT`, `TALVIX_REDIS_PORT`, `TALVIX_DOMAIN`, `POSTGRES_PASSWORD`. Vorlage: [server/.env.example](../server/.env.example).
+Nur für Skripte: `TALVIX_DB_ADMIN_DSN` (Backup, Restore, Demo-Daten ohne Docker). Vorlage: [server/.env.example](../server/.env.example).
+
+Nur für Compose:
+
+| Variable | Default | Bedeutung |
+|---|---|---|
+| `TALVIX_BIND` | `127.0.0.1` | IPv4-Adresse, auf der Port 8080 lauscht; `0.0.0.0` = alle Netze, unverschlüsselt. Schalter `--bind`, `--lan` |
+| `TALVIX_PORT` | `8080` | Port des Servers auf dem Rechner. Schalter `--port` |
+| `TALVIX_DB_PORT`, `TALVIX_REDIS_PORT` | `5432`, `6379` | Ports von PostgreSQL und Redis, immer nur auf `127.0.0.1` |
+| `TALVIX_DOMAIN` | `localhost` | Name oder IP für HTTPS über Caddy. Schalter `--domain` |
+| `POSTGRES_PASSWORD` | `talvix`, das Skript erzeugt einen Zufallswert | Datenbankpasswort; gehört zum vorhandenen Volume |
 
 ## 9. Bekannte Grenzen
 
@@ -161,6 +175,7 @@ Vor dem Produktivbetrieb prüfen. Fachliche Grenzen stehen im [Benutzerhandbuch]
 | Das Recht `role/* change` erlaubt faktisch volle Administration. `tenant/*` und globale Systemmeldungen wirken über den eigenen Mandanten hinaus | nur an Betreiber vergeben |
 | TOTP-Geheimnisse liegen unverschlüsselt in der Datenbank | Datenbank und Backups wie Zugangsdaten schützen |
 | Der Client hält das Sitzungstoken im lokalen Speicher der App oder des Browsers | Arbeitsplätze sperren, `TALVIX_SESSION_TTL` kurz halten |
+| Mit `--lan` gehen Passwörter und Sitzungstoken unverschlüsselt durchs Netz | nur im vertrauenswürdigen Netz, sonst [HTTPS](INSTALLATION.md#tls-und-domain) |
 | Das Audit-Log enthält keine Passwort-Anmeldungen, Fehlversuche und Transaktionsstarts. Einträge von vor Migration 00005 sind nur auf Verkettung prüfbar, nicht auf Inhalt | Anmeldungen bei Bedarf am Proxy protokollieren |
 
 **Anmeldung über fremde Systeme**

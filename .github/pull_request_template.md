@@ -10,5 +10,6 @@
 - [ ] Neue Texte auf Deutsch und Englisch
 - [ ] Handbuch angepasst, falls sich die Bedienung ändert
 - [ ] Keine Zugangsdaten, Dumps oder echten Geschäftsdaten enthalten
+- [ ] Mit den Bedingungen für Beiträge einverstanden ([LICENSE](https://github.com/Seven64/talvix/blob/main/LICENSE), Ziffer 7)
 
 Nicht Zutreffendes streichen und kurz begründen.
