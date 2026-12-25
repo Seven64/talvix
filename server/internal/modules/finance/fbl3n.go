@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/talvix/server/internal/archive"
 	"github.com/talvix/server/internal/modules/flow"
 	"github.com/talvix/server/internal/txn"
 )
@@ -26,6 +27,7 @@ const (
 	viewPostings
 	viewDocument
 	viewReverse
+	viewAttach
 )
 
 type selection struct {
@@ -116,10 +118,18 @@ func (p *balances) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 				date = d.PostingDate
 			}
 			return reverseForm(d, date), nil
+		case archive.OKAttach:
+			if err := mayReverse(c); err != nil {
+				return nil, err
+			}
+			p.view = viewAttach
+			return archive.Form("FBL3N", txn.T("Beleg %s", p.number+"/"+strconv.Itoa(p.year))), nil
 		}
 		return documentView(c, p.year, p.number)
 	case viewReverse:
 		return p.reverse(c, in)
+	case viewAttach:
+		return p.attach(c, in)
 	}
 
 	if in.OK == txn.OKPick {
@@ -386,6 +396,11 @@ func documentView(c *txn.Ctx, year int, number string) (*txn.Screen, error) {
 		t.Rows = append(t.Rows, []string{strconv.Itoa(i + 1), l.Account, l.Name, amountOrEmpty(l.Debit), amountOrEmpty(l.Credit), flow.HeaderText(l.Text)})
 	}
 	s.AddTable(t).Fn(flow.Code, "Belegfluss", "🔗", "")
+	attachments, err := archive.List(c, &d.ID, nil)
+	if err != nil {
+		return nil, err
+	}
+	s.AddFile(attachments...)
 	from, err := origin(c, d.ID)
 	if err != nil {
 		return nil, err
@@ -393,19 +408,52 @@ func documentView(c *txn.Ctx, year int, number string) (*txn.Screen, error) {
 	if from != "" {
 		s.Add(show("origin", "Erzeugt durch", txn.Char, from))
 	}
-	if of == "" && by == "" && from == "" {
-		err := mayReverse(c)
-		var denied *txn.UserError
-		if err == nil {
+	err = mayReverse(c)
+	var denied *txn.UserError
+	if err != nil && !errors.As(err, &denied) {
+		return nil, err
+	}
+	if err == nil {
+		s.Fn(archive.OKAttach, "Anlage hinzufügen", "📎", "")
+		if of == "" && by == "" && from == "" {
 			s.Fn(okReverse, "Stornieren", "⟲", "critical")
-		} else if !errors.As(err, &denied) {
-			return nil, err
 		}
 	}
 	return s, nil
 }
 
-// mayReverse: Stornieren bucht, das Anzeigerecht FBL3N genügt nicht.
+// attach legt eine Anlage am angezeigten Beleg ab.
+func (p *balances) attach(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
+	if in.OK == txn.OKSave {
+		if err := mayReverse(c); err != nil {
+			return nil, err
+		}
+		d, _, _, err := readDocument(c, p.year, p.number)
+		if err != nil {
+			return nil, err
+		}
+		ref, err := archive.Add(c, in, archive.Target{GLDocument: &d.ID, ObjType: "gl_document", ObjID: d.key(), Codes: []string{"FBL3N", "FB50"}})
+		if err != nil {
+			return nil, err
+		}
+		s, err := documentView(c, p.year, p.number)
+		if err != nil {
+			return nil, err
+		}
+		p.view = viewDocument
+		return s.Msg("S", "%s wurde abgelegt", ref.Name), nil
+	}
+	if in.OK != txn.OKBack {
+		return archive.Form("FBL3N", txn.T("Beleg %s", p.number+"/"+strconv.Itoa(p.year))), nil
+	}
+	s, err := documentView(c, p.year, p.number)
+	if err == nil {
+		p.view = viewDocument
+	}
+	return s, err
+}
+
+// mayReverse: Stornieren und Anlagen hinzufügen verändert, das Anzeigerecht FBL3N genügt nicht.
 func mayReverse(c *txn.Ctx) error { return c.Check("transaction", "FB50", "execute") }
 
 // reversible liest den angezeigten Beleg und prüft Recht und Stornierbarkeit.

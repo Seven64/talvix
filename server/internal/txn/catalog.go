@@ -41,6 +41,11 @@ var catalog = []CatalogEntry{
 	{"BP", "MD.PAR.010", "Geschäftspartner pflegen", "Verwaltung"},
 	{"FC10", "FI.BIL.010", "Bilanz und GuV", "Buchhaltung"},
 	{"FAGLGVTR", "FI.ABS.010", "Jahresabschluss", "Buchhaltung"},
+	{"OBY6", "MD.FIR.010", "Firmenprofil pflegen", "Verwaltung"},
+	{"FTXP", "FI.STK.010", "Steuerkennzeichen zuordnen", "Buchhaltung"},
+	{"ZDATEV", "FI.DAT.010", "DATEV-Export", "Buchhaltung"},
+	{"ZGOBD", "FI.PRF.010", "Prüferexport (GoBD)", "Buchhaltung"},
+	{"FOTV", "FI.UST.010", "Umsatzsteuer-Voranmeldung", "Buchhaltung"},
 	{"SU01", "SY.BEN.010", "Benutzer pflegen", "Verwaltung"},
 }
 

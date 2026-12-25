@@ -528,29 +528,46 @@ type booked struct {
 	cleared int // vollständig ausgeglichene Rechnungen
 }
 
+// discountTax ist der Anteil eines Steuerkennzeichens am Skonto einer Rechnung.
+type discountTax struct {
+	code            string
+	rate, base, tax int64
+}
+
 // discountEntries teilt das Skonto in Nettoanteil und Steuerkorrektur je
-// Kennzeichen. Gerundet wird auf die Summe aller Skonti der Rechnung, der
+// Kennzeichen; parts hält die Aufteilung für Voranmeldung und DATEV fest. Gerundet wird auf die Summe aller Skonti der Rechnung, der
 // Nettoanteil nimmt den Rest: So geht jeder Beleg centgenau auf.
-func (p *payment) discountEntries(c *txn.Ctx, o openItem, discount int64, text string) ([]Entry, error) {
-	rows, err := c.Tx.Query(c, `SELECT t.code, t.name, (x.rate*100)::bigint, t.account_number, (x.tax*100)::bigint
+func (p *payment) discountEntries(c *txn.Ctx, o openItem, discount int64, text string) (out []Entry, parts []discountTax, err error) {
+	rows, err := c.Tx.Query(c, `SELECT t.code, t.name, (x.rate*100)::bigint, t.account_number, (x.tax*100)::bigint, (x.base*100)::bigint
 		FROM invoice_tax x JOIN tax_code t ON t.tenant_id = x.tenant_id AND t.code = x.tax_code
 		WHERE x.tenant_id = $1 AND x.invoice_id = $2 ORDER BY t.code`, c.TenantID, o.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	net := discount
-	var out []Entry
 	var t TaxCode
-	var tax int64
-	if _, err = pgx.ForEachRow(rows, []any{&t.Code, &t.Name, &t.Rate, &t.Account, &tax}, func() error {
+	var tax, base int64
+	if _, err = pgx.ForEachRow(rows, []any{&t.Code, &t.Name, &t.Rate, &t.Account, &tax, &base}, func() error {
 		part := Share(o.Discounted+discount, tax, o.Gross) - Share(o.Discounted, tax, o.Gross)
 		net -= part
+		parts = append(parts, discountTax{t.Code, t.Rate, Share(o.Discounted+discount, base, o.Gross) - Share(o.Discounted, base, o.Gross), part})
 		out = append(out, Entry{Tax: t, Amount: p.k.sign * part, Text: text})
 		return nil
 	}); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return append([]Entry{{Purpose: p.k.discount, Amount: p.k.sign * net, Text: text}}, out...), nil
+	// Der größte Teil nimmt den Rundungsrest, damit die Entgelte genau das Nettoskonto ergeben.
+	largest, rest := 0, net
+	for i, x := range parts {
+		rest -= x.base
+		if x.base > parts[largest].base {
+			largest = i
+		}
+	}
+	if len(parts) > 0 {
+		parts[largest].base += rest
+	}
+	return append([]Entry{{Purpose: p.k.discount, Amount: p.k.sign * net, Text: text}}, out...), parts, nil
 }
 
 // book bucht die Zahlung und gleicht die Rechnungen aus. Aus Sicht des Eingangs:
@@ -618,6 +635,7 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 		usedAudit = append(usedAudit, map[string]any{"document": shown.Key, "amount": txn.SQLDecimal(a.used[i], 2)})
 	}
 	var entries []Entry
+	discounts := map[uuid.UUID][]discountTax{}
 	for i, shown := range p.items {
 		if a.pay[i] == 0 {
 			continue
@@ -636,10 +654,11 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 		}
 		add(line{AccountID: o.AccountID, Account: o.Account, Name: o.AccountName, Text: "Ausgleich" + suffix}, -sign*amount)
 		if a.discount[i] > 0 {
-			more, err := p.discountEntries(c, o, a.discount[i], "Skonto"+suffix)
+			more, parts, err := p.discountEntries(c, o, a.discount[i], "Skonto"+suffix)
 			if err != nil {
 				return out, err
 			}
+			discounts[o.ID] = parts
 			entries = append(entries, more...)
 		}
 		itemAudit = append(itemAudit, map[string]any{"invoice": o.Number, "amount": txn.SQLDecimal(amount, 2), "discount": txn.SQLDecimal(a.discount[i], 2)})
@@ -675,6 +694,11 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 		if a.pay[i] > 0 {
 			b.Queue(`INSERT INTO payment_item (tenant_id, payment_id, invoice_id, amount, discount) VALUES ($1,$2,$3,$4::text::numeric,$5::text::numeric)`,
 				c.TenantID, out.id, o.ID, txn.SQLDecimal(a.pay[i]+a.discount[i], 2), txn.SQLDecimal(a.discount[i], 2))
+		}
+		for _, x := range discounts[o.ID] {
+			b.Queue(`INSERT INTO payment_item_tax (tenant_id, payment_id, invoice_id, tax_code, rate, base, tax)
+				VALUES ($1,$2,$3,$4,$5::text::numeric,$6::text::numeric,$7::text::numeric)`,
+				c.TenantID, out.id, o.ID, x.code, txn.SQLDecimal(x.rate, 2), txn.SQLDecimal(x.base, 2), txn.SQLDecimal(x.tax, 2))
 		}
 	}
 	for i, v := range p.advances {

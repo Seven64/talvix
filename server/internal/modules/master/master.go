@@ -46,6 +46,7 @@ func Register(r *txn.Registry) {
 	r.Help(HelpSupplierAll, allHelp(Supplier))
 	r.Help(HelpCustomerAll, allHelp(Customer))
 	r.Program("BP", func() txn.Program { return &partners{} })
+	r.Program("OBY6", func() txn.Program { return &company{} })
 	r.Help(HelpMaterial, func(c *txn.Ctx, q string) ([]txn.Option, error) {
 		return c.QueryOptions(`SELECT number, description FROM material
 			WHERE NOT blocked AND (number ILIKE $1 OR description ILIKE $1) ORDER BY number LIMIT $2`, q)
@@ -159,11 +160,16 @@ func FindMaterial(c *txn.Ctx, number string) (Material, error) {
 type partnerData struct {
 	Name, Street, PostalCode, City, Country, Email, Currency string
 	Terms
+	VATID, TaxNumber string
+	BuyerReference   string // Leitweg-ID oder Käuferreferenz
+	Address          string // elektronische Adresse, leer = E-Mail
+	Account          string // Personenkonto, leer = aus dem Nummernkreis
 }
 
 func (d partnerData) snapshot() map[string]any {
 	return map[string]any{"name": d.Name, "street": d.Street, "postal_code": d.PostalCode, "city": d.City, "country": d.Country,
-		"email": d.Email, "currency": d.Currency, "net_days": d.NetDays, "discount_days": d.DiscountDays, "discount_rate": txn.SQLDecimal(d.DiscountRate, 2)}
+		"email": d.Email, "currency": d.Currency, "net_days": d.NetDays, "discount_days": d.DiscountDays, "discount_rate": txn.SQLDecimal(d.DiscountRate, 2),
+		"vat_id": d.VATID, "tax_number": d.TaxNumber, "buyer_reference": d.BuyerReference, "electronic_address": d.Address, "datev_account": d.Account}
 }
 
 func partnerFields(d partnerData) []txn.Field {
@@ -178,17 +184,30 @@ func partnerFields(d partnerData) []txn.Field {
 		{Name: "net_days", Label: "Zahlungsziel (Tage)", Type: txn.Numc, Length: 3, Value: strconv.Itoa(d.NetDays)},
 		{Name: "discount_days", Label: "Skontofrist (Tage)", Type: txn.Numc, Length: 3, Value: strconv.Itoa(d.DiscountDays)},
 		{Name: "discount_rate", Label: "Skonto %", Type: txn.Dec, Length: 5, Decimals: 2, Value: txn.FormatDecimal(d.DiscountRate, 2)},
+		{Name: "vat_id", Label: "USt-IdNr.", Type: txn.Char, Length: 20, Value: d.VATID},
+		{Name: "tax_number", Label: "Steuernummer", Type: txn.Char, Length: 20, Value: d.TaxNumber},
+		{Name: "buyer_reference", Label: "Leitweg-ID oder Käuferreferenz", Type: txn.Char, Length: 60, Value: d.BuyerReference},
+		{Name: "electronic_address", Label: "Elektronische Adresse (leer = E-Mail)", Type: txn.Char, Length: 120, Value: d.Address},
+		{Name: "datev_account", Label: "Personenkonto (leer = automatisch)", Type: txn.Numc, Length: 5, Value: d.Account},
 	}
 }
 
 func readPartner(in txn.Input) (partnerData, error) {
 	d := partnerData{Name: in.Get("name"), Street: in.Get("street"), PostalCode: in.Get("postal_code"), City: in.Get("city"),
-		Country: strings.ToUpper(in.Get("country")), Email: in.Get("email"), Currency: in.Get("currency")}
+		Email: in.Get("email"), Currency: in.Get("currency"), TaxNumber: in.Get("tax_number"), BuyerReference: in.Get("buyer_reference"),
+		Account: in.Get("datev_account")}
 	if err := txn.Required("name", "Name", d.Name); err != nil {
 		return d, err
 	}
-	if len(d.Country) != 2 || d.Country[0] < 'A' || d.Country[0] > 'Z' || d.Country[1] < 'A' || d.Country[1] > 'Z' {
-		return d, txn.FieldErrorf("country", "Land: bitte das zweistellige Kürzel angeben, z. B. DE")
+	var err error
+	if d.Country, err = readCountry(in); err != nil {
+		return d, err
+	}
+	if d.VATID, err = readVATID(in); err != nil {
+		return d, err
+	}
+	if d.Address, err = readEmail(in, "electronic_address", "Elektronische Adresse"); err != nil {
+		return d, err
 	}
 	if d.Email != "" && !strings.Contains(d.Email, "@") {
 		return d, txn.FieldErrorf("email", "E-Mail ist ungültig")
@@ -208,7 +227,6 @@ func readPartner(in txn.Input) (partnerData, error) {
 			*f.to = n
 		}
 	}
-	var err error
 	if d.DiscountRate, err = txn.ParseDecimal("Skonto %", in.Get("discount_rate"), 2); err != nil {
 		return d, txn.FieldErrorf("discount_rate", "%s", err)
 	}
@@ -238,6 +256,14 @@ func CreatePartner(c *txn.Ctx, role string, in txn.Input) (Partner, error) {
 	if err != nil {
 		return p, err
 	}
+	if d.Account == "" {
+		d.Account, err = nextAccount(c, role)
+	} else {
+		err = checkAccount(c, role, d.Account, uuid.Nil)
+	}
+	if err != nil {
+		return p, err
+	}
 	first := int64(100001)
 	if role == Customer {
 		first = 200001
@@ -246,9 +272,10 @@ func CreatePartner(c *txn.Ctx, role string, in txn.Input) (Partner, error) {
 		return p, err
 	}
 	if err = c.Tx.QueryRow(c, `INSERT INTO partner (tenant_id, role, number, name, street, postal_code, city, country, email, currency,
-			net_days, discount_days, discount_rate, created_by, changed_by)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::text::numeric,$14,$14) RETURNING id`, c.TenantID, role, p.Number, d.Name, d.Street,
-		d.PostalCode, d.City, d.Country, d.Email, d.Currency, d.NetDays, d.DiscountDays, txn.SQLDecimal(d.DiscountRate, 2), c.UserID.String()).Scan(&p.ID); err != nil {
+			net_days, discount_days, discount_rate, created_by, changed_by, vat_id, tax_number, buyer_reference, electronic_address, datev_account)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::text::numeric,$14,$14,$15,$16,$17,$18,$19) RETURNING id`, c.TenantID, role, p.Number, d.Name, d.Street,
+		d.PostalCode, d.City, d.Country, d.Email, d.Currency, d.NetDays, d.DiscountDays, txn.SQLDecimal(d.DiscountRate, 2), c.UserID.String(),
+		d.VATID, d.TaxNumber, d.BuyerReference, d.Address, d.Account).Scan(&p.ID); err != nil {
 		return p, err
 	}
 	after := d.snapshot()
