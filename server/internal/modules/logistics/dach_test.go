@@ -29,12 +29,18 @@ import (
 	"github.com/talvix/server/internal/txn/txntest"
 )
 
-// profile pflegt Firma und Partner vollständig.
-func profile(e *txntest.Env) {
+// company pflegt das Firmenprofil.
+func company(e *txntest.Env) {
 	e.T.Helper()
 	e.Start("OBY6").Do("SAVE", fields{"name": "Muster & Söhne GmbH", "street": "Hauptstr. 1", "postal_code": "89073", "city": "Ulm", "country": "de", "vat_id": "de 123456789",
 		"tax_number": "88/123/45678", "elster_number": "2888012345678", "iban": "DE02 1203 0000 0000 2020 51", "bic": "BYLADEM1001", "contact_name": "Eva Beispiel",
 		"contact_phone": "+49 731 1234", "contact_email": "eva@example.org"}, nil).WantOK("Firmenprofil")
+}
+
+// profile pflegt Firma und Partner vollständig.
+func profile(e *txntest.Env) {
+	e.T.Helper()
+	company(e)
 	exec(e, `UPDATE partner SET street = 'Weg 2', postal_code = '10115', city = 'Berlin', email = 'eingang@example.com', buyer_reference = '04011000-12345-03' WHERE tenant_id = $1`, e.Tenant)
 	exec(e, `UPDATE partner SET vat_id = 'DE987654321' WHERE tenant_id = $1 AND number = 'L1'`, e.Tenant)
 }
@@ -346,48 +352,54 @@ func TestDatevSummenprobe(t *testing.T) {
 			if len(d.S.Files) != 3 || !strings.HasSuffix(d.Msg("W"), "nicht enthalten: "+netting) || strings.Contains(d.Msg("W"), "BU-Schlüssel") {
 				t.Fatalf("%d Dateien, %q", len(d.S.Files), d.Msg("W"))
 			}
-			mapped := map[string]string{}
-			e.Tx(func(ctx context.Context, tx pgx.Tx) error {
-				rows, err := tx.Query(ctx, `SELECT a.number, m.datev_account FROM datev_account_map m JOIN gl_account a ON a.id = m.account_id`)
-				if err != nil {
-					return err
-				}
-				var number, target string
-				_, err = pgx.ForEachRow(rows, []any{&number, &target}, func() error { mapped[number] = target; return nil })
-				return err
-			})
-			rows := bookings(t, d.File(0).Content)
-			keys := 0
-			for i := range rows {
-				if rows[i].Key != "" {
-					keys++
-				}
-				for _, p := range []*string{&rows[i].Account, &rows[i].Contra} { // Personenkonten auf ihr Sammelkonto
-					if len(*p) == 5 {
-						*p = mapped[map[bool]string{true: "1110", false: "2010"}[(*p)[0] < '7']]
-					}
-				}
-			}
-			if keys < 8 {
-				t.Errorf("nur %d Zeilen mit BU-Schlüssel", keys)
-			}
-			got := datev.Balances(rows, func(k string) int64 { return map[string]int64{"2": 700, "3": 1900, "8": 700, "9": 1900}[k] },
-				func(k string) string {
-					return mapped[map[bool]string{true: "2050", false: "1150"}[k == "2" || k == "3"]]
-				})
-			for number, target := range mapped {
-				want := saldo(e, number)
-				if have := strconv.FormatFloat(float64(got[target])/100, 'f', 2, 64); have != want {
-					t.Errorf("Konto %s (%s): Export %s, Hauptbuch %s", number, target, have, want)
-				}
-				delete(got, target)
-			}
-			if len(got) > 0 {
-				t.Errorf("unbekannte Konten: %v", got)
-			}
+			datevProbe(e, d.File(0).Content, 8)
 			want(e, "Audit", e.Scalar(`SELECT count(*) FROM audit_log WHERE action = 'export' AND obj_type = 'datev'`), "1")
 			d.Do("EXECUTE", fields{"from": "20250701", "to": "20260131"}, nil).WantError("Wirtschaftsjahr", "zwei Jahre")
 		})
+	}
+}
+
+// datevProbe rechnet den Buchungsstapel zurück: Jedes Konto muss den Saldo des Hauptbuchs haben.
+func datevProbe(e *txntest.Env, stapel []byte, minKeys int) {
+	e.T.Helper()
+	mapped := map[string]string{}
+	e.Tx(func(ctx context.Context, tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT a.number, m.datev_account FROM datev_account_map m JOIN gl_account a ON a.id = m.account_id`)
+		if err != nil {
+			return err
+		}
+		var number, target string
+		_, err = pgx.ForEachRow(rows, []any{&number, &target}, func() error { mapped[number] = target; return nil })
+		return err
+	})
+	rows := bookings(e.T, stapel)
+	keys := 0
+	for i := range rows {
+		if rows[i].Key != "" {
+			keys++
+		}
+		for _, p := range []*string{&rows[i].Account, &rows[i].Contra} { // Personenkonten auf ihr Sammelkonto
+			if len(*p) == 5 {
+				*p = mapped[map[bool]string{true: "1110", false: "2010"}[(*p)[0] < '7']]
+			}
+		}
+	}
+	if keys < minKeys {
+		e.T.Errorf("nur %d Zeilen mit BU-Schlüssel", keys)
+	}
+	got := datev.Balances(rows, func(k string) int64 { return map[string]int64{"2": 700, "3": 1900, "8": 700, "9": 1900}[k] },
+		func(k string) string {
+			return mapped[map[bool]string{true: "2050", false: "1150"}[k == "2" || k == "3"]]
+		})
+	for number, target := range mapped {
+		want := saldo(e, number)
+		if have := strconv.FormatFloat(float64(got[target])/100, 'f', 2, 64); have != want {
+			e.T.Errorf("Konto %s (%s): Export %s, Hauptbuch %s", number, target, have, want)
+		}
+		delete(got, target)
+	}
+	if len(got) > 0 {
+		e.T.Errorf("unbekannte Konten: %v", got)
 	}
 }
 

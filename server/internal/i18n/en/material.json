@@ -41,5 +41,6 @@
   "Die übrigen Änderungen sind noch nicht gesichert": "The other changes have not been saved yet",
   "Es wurden keine Änderungen vorgenommen": "No changes were made",
   "Material %s wurde inzwischen geändert. Bitte zurückgehen und neu öffnen.": "Material %s has been changed in the meantime. Please go back and reopen it.",
-  "Material %s hat Warenbewegungen: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind nicht mehr änderbar": "Material %s has goods movements: the base unit of measure and a switch to or from service can no longer be changed"
+  "Material %s hat Warenbewegungen: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind nicht mehr änderbar": "Material %s has goods movements: the base unit of measure and a switch to or from service can no longer be changed",
+  "Material %s wird in Stücklisten, offenen Fertigungsaufträgen oder Preislisten verwendet: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind solange nicht änderbar": "Material %s is used in bills of material, open production orders or price lists: the base unit of measure and a switch to or from service cannot be changed while it is"
 }

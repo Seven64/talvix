@@ -31,7 +31,7 @@ func anlegen(d *txntest.Dialog, args ...any) string {
 func TestRetoure(t *testing.T) {
 	e := newEnv(t)
 	invoice := verkauft(e)
-	exec(e, `UPDATE tax_code SET rate = 7 WHERE tenant_id = $1 AND code = 'A1'`, e.Tenant) // Satz der Faktura gilt weiter
+	exec(e, `UPDATE tax_code SET rate = 7 WHERE tenant_id = $1 AND code = 'A19'`, e.Tenant) // Satz der Faktura gilt weiter
 	before := map[string]string{"1310": saldo(e, "1310"), "1110": saldo(e, "1110")}
 
 	ruecklauf(e, "RETURN", "4711").WantError("nicht vorhanden", "unbekannte Faktura")

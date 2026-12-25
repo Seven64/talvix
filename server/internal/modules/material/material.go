@@ -394,15 +394,22 @@ func update(c *txn.Ctx, old *record, d data, action string) (*record, error) {
 	if tag.RowsAffected() == 0 {
 		return nil, txn.Errorf("Material %s wurde inzwischen geändert. Bitte zurückgehen und neu öffnen.", old.Number)
 	}
-	// Bestand und Bewegungen gelten in der bisherigen Einheit; umgerechnet wird nicht.
+	// Bestand, Bewegungen, Stücklisten und Preise gelten in der bisherigen Einheit; umgerechnet wird nicht.
 	if d.Unit != old.Unit || (d.Type == "SERVICE") != (old.Type == "SERVICE") {
-		var moved bool
-		if err := c.Tx.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM goods_movement_item WHERE tenant_id = $1 AND material_id = $2)`,
-			c.TenantID, old.id).Scan(&moved); err != nil {
+		var moved, used bool
+		if err := c.Tx.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM goods_movement_item WHERE tenant_id = $1 AND material_id = $2),
+				EXISTS (SELECT 1 FROM bom WHERE tenant_id = $1 AND material_id = $2) OR EXISTS (SELECT 1 FROM bom_item WHERE tenant_id = $1 AND material_id = $2)
+				OR EXISTS (SELECT 1 FROM price_condition WHERE tenant_id = $1 AND material_id = $2)
+				OR EXISTS (SELECT 1 FROM production_order o LEFT JOIN production_component p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
+					WHERE o.tenant_id = $1 AND o.status = 'OPEN' AND (o.material_id = $2 OR p.material_id = $2))`,
+			c.TenantID, old.id).Scan(&moved, &used); err != nil {
 			return nil, err
 		}
 		if moved {
 			return nil, txn.FieldErrorf("base_unit", "Material %s hat Warenbewegungen: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind nicht mehr änderbar", old.Number)
+		}
+		if used {
+			return nil, txn.FieldErrorf("base_unit", "Material %s wird in Stücklisten, offenen Fertigungsaufträgen oder Preislisten verwendet: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind solange nicht änderbar", old.Number)
 		}
 	}
 	r := *old

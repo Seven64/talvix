@@ -1,11 +1,11 @@
 # Protokoll
 
-**Stand:** 2026-12-24. Für Integratoren: So spricht ein eigener Client mit dem TALVIX-Server.
+**Stand:** 2026-12-25, Version 0.5.0. Für Integratoren: So spricht ein eigener Client mit dem TALVIX-Server.
 
 | Schnittstelle | Adresse | Zweck |
 |---|---|---|
 | WebSocket | `/ws` | Dialoge: Transaktionen starten, Masken ausfüllen, Belege buchen |
-| REST | `/api/v1`, `/scim/v2/Users` | Anmeldung, Verwaltung, Audit-Log, Connectoren |
+| REST | `/api/v1`, `/scim/v2/Users` | Anmeldung, Verwaltung, Audit-Log, Connectoren, Dateien |
 
 Der Server ist maßgeblich: Rechte, Sperren und Eingaben prüft er bei jeder Aktion selbst. Entfernt immer `wss` und `https`
 verwenden ([TLS](INSTALLATION.md#tls-und-domain)).
@@ -96,7 +96,32 @@ sowie `AUTHZ_SESSION_REQUIRED` (MFA-Verwaltung und Passwortwechsel nicht per API
   Der Filter `actor` nimmt Benutzername oder Kennung. Der Export hat keine Obergrenze; scheitert er unterwegs, bricht der
   Server die Verbindung ab, statt eine verkürzte Datei zu liefern.
 
-`server/proto/openapi.yaml` beschreibt bisher nur Health, Anmeldung und Benutzeranlage. OData gibt es nicht.
+`server/proto/openapi.yaml` beschreibt bisher nur Health, Anmeldung, Benutzeranlage und Dateien. OData gibt es nicht.
+
+### Dateien
+
+Dateien laufen über REST, nicht über den WebSocket. Der Upload liefert eine `id`; sie ist der Wert des Dateifelds in `screen.input`.
+
+| Aufruf | Zweck |
+|---|---|
+| `POST /files?code=ZIMPORT&name=kunden.csv` | Datei hochladen. Der Body ist der rohe Inhalt, kein Formular |
+| `GET /files/{id}` | Datei herunterladen |
+
+- **Hochladen:** `code` ist die Transaktion, für die die Datei bestimmt ist, als Kürzel oder eigener Code. Nötig ist `transaction/<Code>`
+  `execute`. Höchstens 20 MiB. `name` wird bereinigt und gekürzt, Pfade fallen weg. Antwort 201:
+  `{ "id", "name", "mime", "size", "sha256" }`; `mime` ist beim Upload immer `application/octet-stream`.
+- **Herunterladen:** Antwort immer als Anhang (`Content-Disposition: attachment`) mit gesperrter `Content-Security-Policy`.
+- Hochgeladene und von Transaktionen erzeugte Dateien verfallen nach 7 Tagen, Dateien der Belegablage nicht. Einen Upload sieht nur, wer ihn
+  hochgeladen hat.
+
+| Status | Code | Ursache |
+|---|---|---|
+| 400 | `VALIDATION_REQUIRED` | `code` fehlt oder ist unbekannt |
+| 400 | `FILE_EMPTY`, `VALIDATION_INVALID_BODY` | leere Datei, Inhalt nicht lesbar |
+| 401 | `AUTHN_*` | nicht angemeldet |
+| 403 | `AUTHZ_DENIED` | Recht für die Transaktion fehlt (nur beim Upload) |
+| 404 | `NOT_FOUND` | Datei fehlt, ist abgelaufen, gehört zu einem anderen Mandanten oder das Recht fehlt; der Download unterscheidet das nicht |
+| 413 | `FILE_TOO_LARGE` | mehr als 20 MiB |
 
 ## Fehlercodes
 
@@ -105,6 +130,8 @@ sowie `AUTHZ_SESSION_REQUIRED` (MFA-Verwaltung und Passwortwechsel nicht per API
 | `AUTHN_*` | nicht angemeldet, Token ungültig oder abgelaufen, zweiter Faktor nötig |
 | `AUTHZ_*` | keine Berechtigung |
 | `VALIDATION_*` | Eingabe abgelehnt |
+| `FILE_*` | Datei leer oder zu groß |
+| `NOT_FOUND` | nicht vorhanden oder nicht sichtbar |
 | `CONFLICT_*` | Datensatz ist vorhanden oder gelöscht |
 | `LOCK_CONFLICT` | jemand anderes bearbeitet das Objekt |
 | `TXN_*` | Transaktion unbekannt, nicht aktiv, abgelehnt oder nicht synchron |

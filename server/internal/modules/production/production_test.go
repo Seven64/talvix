@@ -219,6 +219,27 @@ func TestFertigung(t *testing.T) {
 	f.Pick(txn.FlowTable, 1).WantOK("Bewegung öffnen")
 }
 
+// Mengen in Stücklisten und Preise gelten in der Basismengeneinheit: Ein Wechsel würde aus
+// 5 KG stillschweigend 5 ST machen.
+func TestEinheitMitStuecklisteOderPreis(t *testing.T) {
+	e := newEnv(t)
+	stueckliste(e, "CS01", "PLATTE", "1", zeile("HOLZ", "5")).WantOK("CS01")
+	e.Start("ME11").Do("ENTER", fields{"material": "BEIN", "currency": "EUR"}, nil).WantOK("ME11").
+		Do("SAVE", nil, map[string][][]string{"conditions": {{"20200101", "", "", "1"}}}).WantOK("Preis")
+	change := func(material, field, value string) *txntest.Dialog {
+		return e.Start("MM02").Do("ENTER", fields{"number": material}, nil).WantOK("MM02").Do("SAVE", fields{field: value}, nil)
+	}
+	for _, material := range []string{"HOLZ", "PLATTE", "BEIN"} {
+		change(material, "base_unit", "M").WantError("Stücklisten", material)
+		change(material, "type", "SERVICE").WantError("Stücklisten", material)
+		change(material, "description", "neu").WantOK(material)
+	}
+	change("TISCH", "base_unit", "M").WantOK("ohne Verwendung")
+	auftrag(e, "PLATTE", "1")
+	stueckliste(e, "CS02", "PLATTE", "1", zeile("TISCH", "1")).WantOK("HOLZ aus der Stückliste nehmen")
+	change("HOLZ", "base_unit", "M").WantError("Fertigungsaufträgen", "Komponente eines offenen Auftrags")
+}
+
 // Zwei Rückmeldungen auf denselben Stand: Nur eine gilt.
 func TestRueckmeldungGleichzeitig(t *testing.T) {
 	e := newEnv(t)
