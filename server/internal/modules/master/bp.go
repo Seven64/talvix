@@ -120,15 +120,28 @@ func (p *partners) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	if err := txn.OneOf("blocked", "Gesperrt", in.Get("blocked"), yesNo); err != nil {
 		return nil, err
 	}
+	if d.Account != "" && d.Account != p.open.Account {
+		if err := checkAccount(c, p.open.Role, d.Account, p.open.ID); err != nil {
+			return nil, err
+		}
+	}
 	next := *p.open
 	next.partnerData, next.Blocked = d, in.Get("blocked") == "J"
 	if in.OK != txn.OKSave {
 		return partnerScreen(&next).Msg("I", "Änderungen sind noch nicht gesichert"), nil
 	}
+	if d.Account == "" {
+		if d.Account, err = nextAccount(c, next.Role); err != nil {
+			return nil, err
+		}
+		next.Account = d.Account
+	}
 	tag, err := c.Tx.Exec(c, `UPDATE partner SET name = $4, street = $5, postal_code = $6, city = $7, country = $8, email = $9, currency = $10,
-			net_days = $11, discount_days = $12, discount_rate = $13::text::numeric, blocked = $14, version = version + 1, changed_at = now(), changed_by = $15
+			net_days = $11, discount_days = $12, discount_rate = $13::text::numeric, blocked = $14, version = version + 1, changed_at = now(), changed_by = $15,
+			vat_id = $16, tax_number = $17, buyer_reference = $18, electronic_address = $19, datev_account = $20
 		WHERE tenant_id = $1 AND id = $2 AND version = $3`, c.TenantID, next.ID, next.Version, d.Name, d.Street, d.PostalCode, d.City, d.Country,
-		d.Email, d.Currency, d.NetDays, d.DiscountDays, txn.SQLDecimal(d.DiscountRate, 2), next.Blocked, c.UserID.String())
+		d.Email, d.Currency, d.NetDays, d.DiscountDays, txn.SQLDecimal(d.DiscountRate, 2), next.Blocked, c.UserID.String(),
+		d.VATID, d.TaxNumber, d.BuyerReference, d.Address, d.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -149,11 +162,12 @@ func (p *partners) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 func loadPartner(c *txn.Ctx, role, number string) (*partnerRecord, error) {
 	r := &partnerRecord{Role: role, Number: number}
 	err := c.Tx.QueryRow(c, `SELECT p.id, p.name, p.street, p.postal_code, p.city, p.country, p.email, p.currency, p.net_days, p.discount_days,
-			(p.discount_rate*100)::bigint, p.blocked, p.version, to_char(p.changed_at, 'DD.MM.YYYY HH24:MI') || coalesce(' ' || u.username, '')
+			(p.discount_rate*100)::bigint, p.blocked, p.version, to_char(p.changed_at, 'DD.MM.YYYY HH24:MI') || coalesce(' ' || u.username, ''),
+			p.vat_id, p.tax_number, p.buyer_reference, p.electronic_address, p.datev_account
 		FROM partner p LEFT JOIN user_account u ON u.tenant_id = p.tenant_id AND u.id::text = p.changed_by
 		WHERE p.tenant_id = $1 AND p.role = $2 AND p.number = $3`, c.TenantID, role, number).
 		Scan(&r.ID, &r.Name, &r.Street, &r.PostalCode, &r.City, &r.Country, &r.Email, &r.Currency, &r.NetDays, &r.DiscountDays,
-			&r.DiscountRate, &r.Blocked, &r.Version, &r.Changed)
+			&r.DiscountRate, &r.Blocked, &r.Version, &r.Changed, &r.VATID, &r.TaxNumber, &r.BuyerReference, &r.Address, &r.Account)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, txn.Errorf("%s %s ist nicht vorhanden", roleText(role), number)
 	}

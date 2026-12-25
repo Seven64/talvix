@@ -29,7 +29,7 @@ var Templates = []Template{
 	{"SALES", "Verkauf: Aufträge und Fakturen", []string{"VA01", "VA02", "VA03", "VF01", "MM03", "MMBE"}},
 	{"WAREHOUSE", "Lager: Wareneingang, Warenausgang und Bestand", []string{"MIGO", "VL01N", "MMBE", "MB51", "MM03", "ME23N", "VA03"}},
 	{"ACCOUNTING", "Buchhaltung: Belege, Rechnungen und Zahlungen", accounting},
-	{"ACCOUNTING_LEAD", "Buchhaltungsleitung: zusätzlich Perioden und Jahresabschluss", append(slices.Clone(accounting), "OB52", "FAGLGVTR")},
+	{"ACCOUNTING_LEAD", "Buchhaltungsleitung: zusätzlich Perioden und Jahresabschluss", append(slices.Clone(accounting), "OB52", "FAGLGVTR", "OBY6", "FTXP", "ZDATEV", "ZGOBD", "FOTV")},
 	{"DISPLAY", "Nur Anzeige: Belege, Bestände und Salden ansehen", []string{"ME23N", "MM03", "VA03", "MMBE", "MB51", "FBL3N", "FC10", "FBL5N", "FBL1N"}},
 }
 

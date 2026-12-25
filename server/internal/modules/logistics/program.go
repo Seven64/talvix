@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/talvix/server/internal/archive"
 	"github.com/talvix/server/internal/modules/finance"
 	"github.com/talvix/server/internal/modules/flow"
 	"github.com/talvix/server/internal/txn"
@@ -21,6 +22,10 @@ const (
 	viewPost
 	viewDoc
 	viewCancel
+	viewAttach
+	viewIssue
+	viewUpload
+	viewIncoming
 )
 
 // program ist MIGO, MIRO, VL01N oder VF01.
@@ -32,6 +37,8 @@ type program struct {
 	order    *order // Stand der Buchungsmaske
 	shown    map[int]row
 	doc      *doc
+	files    int       // Zahl der Anlagen in der Beleganzeige
+	incoming *incoming // eingelesene E-Rechnung, nur MIRO
 	flow     flow.Pane
 }
 
@@ -63,6 +70,14 @@ func (p *program) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		return p.docInput(c, in)
 	case viewCancel:
 		return p.cancelInput(c, in)
+	case viewAttach:
+		return p.attachInput(c, in)
+	case viewIssue:
+		return p.issueInput(c, in)
+	case viewUpload:
+		return p.uploadInput(c, in)
+	case viewIncoming:
+		return p.incomingInput(c, in)
 	}
 	return p.entryInput(c, in)
 }
@@ -87,6 +102,9 @@ func (p *program) entryScreen(c *txn.Ctx, search string, reversed bool) (*txn.Sc
 	)
 	if k.invoice {
 		s.Add(finance.ReversedField(reversed))
+	}
+	if k.buying() {
+		s.Fn(okRead, "E-Rechnung einlesen", "📥", "")
 	}
 	s.AddTable(
 		txn.Table{Name: "orders", Title: "Offen", Pickable: true, Rows: orders, Columns: []txn.Column{
@@ -113,6 +131,10 @@ func (p *program) entryScreen(c *txn.Ctx, search string, reversed bool) (*txn.Sc
 func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	number, document, search := in.Get("order_number"), in.Get("document_number"), in.Get("search")
 	reversed := finance.ShowReversed(in)
+	if in.OK == okRead && p.k.buying() {
+		p.view, p.search, p.reversed = viewUpload, search, reversed
+		return uploadScreen(), nil
+	}
 	if in.OK == txn.OKPick {
 		number, document = "", ""
 		if in.PickTable == "orders" {
@@ -224,6 +246,9 @@ func (p *program) postScreen(c *txn.Ctx, o *order, f map[string]string, rows map
 	} else if !k.invoice {
 		s.Add(txn.Field{Name: "reference", Label: "Lieferschein", Type: txn.Char, Length: 40, Value: f["reference"]})
 	}
+	if k == &customerInvoice {
+		s.Add(formatField(f["invoice_format"]))
+	}
 	s.Add(txn.Field{Name: "note", Label: "Notiz", Type: txn.Text, Length: 1000, Value: f["note"]})
 
 	cols := []txn.Column{charCol("pos", "Pos", 60), charCol("material", "Material", 130), charCol("description", "Bezeichnung", 240)}
@@ -318,12 +343,24 @@ func (p *program) postInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	if err != nil {
 		return nil, err
 	}
+	if p.k == &customerInvoice {
+		notes, err := Issue(c, d.Number, in.Get("invoice_format"))
+		if err != nil {
+			return nil, err
+		}
+		warnings = append(warnings, notes...)
+	}
+	if p.incoming != nil {
+		if err := p.incoming.archive(c, d); err != nil {
+			return nil, err
+		}
+	}
 	s, d, err := p.reload(c, d.Number)
 	if err != nil {
 		return nil, err
 	}
 	c.ReleaseLocks()
-	p.view, p.doc, p.order, p.shown = viewDoc, d, nil, nil
+	p.view, p.doc, p.order, p.shown, p.incoming = viewDoc, d, nil, nil, nil
 	for _, w := range warnings {
 		s.Msg("W", "%s", w)
 	}
@@ -459,8 +496,19 @@ func (p *program) reload(c *txn.Ctx, number string) (*txn.Screen, *doc, error) {
 	return s, d, err
 }
 
-func (p *program) docView(_ *txn.Ctx, d *doc) (*txn.Screen, error) {
+func (p *program) docView(c *txn.Ctx, d *doc) (*txn.Screen, error) {
 	s := docScreen(d).Fn(flow.Code, "Belegfluss", "🔗", "")
+	if d.k.invoice {
+		refs, err := archive.List(c, nil, &d.ID)
+		if err != nil {
+			return nil, err
+		}
+		p.files = len(refs)
+		s.AddFile(refs...).Fn(archive.OKAttach, "Anlage hinzufügen", "📎", "")
+		if d.k == &customerInvoice {
+			s.Fn(okIssue, "Rechnung erstellen", "📄", "")
+		}
+	}
 	if d.ReversalOf == nil && d.By == "" {
 		s.Fn(okReverse, "Stornieren", "⟲", "critical")
 	}
@@ -473,6 +521,16 @@ func (p *program) docInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		return p.back(c)
 	case flow.Code:
 		return p.flow.Open(c, flow.Ref{Kind: p.k.flow, Number: p.doc.Number})
+	case archive.OKAttach:
+		if p.k.invoice {
+			p.view = viewAttach
+			return archive.Form(p.k.code, txn.T("%s %s", p.k.flow.Text(), p.doc.Number)), nil
+		}
+	case okIssue:
+		if p.k == &customerInvoice {
+			p.view = viewIssue
+			return issueScreen(p.doc, ""), nil
+		}
 	case okReverse:
 		if err := c.Lock(p.k.table, p.doc.Order); err != nil {
 			return nil, err
@@ -537,11 +595,23 @@ func (p *program) cancelInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	if err != nil {
 		return nil, err
 	}
+	var warnings []string
+	if p.k == &customerInvoice {
+		if r, err = loadDoc(c, p.k, r.Number); err != nil {
+			return nil, err
+		}
+		if warnings, err = r.issueReversal(c, d); err != nil {
+			return nil, err
+		}
+	}
 	s, d, err := p.reload(c, d.Number)
 	if err != nil {
 		return nil, err
 	}
 	c.ReleaseLocks()
 	p.view, p.doc = viewDoc, d
+	for _, w := range warnings {
+		s.Msg("W", "%s", w)
+	}
 	return s.Msg("S", "%s %s wurde durch %s storniert", p.k.flow.Text(), d.Number, r.Number), nil
 }

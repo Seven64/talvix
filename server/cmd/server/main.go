@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/talvix/server/internal/api"
+	"github.com/talvix/server/internal/archive"
 	"github.com/talvix/server/internal/audit"
 	"github.com/talvix/server/internal/authn"
 	"github.com/talvix/server/internal/config"
@@ -182,9 +183,13 @@ func auditVerify(ctx context.Context) error {
 	broken := 0
 	for _, id := range tenants {
 		var res audit.VerifyResult
+		var files archive.Result
 		if err := pool.WithTenant(ctx, id, func(tx pgx.Tx) error {
 			var err error
-			res, err = audit.Verify(ctx, tx, id)
+			if res, err = audit.Verify(ctx, tx, id); err != nil {
+				return err
+			}
+			files, err = archive.Verify(ctx, tx, id)
 			return err
 		}); err != nil {
 			return fmt.Errorf("mandant %s: %w", id, err)
@@ -192,12 +197,20 @@ func auditVerify(ctx context.Context) error {
 		if res.BrokenID != 0 {
 			broken++
 			log.Printf("mandant %s: FEHLER bei Eintrag %d: %s", id, res.BrokenID, res.Reason)
+		}
+		for _, p := range files.Problems {
+			log.Printf("mandant %s: FEHLER bei Anlage %s: %s", id, p.Attachment, p.Reason)
+		}
+		if res.BrokenID == 0 && len(files.Problems) > 0 {
+			broken++
+		}
+		if res.BrokenID != 0 || len(files.Problems) > 0 {
 			continue
 		}
-		log.Printf("mandant %s: ok, %d Einträge (%d Altbestand, nur Verkettung geprüft)", id, res.Checked, res.Legacy)
+		log.Printf("mandant %s: ok, %d Einträge (%d Altbestand, nur Verkettung geprüft), %d Anlagen", id, res.Checked, res.Legacy, files.Checked)
 	}
 	if broken > 0 {
-		return fmt.Errorf("audit-kette bei %d Mandant(en) unterbrochen", broken)
+		return fmt.Errorf("audit-kette oder Belegablage bei %d Mandant(en) fehlerhaft", broken)
 	}
 	return nil
 }
