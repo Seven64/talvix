@@ -76,6 +76,7 @@ Nummern und Texte sind selbst vergeben und entsprechen keinem veröffentlichten 
 | Stichtag von, Stichtag bis | ja | Zeitraum nach Buchungsdatum, Vorgabe laufendes Kalenderjahr |
 | Währung | ja | es zählen nur Belege dieser Währung |
 | Kontonummer | nein | ein einzelnes Konto; die Wertehilfe enthält auch gesperrte Konten |
+| Stornierte Belege | nein | Vorgabe „Ausblenden“: Beleg und Stornobeleg fehlen in Soll, Haben und Einzelposten |
 
 | Spalte | Bedeutung |
 |---|---|
@@ -86,6 +87,9 @@ Nummern und Texte sind selbst vergeben und entsprechen keinem veröffentlichten 
 Ohne Kontonummer erscheinen nur Konten mit Bewegung im Zeitraum oder einem Anfangssaldo ungleich 0. Die Summen stehen als
 Felder über der Tabelle. Die Einzelpostenliste zeigt höchstens die ersten 500 Posten und weist auf eine Kürzung hin;
 Summen und Endsaldo im Kopf enthalten trotzdem alle Posten. Hat eine Position keinen Text, erscheint der Kopftext.
+
+Ausgeblendet wird ein Storno-Paar nur, wenn beide Belege im Zeitraum liegen und sich auf jedem Konto genau aufheben. Anfangs-
+und Endsalden sind deshalb mit „Ausblenden“ und „Anzeigen“ gleich. Gelöscht wird nichts.
 
 ### Beleg stornieren
 

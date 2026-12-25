@@ -32,6 +32,7 @@ type selection struct {
 	from, to time.Time
 	currency string
 	account  string // leer = alle Konten mit Bewegung oder Saldo
+	reversed bool   // stornierte Belege und Stornobelege mitzählen
 }
 
 // balances ist FBL3N. Salden sind Soll minus Haben.
@@ -145,10 +146,25 @@ func selectionForm(sel selection) *txn.Screen {
 		txn.Field{Name: "to", Label: "Stichtag bis", Type: txn.Date, Required: true, Value: txn.FormatDate(sel.to)},
 		txn.Field{Name: "currency", Label: "Währung", Type: txn.Select, Options: txn.Currencies, Required: true, Value: sel.currency},
 		txn.Field{Name: "account", Label: "Kontonummer", Type: txn.Numc, Length: 10, Help: helpAccountAll, Value: sel.account},
+		ReversedField(sel.reversed),
 	).Fn(okExecute, "Ausführen", "▶", "recommended")
 }
 
+// ReversedField ist der Schalter für stornierte Belege; Vorgabe ist Ausblenden.
+func ReversedField(shown bool) txn.Field {
+	f := txn.Field{Name: "reversed", Label: "Stornierte Belege", Type: txn.Select, Value: "HIDE", Options: []txn.Option{
+		{Value: "HIDE", Text: txn.Label("Ausblenden")}, {Value: "SHOW", Text: txn.Label("Anzeigen")}}}
+	if shown {
+		f.Value = "SHOW"
+	}
+	return f
+}
+
+// ShowReversed liest den Schalter aus ReversedField.
+func ShowReversed(in txn.Input) bool { return in.Get("reversed") == "SHOW" }
+
 func parseSelection(in txn.Input) (sel selection, err error) {
+	sel.reversed = ShowReversed(in)
 	sel.currency, sel.account = in.Get("currency"), in.Get("account")
 	if sel.from, err = parseDate(in, "from", "Stichtag von"); err != nil {
 		return sel, err
@@ -169,6 +185,16 @@ type balance struct {
 
 func (b balance) closing() int64 { return b.Opening + b.Debit - b.Credit }
 
+// neutralSQL erkennt Belege d, die sich mit ihrem Gegenbeleg im Zeitraum aufheben. Liegt
+// einer von beiden außerhalb oder bleibt auf einem Konto ein Rest (Preisdifferenz beim
+// Storno), zählen beide, damit Anfangs- und Endsalden immer stimmen.
+func neutralSQL(from, to string) string {
+	return `(d.posting_date BETWEEN ` + from + ` AND ` + to + ` AND EXISTS (SELECT 1 FROM gl_document r
+		WHERE r.tenant_id = d.tenant_id AND (r.reversal_of = d.id OR r.id = d.reversal_of) AND r.posting_date BETWEEN ` + from + ` AND ` + to + `
+		AND NOT EXISTS (SELECT 1 FROM gl_item x WHERE x.tenant_id = d.tenant_id AND x.document_id IN (d.id, r.id)
+			GROUP BY x.account_id HAVING sum(CASE x.side WHEN 'DEBIT' THEN x.amount ELSE -x.amount END) <> 0)))`
+}
+
 // queryBalances rechnet je Konto. Die Umwandlung nach bigint meldet einen
 // Überlauf als Fehler, statt still falsche Beträge zu liefern.
 func queryBalances(c *txn.Ctx, sel selection) ([]balance, error) {
@@ -181,12 +207,12 @@ func queryBalances(c *txn.Ctx, sel selection) ([]balance, error) {
 			       sum(i.amount) FILTER (WHERE d.posting_date >= $3 AND i.side = 'DEBIT') AS debit,
 			       sum(i.amount) FILTER (WHERE d.posting_date >= $3 AND i.side = 'CREDIT') AS credit
 			FROM gl_item i JOIN gl_document d ON d.tenant_id = i.tenant_id AND d.id = i.document_id
-			WHERE i.tenant_id = $1 AND d.currency = $2 AND d.posting_date <= $4
+			WHERE i.tenant_id = $1 AND d.currency = $2 AND d.posting_date <= $4 AND ($6 OR NOT `+neutralSQL("$3", "$4")+`)
 			GROUP BY i.account_id
 		) s ON s.account_id = a.id
 		WHERE a.tenant_id = $1 AND (a.number = $5 OR ($5 = '' AND
 			(s.opening <> 0 OR s.debit IS NOT NULL OR s.credit IS NOT NULL)))
-		ORDER BY a.number`, c.TenantID, sel.currency, sel.from, sel.to, sel.account)
+		ORDER BY a.number`, c.TenantID, sel.currency, sel.from, sel.to, sel.account, sel.reversed)
 	if err != nil {
 		return nil, err
 	}
@@ -250,9 +276,9 @@ func postingList(c *txn.Ctx, sel selection, account string) (*txn.Screen, error)
 		FROM gl_item i
 		JOIN gl_document d ON d.tenant_id = i.tenant_id AND d.id = i.document_id
 		JOIN gl_account a ON a.tenant_id = i.tenant_id AND a.id = i.account_id
-		WHERE i.tenant_id = $1 AND a.number = $2 AND d.currency = $3 AND d.posting_date BETWEEN $4 AND $5
+		WHERE i.tenant_id = $1 AND a.number = $2 AND d.currency = $3 AND d.posting_date BETWEEN $4 AND $5 AND ($7 OR NOT `+neutralSQL("$4", "$5")+`)
 		ORDER BY d.posting_date, d.fiscal_year, d.number::bigint, i.pos LIMIT $6`,
-		c.TenantID, account, sel.currency, sel.from, sel.to, maxPostings)
+		c.TenantID, account, sel.currency, sel.from, sel.to, maxPostings, sel.reversed)
 	if err != nil {
 		return nil, err
 	}

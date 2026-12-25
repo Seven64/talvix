@@ -36,6 +36,9 @@ Beleg öffnen (Nummer oder „Gebucht“), „Stornieren“, Datum prüfen, „S
 nie. Eine Warenbewegung mit nachfolgender, nicht stornierter Rechnung zur selben Position ist gesperrt. Zuerst die Rechnung stornieren.
 Buchungsbelege dieser Vorgänge lassen sich in `FBL3N` nicht einzeln stornieren.
 
+In `MIRO` und `VF01` fehlen stornierte Rechnungen und ihre Stornobelege in der Liste „Gebucht“. „Stornierte Belege“ auf
+„Anzeigen“ blendet sie ein.
+
 ## Belegfluss
 
 „Belegfluss“ (`FLOW`) gibt es in `ME23N`, `VA03`, allen vier Vorgängen, `MB51` und `FBL3N`. Doppelklick zeigt einen Beleg lesend,

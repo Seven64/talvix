@@ -249,8 +249,9 @@ func docScreen(d *doc) *txn.Screen {
 	return s
 }
 
-// recentDocs listet die neuesten Belege der Vorgangsart.
-func recentDocs(c *txn.Ctx, k *kind, pattern string) ([][]string, error) {
+// recentDocs listet die neuesten Belege der Vorgangsart. Ohne reversed fehlen stornierte
+// Rechnungen und ihre Stornobelege; Warenbewegungen erscheinen immer.
+func recentDocs(c *txn.Ctx, k *kind, pattern string, reversed bool) ([][]string, error) {
 	table, amount := "goods_movement", "(SELECT sum(value) FROM goods_movement_item i WHERE i.tenant_id = x.tenant_id AND i.movement_id = x.id)"
 	if k.invoice {
 		table, amount = "invoice", "x.gross"
@@ -261,7 +262,8 @@ func recentDocs(c *txn.Ctx, k *kind, pattern string) ([][]string, error) {
 		FROM `+table+` x JOIN `+k.table+` o ON o.tenant_id = x.tenant_id AND o.id = x.`+k.orderCol+`
 		JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.`+k.partnerCol+`
 		WHERE x.tenant_id = $1 AND x.kind = $2 AND (x.number ILIKE $3 OR o.number ILIKE $3 OR p.number ILIKE $3 OR p.name ILIKE $3 OR x.reference ILIKE $3)
-		ORDER BY x.seq DESC LIMIT $4`, c.TenantID, k.db, pattern, maxHits)
+			AND ($5 OR (x.reversal_of IS NULL AND NOT EXISTS (SELECT 1 FROM `+table+` r WHERE r.tenant_id = x.tenant_id AND r.reversal_of = x.id)))
+		ORDER BY x.seq DESC LIMIT $4`, c.TenantID, k.db, pattern, maxHits, reversed || !k.invoice)
 	out, err := collectText(rows, err, 8)
 	for _, r := range out {
 		r[7], _ = flow.State(r[7] == "REVERSAL", r[7] == "REVERSED")
