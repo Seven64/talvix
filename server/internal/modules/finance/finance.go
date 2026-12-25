@@ -44,6 +44,7 @@ func Register(r *txn.Registry) {
 	r.Program("FTXP", func() txn.Program { return &taxSettings{} })
 	r.Program("ZDATEV", func() txn.Program { return &datevExport{} })
 	r.Program("ZGOBD", func() txn.Program { return gobdExport{} })
+	r.Program("FOTV", func() txn.Program { return &vatReturn{} })
 	for _, k := range []*payKind{incoming, outgoing} {
 		r.Program(k.code, func() txn.Program { return &payment{k: k} })
 		r.Program(k.list, func() txn.Program { return &openItems{k: k} })
