@@ -243,7 +243,7 @@ func TestVerrechnungGegenStorno(t *testing.T) {
 		if view.Msg("S") != "" { // Anzahlung ist weg, neue anlegen
 			break
 		}
-		reversePosting(e, e.Scalar(lastPayment))
+		reverseOn(e, "2060", e.Scalar(lastPayment)) // eine reine Verrechnung berührt kein Geldkonto
 	}
 	reconcile(e, "FBL5N", day(0), "1110", "2060")
 }

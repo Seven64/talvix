@@ -29,8 +29,14 @@ func pay(e *txntest.Env, code, partner string) *txntest.Dialog {
 
 func reversePosting(e *txntest.Env, key string) *txntest.Dialog {
 	e.T.Helper()
+	return reverseOn(e, "1020", key)
+}
+
+// reverseOn storniert über die Einzelposten eines Kontos, das der Beleg berührt.
+func reverseOn(e *txntest.Env, account, key string) *txntest.Dialog {
+	e.T.Helper()
 	number, _, _ := strings.Cut(key, "/")
-	d := e.Start("FBL3N").Do("EXECUTE", fields{"account": "1020"}, nil).WantOK("Salden").Pick("balances", 0)
+	d := e.Start("FBL3N").Do("EXECUTE", fields{"account": account}, nil).WantOK("Salden").Pick("balances", 0)
 	i := slices.IndexFunc(d.Table("postings").Rows, func(r []string) bool { return r[1] == number })
 	if i < 0 {
 		e.T.Fatalf("Beleg %s fehlt in den Einzelposten", key)
