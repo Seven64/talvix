@@ -1,137 +1,111 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-white.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-black.svg">
+    <img src="docs/assets/logo-black.svg" alt="Talvix" height="64">
+  </picture>
+</h1>
+
 <p align="center">
-  <img src="client/branding/readme-header.png" alt="Talvix: ERP für Einkauf, Lager, Verkauf und Buchhaltung" width="100%">
+  ERP für kleine und mittlere Unternehmen im DACH-Raum: Transaktionscodes und Belegkette im SAP-Stil,<br>
+  Go-Server im eigenen Haus, PostgreSQL mit Row-Level Security, Audit-Log mit Hashkette.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://github.com/Seven64/talvix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.5.0-0E7569" alt="Release 0.5.0"></a>
-  <img src="https://img.shields.io/badge/Status-in%20Entwicklung-FF6B4A" alt="Status: in Entwicklung">
-  <img src="https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch%20%7C%20English-555555" alt="Oberfläche: Deutsch und Englisch">
-  <a href="LICENSING.md"><img src="https://img.shields.io/badge/Lizenz-AGPL--3.0-0E7569" alt="Lizenz: AGPL 3.0"></a>
+  <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Seven64/talvix/ci.yml?branch=main&amp;label=CI&amp;labelColor=0A0A0A&amp;color=5A5A57" alt="Stand der CI"></a>
+  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/github/v/release/Seven64/talvix?label=Release&amp;labelColor=0A0A0A&amp;color=5A5A57" alt="Aktuelles Release"></a>
+  <a href="LICENSING.md"><img src="https://img.shields.io/badge/Lizenz-AGPL--3.0-5A5A57?labelColor=0A0A0A" alt="Lizenz: AGPL 3.0"></a>
+  <img src="https://img.shields.io/badge/Status-in%20Entwicklung-5A5A57?labelColor=0A0A0A" alt="Status: in Entwicklung">
 </p>
 
 <p align="center">
-  <a href="#schnellstart">Schnellstart</a> ·
-  <a href="docs/BENUTZERHANDBUCH.md">Benutzerhandbuch</a> ·
-  <a href="docs/INSTALLATION.md">Installation</a> ·
-  <a href="https://github.com/Seven64/talvix/releases/latest">Download</a>
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#architektur">Architektur</a> ·
+  <a href="#t-codes">T-Codes</a> ·
+  <a href="#lizenz">Lizenz</a> ·
+  <a href="#roadmap">Roadmap</a>
 </p>
-
-TALVIX führt vom Einkauf bis zur bezahlten Rechnung durch eine zusammenhängende Belegkette. Bedient wird es über kurze
-Transaktionscodes und Tastatur, als Windows-App oder im Browser. Der Server läuft im eigenen Haus.
 
 ![Startseite von TALVIX](docs/images/startseite.png)
 
 > [!IMPORTANT]
-> Version 0.5, in Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
+> In Entwicklung. Die Buchhaltung ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
 > Vor dem Einsatz lesen: [fachliche Grenzen](docs/BENUTZERHANDBUCH.md#10-grenzen) und
 > [Grenzen im Betrieb](docs/RUNBOOK.md#9-bekannte-grenzen).
 
-## Was es kann
+## Übersicht
 
-| Bereich | Umfang |
+| Bereich | Was TALVIX kann |
 |---|---|
-| **Einkauf** | Bestellung `ME21N`–`ME23N`, Wareneingang `MIGO`, Eingangsrechnung `MIRO` mit Vorsteuer und Einlesen von E-Rechnungen, Einkaufspreise `ME11` |
-| **Verkauf** | Kundenauftrag `VA01`–`VA03`, Warenausgang `VL01N`, Faktura `VF01` als PDF, XRechnung oder ZUGFeRD, Preise und Staffeln `VK11`, Rabatte, Retouren `ZRET` und Rechnungskorrekturen |
-| **Material und Bestand** | Materialstamm `MM01`–`MM03`, Bestand `MMBE`, Bewegungen `MB51`, Bewertung zum gleitenden Durchschnitt |
-| **Fertigung** | Stücklisten `CS01`–`CS03`, Fertigungsaufträge `CO01`–`CO03`, Rückmeldung `CO11N` |
-| **Buchhaltung** | Belege `FB50`, Salden und Einzelposten `FBL3N`, Buchungsperioden `OB52`, Bilanz und GuV `FC10`, Jahresabschluss `FAGLGVTR` |
-| **Zahlungen** | Zahlungseingang und -ausgang mit Skonto und Anzahlung `F-28`/`F-53`, offene Posten `FBL5N`/`FBL1N`, Mahnlauf `F150`, Kontoauszug CAMT.053 `FF_5` |
-| **Steuer und Übergabe** | DATEV-Export `ZDATEV`, Prüferexport `ZGOBD`, Umsatzsteuer-Voranmeldung `FOTV` (ab Werk nur Testbetrieb), Belegablage mit Prüfsummen |
-| **Verwaltung** | Datenübernahme aus CSV und Excel `ZIMPORT`, Geschäftspartner `BP`, Benutzer und fertige Rollen je Aufgabe, Mandanten, Audit-Log mit Hashkette, API-Keys, Webhooks, Connectoren |
+| **Einkauf und Verkauf** | Bestellung bis Zahlungsausgang, Auftrag bis Zahlungseingang, Preise und Staffeln, Rabatte, Retouren |
+| **Material und Fertigung** | Bestand zum gleitenden Durchschnitt, Stücklisten, Fertigungsaufträge mit Rückmeldung |
+| **Buchhaltung** | Automatische Buchungen, offene Posten, Skonto, Mahnlauf, Kontoauszug CAMT.053, Bilanz und GuV, Jahresabschluss |
+| **E-Rechnung** | XRechnung und ZUGFeRD erzeugen und einlesen, Rechnung als PDF/A-3 |
+| **DATEV und GoBD** | DATEV-Export im Format EXTF 700, Prüferexport mit `index.xml`, unveränderliche Belegablage, [Vorlage der Verfahrensdokumentation](docs/GOBD-VERFAHRENSDOKUMENTATION.md) |
+| **Umsatzsteuer** | Werte der Voranmeldung ermitteln; Übermittlung ab Werk nur im Testbetrieb |
+| **Backup auf der Kommandozeile** | `backup`, `backup-verify` und `restore` mit Prüfsummen, `audit-verify` prüft die Hashkette |
+| **Oberfläche** | Windows-App oder Browser, Bedienung per Tastatur, Deutsch und Englisch |
+| **Anbindung** | REST mit API-Keys, Webhooks, Connectoren, Datenübernahme aus CSV und Excel |
 
-DATEV-, Prüfer- und ELSTER-Funktionen sind nicht zertifiziert und nicht mit den amtlichen Programmen geprüft. Was läuft und was Externes
-braucht: [Finanzfunktionen für Deutschland](docs/DACH-FINANZEN.md).
+Die Finanzfunktionen folgen deutschen Vorschriften. Für Österreich und die Schweiz gibt es noch nichts Eigenes. DATEV-, Prüfer- und
+ELSTER-Funktionen sind nicht zertifiziert und nicht mit den amtlichen Programmen geprüft:
+[was läuft und was Externes braucht](docs/DACH-FINANZEN.md).
 
-Alle Transaktionen mit Anleitung: [docs/TRANSACTIONS.md](docs/TRANSACTIONS.md).
+## Quickstart
 
-## Belegfluss
+Voraussetzungen: Git und [Docker](https://docs.docker.com/get-docker/).
 
-Jeder Beleg kennt seine Vorgänger und Nachfolger. „Belegfluss“ zeigt die ganze Kette samt Stornos.
-
-```mermaid
-flowchart LR
-  subgraph Einkauf
-    PO["Bestellung<br/>ME21N"] --> GR["Wareneingang<br/>MIGO"] --> SI["Eingangsrechnung<br/>MIRO"] --> PAY["Zahlungsausgang<br/>F-53"]
-  end
-  subgraph Verkauf
-    SO["Kundenauftrag<br/>VA01"] --> GI["Warenausgang<br/>VL01N"] --> CI["Faktura<br/>VF01"] --> REC["Zahlungseingang<br/>F-28"]
-  end
-  GR -.-> GL[("Buchhaltung<br/>FBL3N")]
-  SI -.-> GL
-  PAY -.-> GL
-  GI -.-> GL
-  CI -.-> GL
-  REC -.-> GL
-```
-
-| | |
-|---|---|
-| ![Belegfluss einer Faktura](docs/images/belegfluss.png) | ![Eingangsrechnung erfassen](docs/images/eingangsrechnung.png) |
-| Belegfluss einer Faktura | Eingangsrechnung mit Steuer und Kontrollsumme |
-| ![Kontensalden](docs/images/kontensalden.png) | ![Listen gruppieren und filtern](docs/images/alv-grid.png) |
-| Kontensalden mit Einzelposten | Listen filtern, gruppieren und exportieren |
-
-## Schnellstart
-
-**1. Server** mit [Docker](https://docs.docker.com/get-docker/) starten, im Projektordner:
-
-```powershell
-server\scripts\docker-install.ps1
-```
+**1. Server starten**
 
 ```sh
+git clone https://github.com/Seven64/talvix.git
+cd talvix
 bash server/scripts/docker-install.sh
 ```
 
-Das Skript prüft Docker und die Ports, erzeugt zufällige Passwörter in `server/.env`, startet alles und legt den ersten
-Administrator an. Nur prüfen, ohne etwas zu ändern: `-Check` bzw. `--check`.
+Unter Windows statt der letzten Zeile `server\scripts\docker-install.ps1` in PowerShell ausführen. Das Skript erzeugt zufällige Passwörter,
+startet alles und legt den ersten Administrator an.
 
-**2. App** aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest) installieren:
-`TALVIX-Setup-<Version>.exe`. Die Datei ist derzeit nicht signiert, Windows zeigt deshalb eine Warnung.
-[Prüfsumme vergleichen](docs/CODE-SIGNING.md#prüfen).
+**2. Anmelden**
 
-**3. Verbinden:** unter „Verbindungen“ `http://localhost:8080` eintragen und mit den Angaben aus `server/.env` anmelden.
-Ohne App geht es auch: `http://localhost:8080` im Browser öffnen.
+`http://localhost:8080` im Browser öffnen. Mandant ist `DEMO`, Benutzer `admin`, das Passwort steht in
+`server/.env` unter `TALVIX_BOOTSTRAP_PASSWORD`. Für die Windows-App
+`TALVIX-Setup-<Version>.exe` aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest) installieren und dieselbe Adresse
+unter „Verbindungen“ eintragen. Die Datei ist nicht signiert, Windows warnt deshalb: [Prüfsumme vergleichen](docs/CODE-SIGNING.md#prüfen).
 
-**Im eigenen Netz:** Ab Werk ist der Server nur auf seinem eigenen Rechner erreichbar. `-Lan` bzw. `--lan` öffnet ihn unverschlüsselt
-für den Browser anderer Rechner; die App braucht HTTPS oder einen SSH-Tunnel. Alle Wege im Vergleich:
-[Zugriff im eigenen Netz](docs/INSTALLATION.md#zugriff-im-eigenen-netz).
+**3. `server/.env` sichern**
 
-Danach führt der [Schnellstart in 10 Minuten](docs/GUIDE.md) von der ersten Bestellung bis zur Rechnung. Installation ohne
-Docker, HTTPS und Verteilung auf viele Arbeitsplätze: [Installationshandbuch](docs/INSTALLATION.md).
+Die Datei enthält alle Passwörter des Servers. Ohne sie kommt er nicht mehr an seine Daten, und kein Backup enthält sie.
+[Getrennt und verschlüsselt aufbewahren](docs/INSTALLATION.md#serverenv-sichern).
 
-## Handbücher
+Weiter geht es mit dem [Rundgang in 10 Minuten](docs/GUIDE.md), von der ersten Bestellung bis zur Rechnung.
 
-| Für | Dokument |
-|---|---|
-| Einstieg | [Schnellstart](docs/GUIDE.md) |
-| Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [alle Transaktionen](docs/TRANSACTIONS.md), [Preise, Retouren und Fertigung](docs/LOGISTIK-ERWEITERT.md), [Datenübernahme](docs/IMPORT.md) |
-| Buchhaltung und Steuer | [Finanzfunktionen für Deutschland](docs/DACH-FINANZEN.md), [Vorlage der Verfahrensdokumentation](docs/GOBD-VERFAHRENSDOKUMENTATION.md) |
-| Administration | [Installationshandbuch](docs/INSTALLATION.md), [Betrieb und Fehlersuche](docs/RUNBOOK.md), [Backup](docs/BACKUP.md), [Änderungen je Version](CHANGELOG.md) |
-| Integration | [WebSocket- und REST-Protokoll](docs/PROTOCOL.md), [Connectoren und Webhooks](docs/CONNECTOR_API.md) |
-| Entwicklung | [Entscheidungen und Prüfstand zu 0.5.0](docs/SESSION-ARCHIVE.md), [Signatur der Pakete](docs/CODE-SIGNING.md) |
+### Zugriff im LAN
 
-## Technik
+Ab Werk ist Port `8080` nur auf dem Server selbst erreichbar. Zwei Wege für andere Rechner:
 
-```mermaid
-flowchart LR
-  APP["Windows-App<br/>Electron"] -- "WebSocket, JSON" --> SRV
-  WEB["Browser<br/>React"] -- "WebSocket, JSON" --> SRV
-  EXT["Andere Programme"] -- "REST, API-Key" --> SRV
-  SRV["Server (Go)<br/>Dialoge, Rechte, Buchungen"] -- "je Mandant getrennt" --> DB[("PostgreSQL<br/>Row-Level Security")]
-  SRV -- "Webhooks, Connectoren" --> SYS["Fremde Systeme"]
-```
+| Weg | Befehl | Geeignet für |
+|---|---|---|
+| **SSH-Tunnel**, verschlüsselt | auf dem Arbeitsplatz: `ssh -N -L 8080:127.0.0.1:8080 benutzer@server`, dann `http://localhost:8080` | Browser und Windows-App |
+| **Port öffnen**, unverschlüsselt | auf dem Server: `bash server/scripts/docker-install.sh --lan`, dann `http://<Server-IP>:8080` | nur Browser, nur im vertrauenswürdigen Netz |
+
+`--lan` (Windows: `-Lan`) trägt `TALVIX_BIND=0.0.0.0` in `server/.env` ein. Passwörter und Daten gehen damit im Klartext durchs Netz, auf einem
+Server mit öffentlicher IP deshalb nicht verwenden. Für den dauerhaften Betrieb HTTPS einrichten, auch ohne Domain:
+[alle Wege im Vergleich](docs/INSTALLATION.md#zugriff-im-eigenen-netz).
+
+## Architektur
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architektur-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/architektur-light.svg">
+  <img src="docs/assets/architektur-light.svg" alt="Windows-App und Browser sprechen über WebSocket mit dem Go-Server, andere Programme über REST. Der Server speichert in PostgreSQL mit Row-Level Security und Audit-Log und meldet Ereignisse per Webhook an fremde Systeme." width="100%">
+</picture>
+</p>
 
 - **Der Server entscheidet.** Rechte, Sperren und Eingaben prüft er bei jedem Schritt; die Oberfläche zeigt nur an.
 - **Mandanten sind in der Datenbank getrennt**, nicht erst im Programm.
 - **Gebuchte Belege sind unveränderlich.** Korrigiert wird durch Storno, Buchungen und Änderungen stehen im Audit-Log.
-
-```
-server/   Go-Server: Fachmodule, Migrationen, Protokollbeschreibung, Docker, Installation und Backup
-client/   Electron, React und TypeScript: Oberfläche, Hauptprozess, Installer
-docs/     Handbücher
-```
 
 <details>
 <summary><b>Aus dem Quellcode bauen und testen</b></summary>
@@ -159,6 +133,68 @@ Umgebungsvariablen des Servers: [Runbook, Abschnitt 8](docs/RUNBOOK.md#8-befehle
 
 </details>
 
+## T-Codes
+
+Jede Aufgabe hat einen kurzen Code für das Befehlsfeld. Jeder Beleg kennt seine Vorgänger und Nachfolger, „Belegfluss“ zeigt die ganze Kette
+samt Stornos.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/belegfluss-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/belegfluss-light.svg">
+  <img src="docs/assets/belegfluss-light.svg" alt="Einkauf: Bestellung ME21N, Wareneingang MIGO, Eingangsrechnung MIRO, Zahlungsausgang F-53. Verkauf: Kundenauftrag VA01, Warenausgang VL01N, Faktura VF01, Zahlungseingang F-28. Alle Schritte außer Bestellung und Kundenauftrag buchen automatisch in die Buchhaltung." width="100%">
+</picture>
+</p>
+
+| Bereich | Codes |
+|---|---|
+| **Einkauf** | `ME21N`–`ME23N` Bestellung, `MIGO` Wareneingang, `MIRO` Eingangsrechnung, `ME11` Preise |
+| **Verkauf** | `VA01`–`VA03` Kundenauftrag, `VL01N` Warenausgang, `VF01` Faktura, `VK11` Preise, `ZRET` Retouren |
+| **Material** | `MM01`–`MM03` Stamm, `MMBE` Bestand, `MB51` Bewegungen |
+| **Fertigung** | `CS01`–`CS03` Stückliste, `CO01`–`CO03` Auftrag, `CO11N` Rückmeldung |
+| **Buchhaltung** | `FB50` Beleg, `FBL3N` Salden, `OB52` Perioden, `FC10` Bilanz und GuV, `FAGLGVTR` Jahresabschluss |
+| **Zahlungen** | `F-28` und `F-53` Ein- und Ausgang, `FBL5N` und `FBL1N` offene Posten, `F150` Mahnlauf, `FF_5` Kontoauszug |
+| **Steuer und Übergabe** | `ZDATEV` DATEV, `ZGOBD` Prüferexport, `FOTV` Voranmeldung |
+| **Verwaltung** | `BP` Geschäftspartner, `SU01` Benutzer, `ZIMPORT` Datenübernahme |
+
+[Alle Transaktionen mit Anleitung](docs/TRANSACTIONS.md)
+
+<details>
+<summary><b>Weitere Bilder der Oberfläche</b></summary>
+
+| | |
+|---|---|
+| ![Belegfluss einer Faktura](docs/images/belegfluss.png) | ![Eingangsrechnung erfassen](docs/images/eingangsrechnung.png) |
+| Belegfluss einer Faktura | Eingangsrechnung mit Steuer und Kontrollsumme |
+| ![Kontensalden](docs/images/kontensalden.png) | ![Listen gruppieren und filtern](docs/images/alv-grid.png) |
+| Kontensalden mit Einzelposten | Listen filtern, gruppieren und exportieren |
+
+</details>
+
+## Roadmap
+
+Offene Punkte ohne festen Termin. Was schon fertig ist, steht im [Changelog](CHANGELOG.md) und bei den
+[Releases](https://github.com/Seven64/talvix/releases).
+
+- **Signierte Windows-Pakete** über die SignPath Foundation
+- **Voranmeldung wirklich übermitteln:** ERiC anbinden und gegen das amtliche Schema prüfen
+- **Abnahme durch eine Steuerberatung**, dazu ein echter Import in DATEV
+- **Mehr Steuerfälle:** Istversteuerung, Steuer auf Anzahlungen, § 13b
+- **Retouren an Lieferanten** und Fremdwährung in den Exporten
+
+Einzelheiten: [offene Punkte zu 0.5.0](docs/SESSION-ARCHIVE.md#offen).
+
+## Dokumentation
+
+| Für | Dokument |
+|---|---|
+| Einstieg | [Schnellstart](docs/GUIDE.md) |
+| Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [alle Transaktionen](docs/TRANSACTIONS.md), [Preise, Retouren und Fertigung](docs/LOGISTIK-ERWEITERT.md), [Datenübernahme](docs/IMPORT.md) |
+| Buchhaltung und Steuer | [Finanzfunktionen für Deutschland](docs/DACH-FINANZEN.md), [Vorlage der Verfahrensdokumentation](docs/GOBD-VERFAHRENSDOKUMENTATION.md) |
+| Administration | [Installationshandbuch](docs/INSTALLATION.md), [Betrieb und Fehlersuche](docs/RUNBOOK.md), [Backup](docs/BACKUP.md), [Änderungen je Version](CHANGELOG.md) |
+| Integration | [WebSocket- und REST-Protokoll](docs/PROTOCOL.md), [Connectoren und Webhooks](docs/CONNECTOR_API.md) |
+| Entwicklung | [Entscheidungen und Prüfstand zu 0.5.0](docs/SESSION-ARCHIVE.md), [Signatur der Pakete](docs/CODE-SIGNING.md) |
+
 ## Hilfe und Sicherheit
 
 Fehler und Wünsche: [Issue anlegen](https://github.com/Seven64/talvix/issues/new/choose). Sicherheitslücken bitte nicht
@@ -185,8 +221,12 @@ Jede Version nennt im [Release](https://github.com/Seven64/talvix/releases), ob 
 
 ## Lizenz
 
-TALVIX ist freie Software unter der [GNU AGPL 3.0](LICENSE). Privatpersonen, Unternehmen und andere Organisationen dürfen es
-kostenlos nutzen, ändern und weitergeben, auch kommerziell. Wer eine Fassung weitergibt oder eine geänderte Fassung über ein Netz
-bereitstellt, muss deren Quelltext unter derselben Lizenz anbieten. Was das im Alltag heißt, steht in [LICENSING.md](LICENSING.md).
-Die AGPL gilt ab Version 0.4.1, zu früheren Versionen siehe [Ältere Versionen](LICENSING.md#ältere-versionen).
-Fremde Bestandteile: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+TALVIX ist freie Software unter der [GNU AGPL 3.0](LICENSE).
+
+- **Nutzen:** kostenlos für Privatpersonen, Unternehmen und andere Organisationen, auch kommerziell und ohne Anfrage.
+- **Weitergeben oder geändert im Netz bereitstellen:** nur mit Quelltext unter derselben Lizenz.
+- **Ältere Versionen:** Die AGPL gilt ab 0.4.1, davor galten [andere Bedingungen](LICENSING.md#ältere-versionen).
+
+Was das im Alltag heißt, steht in [LICENSING.md](LICENSING.md), fremde Bestandteile in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+SAP ist eine Marke der SAP SE. TALVIX ist ein eigenständiges Projekt ohne Verbindung zu SAP.
