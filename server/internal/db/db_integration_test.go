@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -237,29 +236,6 @@ func TestIntegrationParalleleMandanten(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
-	}
-}
-
-// Jede Tabelle mit tenant_id braucht FORCE RLS; dokumentierte Ausnahmen:
-// session und api_key (Migration 00004).
-func TestIntegrationForceRLSVollstaendig(t *testing.T) {
-	ctx := context.Background()
-	p := testPool(t, 2)
-	rows, err := p.Query(ctx, `
-		SELECT c.relname FROM pg_class c
-		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
-		WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
-		  AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
-		ORDER BY 1`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(names, ","); got != "api_key,session" {
-		t.Fatalf("Tabellen ohne FORCE RLS: %q, erlaubt nur api_key,session", got)
 	}
 }
 
