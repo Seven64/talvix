@@ -1,6 +1,6 @@
 # Buchhaltung: Belege, offene Posten, Zahlungen, Perioden und Jahresabschluss
 
-**Stand:** 2026-12-24. Allgemeine Bedienung der Masken: [TRANSACTIONS.md](../TRANSACTIONS.md).
+**Stand:** 2026-12-25, Version 0.5.0. Allgemeine Bedienung der Masken: [TRANSACTIONS.md](../TRANSACTIONS.md).
 
 | Code | Name | Zweck |
 |---|---|---|
@@ -16,6 +16,9 @@
 | `OB52` | Buchungsperioden pflegen | Monate für Buchungen sperren und öffnen |
 | `FC10` | Bilanz und GuV | Vermögen, Schulden und Ergebnis je Währung anzeigen |
 | `FAGLGVTR` | Jahresabschluss | Testlauf, Abschluss und Rücknahme eines Geschäftsjahres |
+
+Firmenprofil `OBY6`, Steuerkennzeichen `FTXP`, DATEV-Export `ZDATEV`, Prüferexport `ZGOBD`, Umsatzsteuer-Voranmeldung `FOTV` und die
+Belegablage: [DACH-FINANZEN.md](../DACH-FINANZEN.md).
 
 ## FB50: Sachkontenbeleg erfassen
 
@@ -60,9 +63,12 @@ Leere Zeilen werden übergangen. Ein Beleg hat 2 bis 500 Positionen.
 
 ### Startkontenplan anlegen
 
-Die Funktion erscheint nur, solange der Mandant kein Konto hat. Sie legt 23 allgemeine Konten an, unter anderem Kasse,
+Die Funktion erscheint nur, solange der Mandant kein Konto hat. Sie legt 25 allgemeine Konten an, unter anderem Kasse,
 Bank, Forderungen, Verbindlichkeiten, Vorsteuer, Umsatzsteuer, Eigenkapital, Umsatzerlöse und Aufwandskonten.
 Nummern und Texte sind selbst vergeben und entsprechen keinem veröffentlichten Kontenrahmen.
+
+Bestehen schon Konten, fehlen aber Vorgabekonten, erscheint stattdessen „Standardkonten ergänzen“. Seit 0.5.0 gehören dazu 1320 „Fertigung in
+Arbeit“ und 3090 „Eröffnungskonto“. Ohne sie lehnen `CO11N` und der Import von Anfangsbeständen die Buchung ab.
 
 ## FBL3N: Kontensalden
 
@@ -109,6 +115,7 @@ stornierbar, ein Stornobeleg gar nicht. Ein Storno ist auch möglich, wenn ein K
 |---|---|
 | Zahlungsziel (Tage) | 0 bis 365, ab Rechnungsdatum; 0 heißt sofort fällig |
 | Skontofrist (Tage), Skonto % | Frist ab Rechnungsdatum, höchstens das Zahlungsziel; Satz mit zwei Nachkommastellen |
+| Anschrift, USt-IdNr., Käuferreferenz, elektronische Adresse, Personenkonto | für E-Rechnung und DATEV, siehe [DACH-FINANZEN.md](../DACH-FINANZEN.md#einrichten) |
 | Gesperrt | keine neuen Bestellungen und Aufträge; Zahlungen und Auswertungen bleiben möglich |
 
 `VF01` und `MIRO` schreiben Fälligkeit und Skonto beim Buchen auf der Rechnung fest. Spätere Änderungen am Partner wirken nur
@@ -121,6 +128,7 @@ Zahlungen und Stornos nach dem Stichtag bleiben außer Betracht. „Auch ausgegl
 
 - „Tage überfällig“ rechnet vom Fälligkeitsdatum bis zum Stichtag. „Skonto bis“ ist der letzte Tag mit Skonto.
 - Offene Anzahlungen stehen mit negativem Betrag in der Liste und mindern „Summe offen“. „Davon überfällig“ zählt nur Rechnungen.
+- Rechnungskorrekturen erscheinen in `FBL5N` mit negativem Betrag.
 - Die Art „Zahlung“ erscheint, wenn eine Zahlung vor der Rechnung gebucht ist, die sie ausgleicht.
 - Doppelklick öffnet den Belegfluss. Gezeigt werden höchstens 500 Posten, die Summen enthalten alle.
 
@@ -149,6 +157,8 @@ Zahlungen und Stornos nach dem Stichtag bleiben außer Betracht. „Auch ausgegl
   Rechnungen. Er steht danach unter „Offene Anzahlungen“ und lässt sich dort mit Rechnungen verrechnen, auch in Teilen.
   Deckt die Verrechnung alles, bewegt der Beleg kein Geld und braucht kein Geldkonto.
 - Eine verrechnete Anzahlung lässt sich erst stornieren, wenn der verrechnende Beleg storniert ist.
+- **Rechnungskorrekturen** verrechnet `F-28` mit offenen Rechnungen; allein ausgewählt werden sie erstattet. „Alle ausgleichen“ wählt sie
+  nicht mit aus.
 - Der Ausgleich läuft über das Konto, auf dem die Rechnung gebucht ist, auch wenn die Kontenfindung inzwischen geändert wurde.
 - `VF01` und `MIRO` zeigen an der Rechnung „Bezahlt“ und „Offen“; der Belegfluss zeigt die Zahlung.
 - Eine Zahlung wird in `FBL3N` storniert wie jeder andere Beleg. Danach sind die Rechnungen wieder offen.
@@ -165,7 +175,7 @@ Zahlungen und Stornos nach dem Stichtag bleiben außer Betracht. „Auch ausgegl
 - Vor Ablauf des Mindestabstands erscheint eine gemahnte Rechnung nicht im Vorschlag.
 - Hat sich seit dem Vorschlag etwas geändert, etwa durch eine Zahlung, wird der Lauf abgelehnt.
 - Mahnungen sind unveränderlich. „Mahnungen anzeigen“ listet frühere. Der Brief ist immer deutsch und setzt eine Frist von 10 Tagen.
-- Offene Anzahlungen werden nicht abgezogen: vorher in `F-28` verrechnen.
+- Offene Rechnungskorrekturen werden abgezogen. Offene Anzahlungen nicht: vorher in `F-28` verrechnen.
 
 ## FF_5: Kontoauszug einlesen
 
@@ -271,6 +281,8 @@ zurücknehmen. Abschluss und Rücknahme stehen im Audit-Protokoll.
 | Partner ändern und sperren | `BP` |
 | Buchungsperioden sperren und öffnen | `OB52` |
 | Bilanz und GuV anzeigen | `FC10` |
+| Firmenprofil, Steuerkennzeichen | `OBY6`, `FTXP` |
+| DATEV-Export, Prüferexport, Voranmeldung | `ZDATEV`, `ZGOBD`, `FOTV` |
 | Jahresabschluss und Rücknahme | `FAGLGVTR` |
 
 Ohne Recht für `FB50` wird „Stornieren“ nicht angeboten. Buchungen, Stornos und jedes angelegte Konto stehen im Audit-Protokoll.
@@ -294,4 +306,5 @@ Ohne Recht für `FB50` wird „Stornieren“ nicht angeboten. Buchungen, Stornos
 - Belege aus Lieferung und Rechnung nennen ihren Ursprung („Erzeugt durch“) und sind nur dort stornierbar,
   siehe [logistik.md](logistik.md).
 - Konten lassen sich hier weder ändern noch sperren.
-- Keine Aussage zur GoBD-Konformität.
+- Keine Aussage zur GoBD-Konformität. Was technisch vorhanden ist und was der Betrieb selbst regeln muss:
+  [Verfahrensdokumentation](../GOBD-VERFAHRENSDOKUMENTATION.md).

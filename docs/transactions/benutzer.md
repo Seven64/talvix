@@ -1,6 +1,6 @@
 # Benutzer pflegen (SU01)
 
-**Stand:** 2026-12-24. Allgemeine Bedienung der Masken: [TRANSACTIONS.md](../TRANSACTIONS.md).
+**Stand:** 2026-12-25, Version 0.5.0. Allgemeine Bedienung der Masken: [TRANSACTIONS.md](../TRANSACTIONS.md).
 
 ## Zweck
 
@@ -38,17 +38,19 @@ unbefristet. Künftige Zuordnungen gelten als vorhanden. Bleibt eine Rolle auf �
 
 ### Vorlagenrollen
 
-Jeder neue Mandant erhält diese Rollen. In bestehenden Mandanten ergänzt sie der Befehl `bootstrap`; eine vorhandene Rolle gleichen
-Namens bleibt dabei unverändert, auch wenn später Transaktionen hinzukommen.
+Jeder neue Mandant erhält diese Rollen. In einem bestehenden Mandanten legt der Befehl `bootstrap` nur fehlende Rollen an, und nur in dem
+Mandanten aus `TALVIX_BOOTSTRAP_TENANT`. Eine vorhandene Rolle bleibt unverändert, auch wenn Transaktionen hinzukommen. Was nach einem Update
+zu tun ist: [Rechte nach dem Update](../INSTALLATION.md#rechte-nach-dem-update).
 
 | Rolle | Aufgabe | Transaktionen |
 |---|---|---|
-| `PURCHASING` | Einkauf | `ME21N`–`ME23N`, `MM01`–`MM03`, `MMBE`, `MB51` |
-| `SALES` | Verkauf | `VA01`–`VA03`, `VF01`, `MM03`, `MMBE` |
-| `WAREHOUSE` | Lager | `MIGO`, `VL01N`, `MMBE`, `MB51`, `MM03`, `ME23N`, `VA03` |
-| `ACCOUNTING` | Buchhaltung | `FB50`, `FBL3N`, `FC10`, `MIRO`, Zahlungen und offene Posten, dazu `ME23N`, `VA03`, `MB51` |
-| `ACCOUNTING_LEAD` | Buchhaltungsleitung | wie `ACCOUNTING`, dazu `OB52` und `FAGLGVTR` |
-| `DISPLAY` | nur Anzeige | `ME23N`, `VA03`, `MM03`, `MMBE`, `MB51`, `FBL3N`, `FC10` und offene Posten |
+| `PURCHASING` | Einkauf | `ME21N`–`ME23N`, `MM01`–`MM03`, `MMBE`, `MB51`, `ME11`, `ME13` |
+| `SALES` | Verkauf | `VA01`–`VA03`, `VF01`, `MM03`, `MMBE`, `VK11`, `VK13` |
+| `WAREHOUSE` | Lager | `MIGO`, `VL01N`, `MMBE`, `MB51`, `MM03`, `ME23N`, `VA03`, `ZRET` |
+| `ACCOUNTING` | Buchhaltung | `FB50`, `FBL3N`, `FC10`, `MIRO`, `BP`, `F150`, `FF_5`, Zahlungen und offene Posten, dazu `ME23N`, `VA03`, `MB51` |
+| `ACCOUNTING_LEAD` | Buchhaltungsleitung | wie `ACCOUNTING`, dazu `OB52`, `FAGLGVTR`, `OBY6`, `FTXP`, `ZDATEV`, `ZGOBD`, `FOTV` und `ZIMPORT` |
+| `DISPLAY` | nur Anzeige | `ME23N`, `VA03`, `MM03`, `MMBE`, `MB51`, `FBL3N`, `FC10`, offene Posten, `ME13`, `VK13`, `CS03`, `CO03` |
+| `PRODUCTION` | Fertigung | `CS01`–`CS03`, `CO01`–`CO03`, `CO11N`, `MM03`, `MMBE`, `MB51` |
 
 Keine Vorlagenrolle darf Benutzer, Rollen oder Mandanten verwalten. Bestellen und Bezahlen liegen in getrennten Rollen; TALVIX prüft
 aber nicht, ob jemand beide zugleich hat. Rechnung und Zahlung liegen gemeinsam in `ACCOUNTING`: Wer hier ein Vier-Augen-Prinzip

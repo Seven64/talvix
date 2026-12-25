@@ -409,7 +409,7 @@ func update(c *txn.Ctx, old *record, d data, action string) (*record, error) {
 			return nil, txn.FieldErrorf("base_unit", "Material %s hat Warenbewegungen: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind nicht mehr änderbar", old.Number)
 		}
 		if used {
-			return nil, txn.FieldErrorf("base_unit", "Material %s steht in Stücklisten, offenen Fertigungsaufträgen oder Preislisten: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind erst nach dem Entfernen dort änderbar", old.Number)
+			return nil, txn.FieldErrorf("base_unit", "Material %s wird in Stücklisten, offenen Fertigungsaufträgen oder Preislisten verwendet: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind solange nicht änderbar", old.Number)
 		}
 	}
 	r := *old
