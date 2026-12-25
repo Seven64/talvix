@@ -1,6 +1,6 @@
 # Runbook
 
-**Stand:** 2026-12-24. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
+**Stand:** 2026-12-25. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
 Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb lesen: [Bekannte Grenzen](#9-bekannte-grenzen)
 
 ## 1. Erste Diagnose
@@ -69,6 +69,7 @@ Tabellen übertragen, DSN umstellen und mit `TALVIX_REQUIRE_RLS=true` starten.
 
 1. Backup: `server/scripts/backup.sh` bzw. `server\scripts\backup.ps1`; `server/.env` getrennt sichern.
 2. Update: `server/scripts/update.sh` bzw. `server\scripts\update.ps1`. Gebaut wird vor dem Stopp.
+   Kommen neue Transaktionen dazu, stattdessen das [Installationsskript](INSTALLATION.md#update) ausführen: Es ergänzt auch die Rechte.
 3. Migrationen laufen beim Start. Mehrere Instanzen dürfen gleichzeitig starten, ein Advisory Lock
    reiht sie auf.
 4. Kontrolle: `/readyz`, Log auf `WARNUNG`, `server audit-verify`.
