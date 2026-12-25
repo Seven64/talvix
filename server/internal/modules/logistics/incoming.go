@@ -241,11 +241,8 @@ func (x *incoming) match(c *txn.Ctx, k *kind, o *order) (rows map[int]row, field
 			net = share(net, open, quantity)
 			quantity = open
 		}
-		want, err := txn.Amount(quantity, pos.Price)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		if net != want {
+		// Nach Rabatt und Teilrechnungen, wie der Vorschlag beim Buchen von Hand.
+		if want := pos.billValue(k, quantity); net != want {
 			warn(txn.T("Position %d: Netto %s statt %s laut Bestellung", pos.Pos, money(net), money(want)))
 		}
 		r := row{quantity: qty(quantity), amount: money(net)}

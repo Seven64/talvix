@@ -108,7 +108,7 @@ func TestRabatteUndTeilmengen(t *testing.T) {
 	book(e, "MIRO", purchase, nil)
 	want(e, "Wareneingang", e.Scalar(`SELECT sum(value)::text FROM goods_movement_item`), "23.10")
 	want(e, "Eingangsrechnung", e.Scalar(`SELECT sum(net)::text FROM invoice WHERE kind = 'SUPPLIER'`), "23.10")
-	accounts(e, map[string]string{"3010": "0.00"})
+	accounts(e, map[string]string{"2110": "0.00"})
 
 	for _, q := range []string{"3", "1"} {
 		book(e, "VL01N", sales, nil, 0, "quantity", q, 1, "quantity", "1", 2, "quantity", "")
@@ -154,7 +154,7 @@ func TestEndlieferungUndRueckstand(t *testing.T) {
 	want(e, "Status offen", d.Field("status"), "Teilweise geliefert, teilweise berechnet")
 	book(e, "MIGO", order, nil)
 	book(e, "MIRO", order, nil)
-	accounts(e, map[string]string{"3010": "0.00"})
+	accounts(e, map[string]string{"2110": "0.00"})
 	open(e, "MIGO", order).WantError("vollständig geliefert", "Überlieferung")
 	balanced(e)
 }
