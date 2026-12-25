@@ -6,6 +6,8 @@
   </picture>
 </h1>
 
+<p align="center"><b>Deutsch</b> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   ERP für kleine und mittlere Unternehmen im DACH-Raum: Transaktionscodes und Belegkette<br>
   Go-Server im eigenen Haus, PostgreSQL mit Row-Level Security, Audit-Log mit Hashkette.
