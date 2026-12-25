@@ -158,3 +158,28 @@ func TestEndlieferungUndRueckstand(t *testing.T) {
 	open(e, "MIGO", order).WantError("vollständig geliefert", "Überlieferung")
 	balanced(e)
 }
+
+// Nach einer Teilrechnung behält die berechnete Position ihren Anteil am Kopfrabatt; der
+// Rest des Rabatts wandert auf die übrigen.
+func TestKopfrabattNachTeilrechnung(t *testing.T) {
+	e := newEnv(t)
+	d := e.Start("VA01").Do("SAVE", fields{"partner": "K1", "currency": "EUR", "discount_percent": "10"}, map[string][][]string{"items": {
+		{"", "SVC", "", "1", "", "100", "", ""}, {"", "SVC", "", "2", "", "50", "", ""}}}).WantOK("VA01")
+	order := e.Scalar(`SELECT split_part($1, ' ', 2)`, d.Msg("S"))
+	book(e, "VL01N", order, nil, 1, "quantity", "")
+	book(e, "VF01", order, nil)
+	amounts := `SELECT string_agg(amount||'/'||header_discount, ' ' ORDER BY pos)||' = '||(SELECT total FROM sales_order) FROM sales_order_item`
+	want(e, "vorher", e.Scalar(amounts), "90.00/10.00 90.00/10.00 = 180.00")
+
+	v := e.Start("VA02").Do("ENTER", fields{"number": order}, nil).WantOK("VA02")
+	v.Do("SAVE", nil, set(v, 0, "price", "120")).WantError("vollständig berechnet", "berechnete Position ändern")
+	v.Do("SAVE", nil, set(v, 0, "price", "100", 1, "quantity", "4")).WantOK("andere Position ändern")
+	want(e, "nachher", e.Scalar(amounts), "90.00/10.00 180.00/20.00 = 270.00")
+	v.Do("SAVE", fields{"discount_percent": "20"}, nil).WantOK("Kopfrabatt ändern") // 60 gesamt, 10 fest
+	want(e, "neuer Rabatt", e.Scalar(amounts), "90.00/10.00 150.00/50.00 = 240.00")
+	v.Do("SAVE", fields{"discount_percent": "2"}, nil).WantError("lässt sich nicht mehr verteilen", "Rabatt unter dem festen Anteil")
+	book(e, "VL01N", order, nil)
+	book(e, "VF01", order, nil)
+	want(e, "Faktura", e.Scalar(`SELECT sum(net)::text FROM invoice`), "240.00")
+	balanced(e)
+}
