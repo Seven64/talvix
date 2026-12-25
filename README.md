@@ -7,7 +7,7 @@
 </h1>
 
 <p align="center">
-  ERP für kleine und mittlere Unternehmen im DACH-Raum: Transaktionscodes und Belegkette im SAP-Stil,<br>
+  ERP für kleine und mittlere Unternehmen im DACH-Raum: Transaktionscodes und Belegkette<br>
   Go-Server im eigenen Haus, PostgreSQL mit Row-Level Security, Audit-Log mit Hashkette.
 </p>
 
