@@ -506,6 +506,14 @@ const de = {
   // Eingabehistorie
   historyCleared: 'Eingabehistorie und Befehlsverlauf sind gelöscht.',
   suggestions: 'Frühere Eingaben',
+  files: 'Dateien',
+  fileChoose: 'Datei auswählen',
+  fileNone: 'Keine Datei ausgewählt',
+  fileUploading: 'Wird hochgeladen …',
+  fileReady: 'Datei hochgeladen',
+  fileDownload: '{name} herunterladen',
+  errUpload: 'Die Datei konnte nicht hochgeladen werden',
+  errDownload: 'Die Datei konnte nicht heruntergeladen werden',
 
   // Transaktionskatalog
   retry: 'Erneut versuchen',
@@ -1098,6 +1106,14 @@ const en: Record<UiKey, string> = {
 
   historyCleared: 'The entry and command history has been deleted.',
   suggestions: 'Previous entries',
+  files: 'Files',
+  fileChoose: 'Choose file',
+  fileNone: 'No file chosen',
+  fileUploading: 'Uploading …',
+  fileReady: 'File uploaded',
+  fileDownload: 'Download {name}',
+  errUpload: 'The file could not be uploaded',
+  errDownload: 'The file could not be downloaded',
 
   retry: 'Try again',
   catalogEmpty: 'No transaction is released for you. Your administrator can grant permissions.',

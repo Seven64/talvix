@@ -78,7 +78,7 @@ export const rememberCommand = (text: string) =>
 export const setFavorites = (favorites: string[]) => change(() => ({ favorites }))
 
 export const SECRET_NAME = /pass|kennwort|secret|geheim|token|(^|_)pin($|_)/i
-const WITHOUT_HISTORY = ['SELECT', 'DATS', 'LCHR', 'RAW', 'XSTRING']
+const WITHOUT_HISTORY = ['SELECT', 'DATS', 'LCHR', 'RAW', 'XSTRING', 'FILE']
 
 /** Felder, deren Eingaben gemerkt und vorgeschlagen werden dürfen. */
 export const hasHistory = (f: ScreenModel['fields'][number]): boolean =>

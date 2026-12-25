@@ -76,7 +76,7 @@ export type FieldType =
   | 'CHAR' | 'NUMC' | 'DEC' | 'CURR' | 'QUAN' | 'DATS' | 'TIMS' | 'CLNT' | 'LANG' 
   | 'CUKY' | 'UNIT' | 'RAW' | 'LCHR' | 'INT1' | 'INT2' | 'INT4' | 'INT8' 
   | 'FLTP' | 'DF16_DEC' | 'DF34_DEC' | 'DF34_RAW' | 'PREC' | 'ACCP' 
-  | 'STRING' | 'XSTRING' | 'GEOM_EWKB' | 'JSON' | 'UUID' | 'SELECT'
+  | 'STRING' | 'XSTRING' | 'GEOM_EWKB' | 'JSON' | 'UUID' | 'SELECT' | 'FILE'
 
 export interface ValueOption {
   value: string
@@ -160,6 +160,16 @@ export interface ScreenModel {
   gui_status: GuiStatus
   messages: Message[]
   doc_flow?: DocFlow
+  files?: FileRef[]
+}
+
+// Datei zum Herunterladen, Inhalt über GET /api/v1/files/{id}
+export interface FileRef {
+  id: string
+  name: string
+  mime: string
+  size: number
+  sha256: string
 }
 
 // Belegfluss: Graph zur Tabelle DOC_FLOW (KIND, NUMBER, TITLE, DATE, STATUS, AMOUNT, CURRENCY); Zahlen sind deren Zeilen

@@ -1,5 +1,7 @@
 package txn
 
+import "github.com/talvix/server/internal/files"
+
 // Maskenmodell im Client-Vertrag (client/src/shared/types.ts).
 
 // Feldtypen, die der Client darstellt.
@@ -97,13 +99,14 @@ type guiStatus struct {
 }
 
 type Screen struct {
-	ID       string    `json:"screen_id"`
-	Title    string    `json:"title"`
-	Fields   []Field   `json:"fields"`
-	Tables   []Table   `json:"table_controls"`
-	Status   guiStatus `json:"gui_status"`
-	Messages []Message `json:"messages"`
-	Flow     *Flow     `json:"doc_flow,omitempty"`
+	ID       string      `json:"screen_id"`
+	Title    string      `json:"title"`
+	Fields   []Field     `json:"fields"`
+	Tables   []Table     `json:"table_controls"`
+	Status   guiStatus   `json:"gui_status"`
+	Messages []Message   `json:"messages"`
+	Flow     *Flow       `json:"doc_flow,omitempty"`
+	Files    []files.Ref `json:"files,omitempty"` // zum Herunterladen über GET /api/v1/files/{id}
 	// HasBack: „Zurück" (F3) geht an das Programm statt die Transaktion zu beenden.
 	HasBack bool `json:"-"`
 }

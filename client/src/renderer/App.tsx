@@ -14,6 +14,7 @@ import { scriptingOn, useOptionsStore } from './stores/optionsStore'
 import { useScriptStore } from './scripting/scriptStore'
 import { LANGUAGES, errorText, tx, useT, type UiKey, type UiText } from './i18n'
 import { ScreenField, fieldId } from './components/ScreenField'
+import { FileList } from './components/FileList'
 import { TableControlComponent, setCell, type CellHelp } from './components/TableControl'
 import { NumberInput } from './components/NumberInput'
 import { Modal } from './components/Modal'
@@ -926,6 +927,8 @@ function ScreenRenderer() {
                     </div>
                   </fieldset>
                 )}
+
+                {screen.files && screen.files.length > 0 && <FileList files={screen.files} />}
 
                 {screen.table_controls.length > 0 && (
                   <div className="sap-tables">

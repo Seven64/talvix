@@ -18,6 +18,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"github.com/talvix/server/internal/db"
+	"github.com/talvix/server/internal/files"
 	"github.com/talvix/server/internal/i18n"
 	"github.com/talvix/server/internal/lock"
 	"github.com/talvix/server/internal/txn"
@@ -266,4 +267,30 @@ func (d *Dialog) Table(name string) txn.Table {
 	}
 	d.e.T.Fatalf("Tabelle %s fehlt in Maske %s", name, d.S.ID)
 	return txn.Table{}
+}
+
+// Upload legt eine hochgeladene Datei des Testbenutzers für die Transaktion an und
+// liefert den Wert für ein Feld vom Typ txn.File.
+func (e *Env) Upload(code, name string, content []byte) string {
+	e.T.Helper()
+	var ref files.Ref
+	e.Tx(func(ctx context.Context, tx pgx.Tx) (err error) {
+		ref, err = files.Save(ctx, tx, e.Tenant, e.User, files.Upload, []string{code}, name, "application/octet-stream", content)
+		return err
+	})
+	return ref.ID.String()
+}
+
+// File liest eine Datei, die die aktuelle Maske zum Herunterladen anbietet.
+func (d *Dialog) File(n int) *files.File {
+	d.e.T.Helper()
+	if n >= len(d.S.Files) {
+		d.e.T.Fatalf("Maske %s bietet %d Dateien an, nicht %d", d.S.ID, len(d.S.Files), n+1)
+	}
+	var f *files.File
+	d.e.Tx(func(ctx context.Context, tx pgx.Tx) (err error) {
+		f, err = files.Load(ctx, tx, d.e.Tenant, d.e.User, d.S.Files[n].ID)
+		return err
+	})
+	return f
 }

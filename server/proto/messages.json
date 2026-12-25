@@ -90,7 +90,19 @@
         "fields": { "type": "array", "items": { "$ref": "#/definitions/ScreenField" } },
         "table_controls": { "type": "array", "items": { "$ref": "#/definitions/TableControl" } },
         "gui_status": { "$ref": "#/definitions/GuiStatus" },
-        "messages": { "type": "array", "items": { "$ref": "#/definitions/Message" } }
+        "messages": { "type": "array", "items": { "$ref": "#/definitions/Message" } },
+        "files": { "type": "array", "description": "Downloads, content via GET /api/v1/files/{id}", "items": { "$ref": "#/definitions/FileRef" } }
+      }
+    },
+    "FileRef": {
+      "type": "object",
+      "required": ["id", "name", "mime", "size", "sha256"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "name": { "type": "string" },
+        "mime": { "type": "string" },
+        "size": { "type": "integer" },
+        "sha256": { "type": "string" }
       }
     },
     "ScreenField": {
@@ -99,7 +111,7 @@
       "properties": {
         "name": { "type": "string" },
         "label": { "type": "string" },
-        "type": { "type": "string", "enum": ["CHAR", "NUMC", "DEC", "DATS", "TIMS", "CLNT", "LANG", "CUKY", "UNIT", "RAW", "LCHR", "INT1", "INT2", "INT4", "INT8", "FLTP", "DF16_DEC", "DF34_DEC", "DF34_RAW", "PREC", "ACCP", "STRING", "XSTRING", "GEOM_EWKB", "JSON", "UUID"] },
+        "type": { "type": "string", "enum": ["CHAR", "NUMC", "DEC", "DATS", "TIMS", "CLNT", "LANG", "CUKY", "UNIT", "RAW", "LCHR", "INT1", "INT2", "INT4", "INT8", "FLTP", "DF16_DEC", "DF34_DEC", "DF34_RAW", "PREC", "ACCP", "STRING", "XSTRING", "GEOM_EWKB", "JSON", "UUID", "FILE"] },
         "length": { "type": "integer" },
         "decimals": { "type": "integer" },
         "required": { "type": "boolean", "default": false },
