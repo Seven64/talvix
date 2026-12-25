@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://github.com/Seven64/talvix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.4.0-0E7569" alt="Release 0.4.0"></a>
+  <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/badge/Release-0.4.1-0E7569" alt="Release 0.4.1"></a>
   <img src="https://img.shields.io/badge/Status-in%20Entwicklung-FF6B4A" alt="Status: in Entwicklung">
   <img src="https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch%20%7C%20English-555555" alt="Oberfläche: Deutsch und Englisch">
   <a href="LICENSING.md"><img src="https://img.shields.io/badge/Lizenz-AGPL--3.0-0E7569" alt="Lizenz: AGPL 3.0"></a>
@@ -161,5 +161,5 @@ Fehler und Wünsche: [Issue anlegen](https://github.com/Seven64/talvix/issues/ne
 TALVIX ist freie Software unter der [GNU AGPL 3.0](LICENSE). Privatpersonen, Unternehmen und andere Organisationen dürfen es
 kostenlos nutzen, ändern und weitergeben, auch kommerziell. Wer eine Fassung weitergibt oder eine geänderte Fassung über ein Netz
 bereitstellt, muss deren Quelltext unter derselben Lizenz anbieten. Was das im Alltag heißt, steht in [LICENSING.md](LICENSING.md).
-Die Setup-Dateien der Version 0.4.0 tragen noch die frühere Lizenz, siehe [Ältere Versionen](LICENSING.md#ältere-versionen).
+Die AGPL gilt ab Version 0.4.1, zu früheren Versionen siehe [Ältere Versionen](LICENSING.md#ältere-versionen).
 Fremde Bestandteile: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

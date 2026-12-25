@@ -1,6 +1,6 @@
 {
   "name": "talvix-client",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "TALVIX Client — Electron + React + TypeScript, Web + Desktop aus einer Codebasis",

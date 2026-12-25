@@ -36,13 +36,12 @@ Eigene Geschäftsdaten, Belege und Auswertungen fallen nicht unter die Lizenz.
 
 ## Ältere Versionen
 
-Die AGPL gilt für den Quelltext ab der Umstellung und für alle Versionen nach 0.4.0. Für bereits veröffentlichte Versionen
-ändert sich nichts:
+Die AGPL gilt ab Version 0.4.1. Für früher veröffentlichte Versionen ändert sich nichts:
 
 - **0.4.0** liegt eine eigene Lizenz bei, die Unternehmen und andere Organisationen nur nach Freigabe nutzen dürfen.
 - **0.2.0 bis 0.3.0** erschienen ohne Lizenz.
 
-Unternehmen nutzen deshalb den aktuellen Quelltext oder eine Version nach 0.4.0.
+Unternehmen nutzen deshalb Version 0.4.1 oder neuer.
 
 ## Eigene Verantwortung im Betrieb
 
