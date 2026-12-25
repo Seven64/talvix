@@ -34,6 +34,7 @@ type invoiceRef struct {
 	Amount, Discount        int64 // nur Zahlungen
 	Partner, Account        string
 	payment                 bool
+	credit                  bool // Rechnungskorrektur
 	reversed                bool // Stornobeleg der Zahlung
 }
 
@@ -107,12 +108,12 @@ func loadLedger(c *txn.Ctx, from, to time.Time, currency string) ([]*ledgerDoc, 
 
 	// Rechnungen und ihre Stornobelege; Letztere haben eigene Zeilen mit negativen Beträgen.
 	var r invoiceRef
-	if rows, err = c.Tx.Query(c, `SELECT d.id, v.number, v.reference, v.kind, (v.gross*100)::bigint, p.number, p.datev_account
+	if rows, err = c.Tx.Query(c, `SELECT d.id, v.number, v.reference, v.kind, (v.gross*100)::bigint, p.number, p.datev_account, v.credit_note
 		FROM gl_document d JOIN invoice v ON v.tenant_id = d.tenant_id AND v.gl_document_id = d.id
 		JOIN partner p ON p.tenant_id = v.tenant_id AND p.id = v.partner_id WHERE `+scope, args...); err != nil {
 		return nil, err
 	}
-	if _, err = pgx.ForEachRow(rows, []any{&id, &r.Number, &r.Reference, &r.Kind, &r.Gross, &r.Partner, &r.Account}, func() error {
+	if _, err = pgx.ForEachRow(rows, []any{&id, &r.Number, &r.Reference, &r.Kind, &r.Gross, &r.Partner, &r.Account, &r.credit}, func() error {
 		byID[id].invoices = append(byID[id].invoices, r)
 		return nil
 	}); err != nil {
@@ -143,11 +144,11 @@ func loadLedger(c *txn.Ctx, from, to time.Time, currency string) ([]*ledgerDoc, 
 		JOIN invoice v ON v.tenant_id = i.tenant_id AND v.id = i.invoice_id `
 	r = invoiceRef{payment: true}
 	if rows, err = c.Tx.Query(c, `SELECT d.id, v.number, v.reference, v.kind, (v.gross*100)::bigint, (i.amount*100)::bigint, (i.discount*100)::bigint,
-			p.number, p.datev_account, y.gl_document_id <> d.id`+payments+`
+			p.number, p.datev_account, y.gl_document_id <> d.id, v.credit_note`+payments+`
 		JOIN partner p ON p.tenant_id = v.tenant_id AND p.id = v.partner_id WHERE `+scope+` ORDER BY d.id, v.seq`, args...); err != nil {
 		return nil, err
 	}
-	if _, err = pgx.ForEachRow(rows, []any{&id, &r.Number, &r.Reference, &r.Kind, &r.Gross, &r.Amount, &r.Discount, &r.Partner, &r.Account, &r.reversed}, func() error {
+	if _, err = pgx.ForEachRow(rows, []any{&id, &r.Number, &r.Reference, &r.Kind, &r.Gross, &r.Amount, &r.Discount, &r.Partner, &r.Account, &r.reversed, &r.credit}, func() error {
 		byID[id].invoices = append(byID[id].invoices, r)
 		return nil
 	}); err != nil {
@@ -286,6 +287,9 @@ func (d *ledgerDoc) partnerLine(l ledgerLine) *invoiceRef {
 		want, kind, name := r.Gross, "ASSET", string(flow.CustomerInvoice)
 		if r.Kind == "SUPPLIER" {
 			want, kind, name = -want, "LIABILITY", string(flow.SupplierInvoice)
+		}
+		if r.credit {
+			name = string(flow.CreditNote)
 		}
 		if !r.payment {
 			if l.Kind == kind && l.Amount == want {

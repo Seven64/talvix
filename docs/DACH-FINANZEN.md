@@ -73,6 +73,8 @@ Erzeugt Buchungsstapel (Kategorie 21), Debitoren/Kreditoren (16) und Kontenbesch
 - Belegdatum ist das Buchungsdatum. Ein abweichendes Belegdatum und die TALVIX-Nummer stehen in den Beleginfos.
 - Belegfeld 1 ist die eigene Rechnungsnummer oder die des Lieferanten, unerlaubte Zeichen werden zu „-“.
 - Abschlussbuchungen fehlen, außer sie werden gewählt. Fremdwährungsbelege fehlen immer, beides wird gemeldet.
+- Verrechnet F-28 eine Rechnung mit einer Rechnungskorrektur, liegt beides auf demselben Personenkonto. Die Salden stimmen, aber die
+  Verrechnung selbst fehlt im Stapel und wird gemeldet; die offenen Posten sind in DATEV von Hand auszugleichen.
 - Ein Stapel liegt in einem Wirtschaftsjahr und hat höchstens 99.999 Zeilen.
 - Die vierte Spalte der Kontenbeschriftungen („lang“) ist nicht an einer amtlichen Quelle geprüft.
 
@@ -80,7 +82,7 @@ Eine mehrfache Ausgabe verhindert TALVIX nicht. Jeder Export steht mit Zeitraum 
 
 ## Prüferexport (`ZGOBD`)
 
-Ein ZIP mit 15 CSV-Dateien, `index.xml`, `LIESMICH.txt` und `SHA256SUMS.txt`. Bewegungen folgen dem Buchungsdatum, Stammdaten sind der heutige
+Ein ZIP mit 18 CSV-Dateien, `index.xml`, `LIESMICH.txt` und `SHA256SUMS.txt`. Bewegungen folgen dem Buchungsdatum, Stammdaten sind der heutige
 Stand, das Audit-Log reicht vom Beginn des Zeitraums bis jetzt. Grenze: 200 MB.
 
 - `gdpdu-01-09-2004.dtd` liegt nicht bei, weil ihre Weitergabe nicht geklärt ist. Wer sie hat, trägt den Pfad in `TALVIX_GDPDU_DTD` ein.

@@ -2,6 +2,7 @@ package orders
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/talvix/server/internal/modules/flow"
 	"github.com/talvix/server/internal/modules/master"
+	"github.com/talvix/server/internal/modules/pricing"
 	"github.com/talvix/server/internal/txn"
 )
 
@@ -32,7 +34,13 @@ const (
 	viewDocument
 	viewPartner
 	viewCancel
+	viewReturn
 )
+
+const closedYes = "J"
+
+// closedOptions: Leer heißt nein, damit eine geleerte Zeile weiter als entfernt gilt.
+var closedOptions = []txn.Option{{Value: "", Text: txn.T("Nein")}, {Value: closedYes, Text: txn.T("Ja")}}
 
 // form sind die Eingaben der Belegmaske als Text.
 type form struct {
@@ -51,6 +59,7 @@ type program struct {
 	// überschreibt sie dann nicht mehr.
 	ownCurrency bool
 	flow        flow.Pane
+	ret         *returnBase // Faktura der Retoure oder Gutschrift, die gerade erfasst wird
 }
 
 func today() time.Time {
@@ -59,14 +68,31 @@ func today() time.Time {
 }
 
 func blankForm() form {
-	return form{fields: map[string]string{"order_date": txn.FormatDate(today())}}
+	return form{fields: map[string]string{"order_date": txn.FormatDate(today()), "order_type": flow.TypeStandard}}
+}
+
+// blankZero lässt unbenutzte Rabatte leer.
+func blankZero(v int64) string {
+	if v == 0 {
+		return ""
+	}
+	return txn.FormatDecimal(v, 2)
 }
 
 func (d *document) form() form {
 	f := form{fields: map[string]string{"partner": d.Partner, "partner_name": d.PartnerName, "order_date": txn.FormatDate(d.Date),
-		"currency": d.Currency, "note": d.Note, "reference": d.Reference, "total": txn.FormatDecimal(d.Total, 2)}}
+		"currency": d.Currency, "note": d.Note, "reference": d.Reference, "total": txn.FormatDecimal(d.Total, 2), "discount_percent": blankZero(d.DiscountPercent),
+		"discount_amount": blankZero(d.DiscountAmount), "base_invoice": d.Base}}
 	for _, it := range d.Items {
-		f.rows = append(f.rows, map[string]string{"pos": strconv.Itoa(it.Pos), "material": it.Material, "description": it.Description,
+		closed := ""
+		if it.Closed {
+			closed = closedYes
+		}
+		state, _ := flow.OrderState(d.Status, flow.ItemProgress(d.Type, it.Quantity, it.Moved, it.Billed, it.Closed))
+		f.rows = append(f.rows, map[string]string{"discount_percent": blankZero(it.DiscountPercent), "discount_amount": blankZero(it.DiscountAmount),
+			"source": it.PriceSource, "price_source": pricing.SourceText(it.PriceSource), "closed": closed, "state": state,
+			"moved": txn.FormatDecimal(it.Moved, 3), "billed": txn.FormatDecimal(it.Billed, 3),
+			"pos": strconv.Itoa(it.Pos), "material": it.Material, "description": it.Description,
 			"quantity": txn.FormatDecimal(it.Quantity, 3), "unit": it.Unit, "price": txn.FormatDecimal(it.Price, 2),
 			"amount": txn.FormatDecimal(it.Amount, 2), "delivery_date": txn.FormatDate(it.Delivery)})
 	}
@@ -97,6 +123,8 @@ func (p *program) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		return p.partnerInput(c, in)
 	case viewCancel:
 		return p.cancelInput(c, in)
+	case viewReturn:
+		return p.returnInput(c, in)
 	}
 	return p.documentInput(c, in)
 }
@@ -109,14 +137,13 @@ func (p *program) title() string {
 }
 
 func (p *program) documentTitle() string {
-	name := txn.Label(p.k.name)
 	switch p.mode {
 	case create:
 		return p.title()
 	case change:
-		return txn.T("%s %s ändern", name, p.doc.Number)
+		return txn.T("%s %s ändern", p.doc.kind(p.k).Text(), p.doc.Number)
 	}
-	return txn.T("%s %s anzeigen", name, p.doc.Number)
+	return txn.T("%s %s anzeigen", p.doc.kind(p.k).Text(), p.doc.Number)
 }
 
 func (p *program) entryScreen(c *txn.Ctx, search string) (*txn.Screen, error) {
@@ -124,18 +151,22 @@ func (p *program) entryScreen(c *txn.Ctx, search string) (*txn.Screen, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := txn.NewScreen(p.k.screen+".ENTRY", p.title()).Add(
-		txn.Field{Name: "number", Label: p.k.name, Type: txn.Numc, Length: 20},
-		txn.Field{Name: "search", Label: "Suche (Nummer, " + p.k.partnerName + ")", Type: txn.Char, Length: 80, Value: search},
-	).AddTable(txn.Table{Name: "hits", Title: "Treffer (neueste zuerst)", Pickable: true, Rows: rows, Columns: []txn.Column{
+	hits := txn.Table{Name: "hits", Title: "Treffer (neueste zuerst)", Pickable: true, Rows: rows, Columns: []txn.Column{
 		{Field: "number", Header: "Nummer", Type: txn.Char, Width: 110},
 		{Field: "order_date", Header: "Belegdatum", Type: txn.Date, Width: 100},
 		{Field: "partner", Header: p.k.partnerName, Type: txn.Char, Width: 100},
 		{Field: "partner_name", Header: "Name", Type: txn.Char, Width: 240},
 		{Field: "total", Header: "Gesamtwert", Type: txn.Dec, Width: 130, Align: "right"},
 		{Field: "currency", Header: "Währung", Type: txn.Char, Width: 80},
-		{Field: "status", Header: "Status", Type: txn.Char, Width: 90},
-	}})
+		{Field: "status", Header: "Status", Type: txn.Char, Width: 200},
+	}}
+	if p.k.selling() {
+		hits.Columns = append(hits.Columns, txn.Column{Field: "order_type", Header: "Auftragsart", Type: txn.Char, Width: 170})
+	}
+	s := txn.NewScreen(p.k.screen+".ENTRY", p.title()).Add(
+		txn.Field{Name: "number", Label: p.k.name, Type: txn.Numc, Length: 20},
+		txn.Field{Name: "search", Label: "Suche (Nummer, " + p.k.partnerName + ")", Type: txn.Char, Length: 80, Value: search},
+	).AddTable(hits)
 	if more {
 		s.Msg("I", "Nur die neuesten %d Treffer werden gezeigt. Bitte Suche eingrenzen", maxHits)
 	}
@@ -174,7 +205,7 @@ func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	p.search = search
 	s := p.documentScreen(p.form)
 	if p.mode == change && doc.Status != open {
-		s.Msg("I", "%s %s ist storniert und kann nur angezeigt werden", txn.Label(p.k.name), doc.Number)
+		s.Msg("I", "%s %s ist storniert und kann nur angezeigt werden", doc.kind(p.k).Text(), doc.Number)
 	}
 	return s, nil
 }
@@ -191,7 +222,19 @@ func (p *program) documentScreen(f form) *txn.Screen {
 	field := func(name, label, typ string, length int) txn.Field {
 		return txn.Field{Name: name, Label: label, Type: typ, Length: length, Value: f.fields[name]}
 	}
+	fixed := p.mode != create && p.doc.Type != flow.TypeStandard // Retoure und Gutschrift: Mengen und Werte stehen fest
 	s := txn.NewScreen(p.k.screen+".DOC", p.documentTitle())
+	if p.k.selling() {
+		if p.mode == create {
+			s.Add(txn.Field{Name: "order_type", Label: "Auftragsart", Type: txn.Select, Options: orderTypes, Value: f.fields["order_type"]},
+				field("base_invoice", "Bezug zur Faktura", txn.Numc, 20))
+		} else {
+			s.Add(txn.Field{Name: "order_type", Label: "Auftragsart", Type: txn.Char, ReadOnly: true, Value: p.doc.kind(p.k).Text()})
+			if fixed {
+				s.Add(txn.Field{Name: "base_invoice", Label: "Bezug zur Faktura", Type: txn.Char, ReadOnly: true, Value: p.doc.Base})
+			}
+		}
+	}
 	if p.mode != create {
 		s.WithBack().Add(
 			txn.Field{Name: "number", Label: p.k.name, Type: txn.Char, ReadOnly: true, Value: p.doc.Number},
@@ -215,7 +258,9 @@ func (p *program) documentScreen(f form) *txn.Screen {
 	}
 	total := field("total", "Gesamtwert", txn.Dec, 0)
 	total.ReadOnly = true
-	s.Add(field("note", "Notiz", txn.Text, 1000), total)
+	percent, amount := field("discount_percent", "Kopfrabatt %", txn.Dec, 6), field("discount_amount", "Kopfrabatt (Betrag)", txn.Dec, 20)
+	percent.Decimals, amount.Decimals = 2, 2
+	s.Add(field("note", "Notiz", txn.Text, 1000), percent, amount, total)
 
 	t := txn.Table{Name: "items", Title: "Positionen", Editable: true, Rows: [][]string{}, Columns: []txn.Column{
 		{Field: "pos", Header: "Pos", Type: txn.Numc, Width: 60},
@@ -226,7 +271,28 @@ func (p *program) documentScreen(f form) *txn.Screen {
 		{Field: "price", Header: "Preis", Type: txn.Dec, Width: 110, Align: "right", Editable: true, Length: 20, Decimals: 2},
 		{Field: "amount", Header: "Wert", Type: txn.Dec, Width: 120, Align: "right"},
 		{Field: "delivery_date", Header: "Lieferdatum", Type: txn.Date, Width: 110, Editable: true, Length: 10},
+		{Field: "discount_percent", Header: "Rabatt %", Type: txn.Dec, Width: 90, Align: "right", Editable: true, Length: 6, Decimals: 2},
+		{Field: "discount_amount", Header: "Rabatt (Betrag)", Type: txn.Dec, Width: 120, Align: "right", Editable: true, Length: 20, Decimals: 2},
+		{Field: "price_source", Header: "Preisherkunft", Type: txn.Char, Width: 120},
 	}}
+	if p.mode != create {
+		t.Columns = append(t.Columns,
+			txn.Column{Field: "closed", Header: "Rest geschlossen", Type: txn.Select, Width: 120, Editable: true, Options: closedOptions},
+			txn.Column{Field: "moved", Header: "Geliefert", Type: txn.Dec, Width: 100, Align: "right"},
+			txn.Column{Field: "billed", Header: "Berechnet", Type: txn.Dec, Width: 100, Align: "right"},
+			txn.Column{Field: "state", Header: "Status", Type: txn.Char, Width: 200})
+	}
+	if fixed {
+		t.FixedRows = true
+		for i := range t.Columns {
+			t.Columns[i].Editable = t.Columns[i].Field == "closed"
+		}
+		for i := range s.Fields {
+			if n := s.Fields[i].Name; n != "note" && n != "reference" {
+				s.Fields[i].ReadOnly, s.Fields[i].Required = true, false
+			}
+		}
+	}
 	for _, r := range f.rows {
 		cells := make([]string, len(t.Columns))
 		for i, col := range t.Columns {
@@ -264,7 +330,7 @@ func (p *program) documentInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	}
 	if p.readOnly() {
 		if in.OK == flow.Code {
-			return p.flow.Open(c, flow.Ref{Kind: p.k.flow, Number: p.doc.Number})
+			return p.flow.Open(c, flow.Ref{Kind: p.doc.kind(p.k), Number: p.doc.Number})
 		}
 		return p.documentScreen(p.form), nil
 	}
@@ -278,6 +344,12 @@ func (p *program) documentInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		p.keep(entered)
 		p.view = viewCancel
 		return p.cancelScreen(), nil
+	}
+	if p.mode == create && p.k.selling() && in.Get("order_type") != flow.TypeStandard {
+		return p.startReturn(c, in)
+	}
+	if p.mode == change && p.doc.Type != flow.TypeStandard {
+		return p.changeReturn(c, in)
 	}
 	save := in.OK == txn.OKSave
 	r, err := p.evaluate(c, entered, save)
@@ -304,12 +376,17 @@ func (p *program) documentInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	if err := p.k.update(c, p.doc, r.doc); err != nil {
 		return nil, err
 	}
+	return p.saved(c, r)
+}
+
+// saved zeigt den neuen Stand nach dem Schreiben.
+func (p *program) saved(c *txn.Ctx, r *result) (*txn.Screen, error) {
 	doc, err := p.k.load(c, p.doc.Number)
 	if err != nil {
 		return nil, err
 	}
 	p.show(doc)
-	return r.addMessages(p.documentScreen(p.form).Msg("S", "%s %s gesichert", txn.Label(p.k.name), doc.Number)), nil
+	return r.addMessages(p.documentScreen(p.form).Msg("S", "%s %s gesichert", doc.kind(p.k).Text(), doc.Number)), nil
 }
 
 // keep merkt sich ungeprüfte Eingaben, während eine andere Maske offen ist.
@@ -324,6 +401,11 @@ func (p *program) keep(f form) {
 	f.fields["total"] = ""
 	for _, r := range f.rows {
 		r["amount"] = ""
+		if prev := p.automatic(r); prev != nil {
+			r["source"] = prev["source"]
+		} else {
+			r["source"] = pricing.Manual
+		}
 	}
 	p.form = f
 }
@@ -363,13 +445,13 @@ func (p *program) partnerInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 // --- Stornieren ---
 
 func (p *program) cancelScreen() *txn.Screen {
-	return txn.NewScreen(p.k.screen+".CANCEL", txn.T("%s %s stornieren", txn.Label(p.k.name), p.doc.Number)).WithBack().Add(
+	return txn.NewScreen(p.k.screen+".CANCEL", txn.T("%s %s stornieren", p.doc.kind(p.k).Text(), p.doc.Number)).WithBack().Add(
 		txn.Field{Name: "number", Label: p.k.name, Type: txn.Char, ReadOnly: true, Value: p.doc.Number},
 		txn.Field{Name: "partner_name", Label: p.k.partnerName, Type: txn.Char, ReadOnly: true, Value: p.doc.PartnerName},
 		txn.Field{Name: "total", Label: "Gesamtwert", Type: txn.Dec, ReadOnly: true, Value: txn.FormatDecimal(p.doc.Total, 2)},
 		txn.Field{Name: "currency", Label: "Währung", Type: txn.Char, ReadOnly: true, Value: p.doc.Currency},
 	).Fn(okCancelYes, "Storno bestätigen", "🗑", "critical").
-		Msg("W", "%s %s wirklich stornieren? Das lässt sich nicht rückgängig machen; ungesicherte Änderungen verfallen", txn.Label(p.k.name), p.doc.Number)
+		Msg("W", "%s %s wirklich stornieren? Das lässt sich nicht rückgängig machen; ungesicherte Änderungen verfallen", p.doc.kind(p.k).Text(), p.doc.Number)
 }
 
 func (p *program) cancelInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
@@ -387,7 +469,7 @@ func (p *program) cancelInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		}
 		c.ReleaseLocks()
 		p.show(doc)
-		return p.documentScreen(p.form).Msg("S", "%s %s storniert", txn.Label(p.k.name), doc.Number), nil
+		return p.documentScreen(p.form).Msg("S", "%s %s storniert", doc.kind(p.k).Text(), doc.Number), nil
 	}
 	return p.cancelScreen(), nil
 }
@@ -399,6 +481,7 @@ type result struct {
 	form        form
 	ownCurrency bool
 	repriced    bool     // Währung automatisch umgestellt, obwohl schon Preise erfasst sind
+	newHead     bool     // Partner, Währung oder Datum geändert: automatische Preise neu suchen
 	warnings    []string // Marken, siehe txn.T
 }
 
@@ -417,7 +500,7 @@ func (r *result) addMessages(s *txn.Screen) *txn.Screen {
 // zusätzlich alle Pflichtangaben. Der Zustand des Programms bleibt unberührt.
 func (p *program) evaluate(c *txn.Ctx, f form, strict bool) (*result, error) {
 	h := f.fields
-	d := &document{Status: open, Note: strings.TrimSpace(h["note"]), Reference: strings.TrimSpace(h["reference"])}
+	d := &document{Status: open, Type: flow.TypeStandard, Note: strings.TrimSpace(h["note"]), Reference: strings.TrimSpace(h["reference"])}
 	r := &result{doc: d, form: f, ownCurrency: p.ownCurrency}
 
 	d.Currency = h["currency"]
@@ -465,6 +548,12 @@ func (p *program) evaluate(c *txn.Ctx, f form, strict bool) (*result, error) {
 		}
 	}
 
+	shown := p.form.fields
+	r.newHead = d.Partner != shown["partner"] || d.Currency != shown["currency"] || txn.FormatDate(d.Date) != shown["order_date"]
+	if err := headDiscount(d, h); err != nil {
+		return nil, err
+	}
+
 	if strict && len(f.rows) == 0 {
 		return nil, txn.Errorf("Bitte mindestens eine Position erfassen")
 	}
@@ -475,7 +564,8 @@ func (p *program) evaluate(c *txn.Ctx, f form, strict bool) (*result, error) {
 			next = max(next, (it.Pos/10+1)*10)
 		}
 	}
-	for _, row := range f.rows {
+	fixed := map[int]int64{} // Anteile am Kopfrabatt, die nicht mehr wandern dürfen
+	for i, row := range f.rows {
 		it, err := p.evaluateRow(c, r, row, stored, strict)
 		var ue *txn.UserError
 		if errors.As(err, &ue) {
@@ -490,11 +580,23 @@ func (p *program) evaluate(c *txn.Ctx, f form, strict bool) (*result, error) {
 			if p.mode == create {
 				row["pos"] = strconv.Itoa(it.Pos)
 			}
+		} else if n := slices.IndexFunc(p.doc.Items, func(x item) bool { return x.Pos == it.Pos }); n >= 0 {
+			was := p.doc.Items[n]
+			it.Moved, it.Billed, it.BaseItemID = was.Moved, was.Billed, was.BaseItemID
+			if was.settled() && it.settled() && it.Amount == was.Amount+was.HeaderDiscount {
+				fixed[i] = was.HeaderDiscount
+			}
 		}
 		if d.Total += it.Amount; d.Total > maxTotal {
 			return nil, txn.Errorf("Gesamtwert ist zu groß")
 		}
 		d.Items = append(d.Items, it)
+	}
+	if err := d.spread(fixed, strict); err != nil {
+		return nil, err
+	}
+	for i, it := range d.Items {
+		f.rows[i]["amount"] = txn.FormatDecimal(it.Amount, 2)
 	}
 	h["partner"], h["partner_name"], h["currency"] = d.Partner, d.PartnerName, d.Currency
 	h["order_date"], h["total"] = txn.FormatDate(d.Date), txn.FormatDecimal(d.Total, 2)
@@ -533,7 +635,21 @@ func (p *program) evaluateRow(c *txn.Ctx, r *result, row map[string]string, stor
 		it.Pos = pos
 	}
 
-	priceHint := ""
+	if row["quantity"] != "" {
+		if it.Quantity, err = txn.ParseDecimal("Menge", row["quantity"], 3); err != nil {
+			return it, err
+		}
+		if it.Quantity == 0 {
+			return it, txn.Errorf("Menge muss größer als 0 sein")
+		}
+		row["quantity"] = txn.FormatDecimal(it.Quantity, 3)
+	}
+
+	priceHint, prev := "", p.automatic(row)
+	it.PriceSource = pricing.Manual
+	if prev != nil {
+		it.PriceSource = prev["source"]
+	}
 	if row["material"] != "" {
 		m, err := master.FindMaterial(c, row["material"])
 		// Bestehende Positionen bleiben änderbar, auch wenn ihr Material
@@ -549,11 +665,9 @@ func (p *program) evaluateRow(c *txn.Ctx, r *result, row map[string]string, stor
 		if row["unit"] == "" {
 			row["unit"] = m.Unit
 		}
-		if row["price"] == "" && r.doc.Currency != "" {
-			if m.Currency == r.doc.Currency {
-				row["price"] = txn.FormatDecimal(m.Price, 2)
-			} else {
-				priceHint = txn.T("Materialpreis ist in %s, der Beleg in %s. Bitte Preis eintragen", m.Currency, r.doc.Currency)
+		if r.doc.Currency != "" && p.reprice(r, row, prev, old) {
+			if priceHint, err = p.findPrice(c, r, &it, m, row); err != nil {
+				return it, err
 			}
 		}
 	}
@@ -571,15 +685,6 @@ func (p *program) evaluateRow(c *txn.Ctx, r *result, row map[string]string, stor
 			return it, err
 		}
 	}
-	if row["quantity"] != "" {
-		if it.Quantity, err = txn.ParseDecimal("Menge", row["quantity"], 3); err != nil {
-			return it, err
-		}
-		if it.Quantity == 0 {
-			return it, txn.Errorf("Menge muss größer als 0 sein")
-		}
-		row["quantity"] = txn.FormatDecimal(it.Quantity, 3)
-	}
 	if priceHint != "" {
 		if strict {
 			return it, txn.Errorf("%s", priceHint)
@@ -592,10 +697,23 @@ func (p *program) evaluateRow(c *txn.Ctx, r *result, row map[string]string, stor
 		}
 		row["price"] = txn.FormatDecimal(it.Price, 2)
 	}
+	row["source"], row["price_source"] = it.PriceSource, ""
+	if row["price"] != "" {
+		row["price_source"] = pricing.SourceText(it.PriceSource)
+	}
 	if it.Amount, err = txn.Amount(it.Quantity, it.Price); err != nil {
 		return it, err
 	}
-	row["amount"] = txn.FormatDecimal(it.Amount, 2)
+	if err = itemDiscount(&it, row, strict); err != nil {
+		return it, err
+	}
+	switch row["closed"] {
+	case "":
+	case closedYes:
+		it.Closed = true
+	default:
+		return it, txn.OneOf("", "Rest geschlossen", row["closed"], closedOptions)
+	}
 
 	it.Delivery = r.doc.Date
 	if row["delivery_date"] != "" {

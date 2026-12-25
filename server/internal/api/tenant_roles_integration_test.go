@@ -26,8 +26,8 @@ func TestIntegrationMandantMitVorlagenrollen(t *testing.T) {
 		}
 		return
 	}
-	if n := count(created, `SELECT count(DISTINCT r.id) FROM role r JOIN role_perm p ON p.role_id = r.id WHERE r.tenant_id = $1`); n != 6 {
-		t.Errorf("%d Rollen mit Rechten statt 6", n)
+	if n := count(created, `SELECT count(DISTINCT r.id) FROM role r JOIN role_perm p ON p.role_id = r.id WHERE r.tenant_id = $1`); n != 7 {
+		t.Errorf("%d Rollen mit Rechten statt 7", n)
 	}
 	if n := count(e.tenantID, `SELECT count(*) FROM role WHERE tenant_id = $1 AND name = 'ACCOUNTING'`); n != 0 {
 		t.Error("Vorlagenrolle im falschen Mandanten")

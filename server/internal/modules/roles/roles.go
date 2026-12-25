@@ -25,12 +25,18 @@ var accounting = []string{"FB50", "FBL3N", "FC10", "MIRO", "F-28", "F-53", "FBL5
 // Templates in der Reihenfolge der Anlage. Rechte auf Benutzer, Rollen und
 // Mandanten (SU01, Verwaltung) enthält bewusst keine davon.
 var Templates = []Template{
-	{"PURCHASING", "Einkauf: Bestellungen und Material pflegen", []string{"ME21N", "ME22N", "ME23N", "MM01", "MM02", "MM03", "MMBE", "MB51"}},
-	{"SALES", "Verkauf: Aufträge und Fakturen", []string{"VA01", "VA02", "VA03", "VF01", "MM03", "MMBE"}},
-	{"WAREHOUSE", "Lager: Wareneingang, Warenausgang und Bestand", []string{"MIGO", "VL01N", "MMBE", "MB51", "MM03", "ME23N", "VA03"}},
+	{"PURCHASING", "Einkauf: Bestellungen und Material pflegen", []string{"ME21N", "ME22N", "ME23N", "MM01", "MM02", "MM03", "MMBE", "MB51",
+		"ME11", "ME13"}},
+	{"SALES", "Verkauf: Aufträge und Fakturen", []string{"VA01", "VA02", "VA03", "VF01", "MM03", "MMBE",
+		"VK11", "VK13"}},
+	{"WAREHOUSE", "Lager: Wareneingang, Warenausgang und Bestand", []string{"MIGO", "VL01N", "MMBE", "MB51", "MM03", "ME23N", "VA03",
+		"ZRET"}},
 	{"ACCOUNTING", "Buchhaltung: Belege, Rechnungen und Zahlungen", accounting},
-	{"ACCOUNTING_LEAD", "Buchhaltungsleitung: zusätzlich Perioden und Jahresabschluss", append(slices.Clone(accounting), "OB52", "FAGLGVTR", "OBY6", "FTXP", "ZDATEV", "ZGOBD", "FOTV")},
-	{"DISPLAY", "Nur Anzeige: Belege, Bestände und Salden ansehen", []string{"ME23N", "MM03", "VA03", "MMBE", "MB51", "FBL3N", "FC10", "FBL5N", "FBL1N"}},
+	{"ACCOUNTING_LEAD", "Buchhaltungsleitung: zusätzlich Perioden und Jahresabschluss", append(slices.Clone(accounting), "OB52", "FAGLGVTR",
+		"OBY6", "FTXP", "ZDATEV", "ZGOBD", "FOTV", "ZIMPORT")},
+	{"DISPLAY", "Nur Anzeige: Belege, Bestände und Salden ansehen", []string{"ME23N", "MM03", "VA03", "MMBE", "MB51", "FBL3N", "FC10", "FBL5N", "FBL1N",
+		"ME13", "VK13", "CS03", "CO03"}},
+	{"PRODUCTION", "Fertigung: Stücklisten, Aufträge und Rückmeldungen", []string{"CS01", "CS02", "CS03", "CO01", "CO02", "CO03", "CO11N", "MM03", "MMBE", "MB51"}},
 }
 
 // Description liefert die mitgelieferte Beschreibung einer Vorlagenrolle, sonst leer.

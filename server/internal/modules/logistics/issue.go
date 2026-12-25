@@ -147,12 +147,23 @@ func (d *doc) model(c *txn.Ctx, profile einvoice.Profile) (*einvoice.Invoice, er
 		Seller: einvoice.Party{Name: company.Name, Street: company.Street, PostalCode: company.PostalCode, City: company.City, Country: company.Country, VATID: company.VATID,
 			TaxNumber: company.TaxNumber, Address: company.ElectronicAddress(), ContactName: company.ContactName, ContactPhone: company.ContactPhone, ContactEmail: company.ContactEmail},
 		PaymentMeans: "58", IBAN: company.IBAN, BIC: company.BIC}
+	// Eine Rechnungskorrektur nennt die ursprüngliche Rechnung und deren Lieferdatum,
+	// nicht den Tag der Rücknahme.
+	order, seq := d.OrderID, d.Seq
+	if d.Credit {
+		var date time.Time
+		if err := c.Tx.QueryRow(c, `SELECT sales_order_id, seq, document_date FROM invoice WHERE tenant_id = $1 AND kind = 'CUSTOMER' AND number = $2`,
+			c.TenantID, d.Base).Scan(&order, &seq, &date); err != nil {
+			return nil, err
+		}
+		v.Preceding, v.PrecedingDate = d.Base, &date
+	}
 	b := &v.Buyer
 	if err := c.Tx.QueryRow(c, `SELECT p.name, p.street, p.postal_code, p.city, p.country, p.vat_id, p.tax_number, p.buyer_reference,
 			coalesce(nullif(p.electronic_address, ''), p.email), o.customer_reference,
-			(SELECT max(m.posting_date) FROM goods_movement m WHERE m.tenant_id = o.tenant_id AND m.sales_order_id = o.id AND m.reversal_of IS NULL AND m.seq < $3
+			(SELECT max(m.posting_date) FROM goods_movement m WHERE m.tenant_id = o.tenant_id AND m.sales_order_id = o.id AND m.kind = 'ISSUE' AND m.reversal_of IS NULL AND m.seq < $3
 				AND NOT EXISTS (SELECT 1 FROM goods_movement r WHERE r.tenant_id = m.tenant_id AND r.reversal_of = m.id AND r.seq < $3))
-		FROM sales_order o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.customer_id WHERE o.tenant_id = $1 AND o.id = $2`, c.TenantID, d.OrderID, d.Seq).
+		FROM sales_order o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.customer_id WHERE o.tenant_id = $1 AND o.id = $2`, c.TenantID, order, seq).
 		Scan(&b.Name, &b.Street, &b.PostalCode, &b.City, &b.Country, &b.VATID, &b.TaxNumber, &v.BuyerReference, &b.Address, &v.OrderNumber, &v.Delivered); err != nil {
 		return nil, err
 	}
@@ -169,6 +180,8 @@ func (d *doc) model(c *txn.Ctx, profile einvoice.Profile) (*einvoice.Invoice, er
 		sign = -1
 		v.Type, v.Due, v.PaymentMeans, v.IBAN, v.BIC = einvoice.TypeCreditNote, nil, "1", "", "" // „1" = nicht festgelegt
 		v.Terms = "Der Betrag wird verrechnet oder erstattet."
+	} else if d.Credit { // Storno einer Rechnungskorrektur: keine eigene Forderung
+		v.Due, v.Terms = nil, "Die Rechnungskorrektur entfällt. Es gelten Betrag und Fälligkeit der Rechnung "+d.Base+"."
 	} else if d.DiscountUntil != nil {
 		days := int(d.DiscountUntil.Sub(d.DocumentDate).Hours() / 24)
 		if profile == einvoice.XRechnung { // maschinenlesbare Form nach BR-DE-18
@@ -219,6 +232,8 @@ func (d *doc) pdf(v *einvoice.Invoice, footer string, xml []byte) []byte {
 	const left, right, bottom = 56.0, 540.0, 770.0
 	title := "Rechnung"
 	switch {
+	case d.ReversalOf != nil && d.Credit:
+		title = "Storno einer Rechnungskorrektur"
 	case d.ReversalOf != nil:
 		title = "Stornorechnung"
 	case v.Type == einvoice.TypeCreditNote:
@@ -289,7 +304,14 @@ func (d *doc) pdf(v *einvoice.Invoice, footer string, xml []byte) []byte {
 		}
 	}
 	if v.Preceding != "" {
-		paragraph("Storno zu Rechnung "+v.Preceding+" vom "+day(*v.PrecedingDate), 10)
+		text := "Korrektur zu Rechnung "
+		switch {
+		case d.ReversalOf != nil && d.Credit:
+			text = "Storno zu Rechnungskorrektur "
+		case d.ReversalOf != nil:
+			text = "Storno zu Rechnung "
+		}
+		paragraph(text+v.Preceding+" vom "+day(*v.PrecedingDate), 10)
 	}
 	if v.Delivered != nil {
 		paragraph("Liefer- bzw. Leistungsdatum: "+day(*v.Delivered), 10)
@@ -473,7 +495,7 @@ func (p *program) attachInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		name = ref.Name
 	case txn.OKBack:
 	default:
-		return archive.Form(p.k.code, txn.T("%s %s", p.k.flow.Text(), p.doc.Number)), nil
+		return archive.Form(p.k.code, txn.T("%s %s", p.doc.kind().Text(), p.doc.Number)), nil
 	}
 	s, d, err := p.reload(c, p.doc.Number)
 	if err != nil {

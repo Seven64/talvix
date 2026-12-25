@@ -43,7 +43,9 @@ type program struct {
 }
 
 // row sind die Eingaben einer Position, wie sie angezeigt werden.
-type row struct{ quantity, amount, tax string }
+type row struct{ quantity, amount, tax, final string }
+
+var finalOptions = []txn.Option{{Value: "", Text: txn.T("Nein")}, {Value: "J", Text: txn.T("Ja")}}
 
 func (p *program) Start(c *txn.Ctx) (*txn.Screen, error) {
 	if err := finance.EnsureDefaults(c); err != nil {
@@ -95,8 +97,8 @@ func (p *program) entryScreen(c *txn.Ctx, search string, reversed bool) (*txn.Sc
 	if err != nil {
 		return nil, err
 	}
-	s := txn.NewScreen(k.code+".ENTRY", string(k.flow)+" zu "+k.name).Add(
-		txn.Field{Name: "order_number", Label: k.name, Type: txn.Numc, Length: 20},
+	s := txn.NewScreen(k.code+".ENTRY", string(k.flow)+" zu "+k.orderName).Add(
+		txn.Field{Name: "order_number", Label: k.orderName, Type: txn.Numc, Length: 20},
 		txn.Field{Name: "document_number", Label: string(k.flow) + " anzeigen", Type: txn.Numc, Length: 20},
 		txn.Field{Name: "search", Label: "Suche (Nummer, " + k.partnerName + ")", Type: txn.Char, Length: 80, Value: search},
 	)
@@ -106,13 +108,20 @@ func (p *program) entryScreen(c *txn.Ctx, search string, reversed bool) (*txn.Sc
 	if k.buying() {
 		s.Fn(okRead, "E-Rechnung einlesen", "📥", "")
 	}
+	backlog := []txn.Column{charCol("open_items", "Offene Positionen", 130)}
+	if k.invoice {
+		backlog = append(backlog, charCol("order_type", "Belegart", 170))
+	} else {
+		backlog = append(backlog, txn.Column{Field: "due", Header: "Nächster Liefertermin", Type: txn.Date, Width: 150},
+			txn.Column{Field: "overdue", Header: "Rückstand (Tage)", Type: txn.Char, Width: 130, Align: "right"})
+	}
 	s.AddTable(
-		txn.Table{Name: "orders", Title: "Offen", Pickable: true, Rows: orders, Columns: []txn.Column{
-			charCol("order_number", k.name, 130), {Field: "order_date", Header: "Belegdatum", Type: txn.Date, Width: 100},
-			charCol("partner", k.partnerName, 100), charCol("partner_name", "Name", 240), decCol("total", "Gesamtwert"), charCol("currency", "Währung", 80)}},
+		txn.Table{Name: "orders", Title: "Offen", Pickable: true, Rows: orders, Columns: append([]txn.Column{
+			charCol("order_number", k.orderName, 130), {Field: "order_date", Header: "Belegdatum", Type: txn.Date, Width: 100},
+			charCol("partner", k.partnerName, 100), charCol("partner_name", "Name", 240), decCol("total", "Gesamtwert"), charCol("currency", "Währung", 80)}, backlog...)},
 		txn.Table{Name: "documents", Title: "Gebucht (neueste zuerst)", Pickable: true, Rows: docs, Columns: []txn.Column{
 			charCol("document_number", "Nummer", 120), {Field: "posting_date", Header: "Buchungsdatum", Type: txn.Date, Width: 110},
-			charCol("order_number", k.name, 130), charCol("partner_name", "Name", 220), charCol("reference", "Referenz", 140),
+			charCol("order_number", k.orderName, 130), charCol("partner_name", "Name", 220), charCol("reference", "Referenz", 140),
 			decCol("amount", "Betrag"), charCol("currency", "Währung", 80), charCol("status", "Status", 110)}},
 	)
 	if len(orders) == maxHits || len(docs) == maxHits {
@@ -145,7 +154,7 @@ func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	}
 	switch {
 	case number != "" && document != "":
-		return nil, txn.Errorf("Bitte entweder %s oder %s angeben", txn.Label(p.k.name), p.k.flow.Text())
+		return nil, txn.Errorf("Bitte entweder %s oder %s angeben", txn.Label(p.k.orderName), p.k.flow.Text())
 	case document != "":
 		d, err := loadDoc(c, p.k, document)
 		if err != nil {
@@ -176,11 +185,12 @@ func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		for _, it := range o.Items {
 			if open := it.open(p.k); open > 0 {
 				r := row{quantity: qty(open), tax: p.k.taxCode}
-				net, err := txn.Amount(open, it.Price)
-				if err != nil {
-					return nil, err
+				if o.credit() {
+					r.tax = it.TaxCode
 				}
-				r.amount = money(net)
+				if p.k.invoice {
+					r.amount = money(it.billValue(p.k, open))
+				}
 				rows[it.Pos] = r
 			}
 		}
@@ -202,7 +212,13 @@ func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 
 func (p *program) postable(o *order) error {
 	if o.Status != "OPEN" {
-		return txn.FieldErrorf("order_number", "%s %s ist storniert", txn.Label(p.k.name), o.Number)
+		return txn.FieldErrorf("order_number", "%s %s ist storniert", p.k.name(o.Type).Text(), o.Number)
+	}
+	switch {
+	case p.k == &goodsIssue && o.Type == flow.TypeReturn:
+		return txn.FieldErrorf("order_number", "%s %s: Den Wareneingang der Retoure bitte in ZRET buchen", p.k.name(o.Type).Text(), o.Number)
+	case p.k == &goodsReturn && o.Type != flow.TypeReturn, p.k == &goodsIssue && o.credit():
+		return txn.FieldErrorf("order_number", "%s %s hat keine Warenbewegung dieser Art", p.k.name(o.Type).Text(), o.Number)
 	}
 	for i := range o.Items {
 		if o.Items[i].open(p.k) > 0 {
@@ -210,9 +226,9 @@ func (p *program) postable(o *order) error {
 		}
 	}
 	if p.k.invoice {
-		return txn.FieldErrorf("order_number", "%s %s: Es gibt keine gelieferte Menge, die noch zu berechnen ist", txn.Label(p.k.name), o.Number)
+		return txn.FieldErrorf("order_number", "%s %s: Es gibt keine gelieferte Menge, die noch zu berechnen ist", p.k.name(o.Type).Text(), o.Number)
 	}
-	return txn.FieldErrorf("order_number", "%s %s ist vollständig geliefert", txn.Label(p.k.name), o.Number)
+	return txn.FieldErrorf("order_number", "%s %s ist vollständig geliefert", p.k.name(o.Type).Text(), o.Number)
 }
 
 // back zeigt die Einstiegsmaske und gibt Sperren frei.
@@ -229,9 +245,12 @@ func (p *program) back(c *txn.Ctx) (*txn.Screen, error) {
 // --- Buchen ---
 
 func (p *program) postScreen(c *txn.Ctx, o *order, f map[string]string, rows map[int]row) (*txn.Screen, error) {
-	k := p.k
-	s := txn.NewScreen(k.code+".POST", txn.T("%s zu %s %s", k.flow.Text(), txn.Label(k.name), o.Number)).WithBack().Add(
-		show("order_number", k.name, txn.Char, o.Number),
+	k, flowKind := p.k, p.k.flow
+	if k.invoice && o.credit() {
+		flowKind = flow.CreditNote
+	}
+	s := txn.NewScreen(k.code+".POST", txn.T("%s zu %s %s", flowKind.Text(), k.name(o.Type).Text(), o.Number)).WithBack().Add(
+		show("order_number", string(k.name(o.Type)), txn.Char, o.Number),
 		show("partner", k.partnerName, txn.Char, o.Partner),
 		show("partner_name", "Name", txn.Char, o.PartnerName),
 		show("currency", "Währung", txn.Char, o.Currency),
@@ -264,13 +283,17 @@ func (p *program) postScreen(c *txn.Ctx, o *order, f map[string]string, rows map
 		if k.buying() {
 			amount = inputCol("amount", "Netto", 2)
 		}
-		codes, err := finance.TaxCodes(c, k.tax)
+		codes, err := invoiceTaxCodes(c, k, o)
 		if err != nil {
 			return nil, err
 		}
 		tax := txn.Column{Field: "tax_code", Header: "Steuer", Type: txn.Select, Width: 160, Editable: true, Length: 10}
 		for _, t := range codes {
 			tax.Options = append(tax.Options, txn.Option{Value: t.Code, Text: t.Text()})
+		}
+		if o.credit() { // Es gilt das Kennzeichen der Faktura.
+			tax.Editable, tax.Type, tax.Options = false, txn.Char, nil
+			s.Msg("I", "Es wird eine Rechnungskorrektur gebucht: Beträge erscheinen im Beleg negativ")
 		}
 		cols = append(cols, decCol("price", "Preis"), amount, tax)
 		s.Add(show("net", "Netto", txn.Dec, f["net"]), show("tax", "Steuer", txn.Dec, f["tax"]), show("gross", "Brutto", txn.Dec, f["gross"]))
@@ -279,6 +302,10 @@ func (p *program) postScreen(c *txn.Ctx, o *order, f map[string]string, rows map
 	default:
 		cols = append(cols, decCol("free", "Freier Bestand"))
 	}
+	if !k.invoice {
+		cols = append(cols, txn.Column{Field: "final", Header: "Endlieferung", Type: txn.Select, Width: 110, Editable: true, Options: finalOptions})
+	}
+	cols = append(cols, charCol("state", "Status", 200))
 	t := txn.Table{Name: "items", Title: "Offene Positionen", Editable: true, FixedRows: true, Rows: [][]string{}, Columns: cols}
 	for i := range o.Items {
 		it := &o.Items[i]
@@ -289,7 +316,8 @@ func (p *program) postScreen(c *txn.Ctx, o *order, f map[string]string, rows map
 		r := rows[it.Pos]
 		values := map[string]string{"pos": strconv.Itoa(it.Pos), "material": it.Material, "description": it.Description, "unit": it.Unit,
 			"ordered": qty(it.Ordered), "moved": qty(it.Moved), "billed": qty(it.Billed), "open": qty(open), "price": money(it.Price),
-			"quantity": r.quantity, "amount": r.amount, "tax_code": r.tax, "free": qty(it.Free)}
+			"quantity": r.quantity, "amount": r.amount, "tax_code": r.tax, "free": qty(it.Free),
+			"final": r.final, "state": it.state()}
 		cells := make([]string, len(cols))
 		for n, col := range cols {
 			cells[n] = values[col.Field]
@@ -309,7 +337,7 @@ func (p *program) postInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		return nil, err
 	}
 	if o.Version != p.order.Version {
-		return nil, txn.Errorf("%s %s wurde inzwischen geändert. Bitte zurückgehen und neu öffnen", txn.Label(p.k.name), o.Number)
+		return nil, txn.Errorf("%s %s wurde inzwischen geändert. Bitte zurückgehen und neu öffnen", p.k.name(o.Type).Text(), o.Number)
 	}
 	r, rows, err := p.evaluate(c, o, in, save)
 	if err != nil {
@@ -365,9 +393,9 @@ func (p *program) postInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		s.Msg("W", "%s", w)
 	}
 	if d.GL == "" {
-		return s.Msg("S", "%s %s gebucht, ohne Buchungsbeleg, weil kein Wert anfällt", p.k.flow.Text(), d.Number), nil
+		return s.Msg("S", "%s %s gebucht, ohne Buchungsbeleg, weil kein Wert anfällt", d.kind().Text(), d.Number), nil
 	}
-	return s.Msg("S", "%s %s gebucht, Buchungsbeleg %s", p.k.flow.Text(), d.Number, d.GL), nil
+	return s.Msg("S", "%s %s gebucht, Buchungsbeleg %s", d.kind().Text(), d.Number, d.GL), nil
 }
 
 // evaluate prüft die Eingaben gegen den frisch gelesenen Auftrag. strict verlangt
@@ -386,7 +414,7 @@ func (p *program) evaluate(c *txn.Ctx, o *order, in txn.Input, strict bool) (r r
 			return
 		}
 		in.Fields["document_date"] = txn.FormatDate(r.documentDate)
-		codes, err := finance.TaxCodes(c, k.tax)
+		codes, err := invoiceTaxCodes(c, k, o)
 		if err != nil {
 			return r, nil, err
 		}
@@ -423,7 +451,10 @@ func (p *program) evaluate(c *txn.Ctx, o *order, in txn.Input, strict bool) (r r
 		return r, nil, txn.Errorf("Bitte mindestens eine Menge angeben")
 	}
 	if k.invoice {
-		net, tax, _, _ := taxes(r.lines)
+		net, tax, _, _, err := computeTaxes(c, o, r.lines)
+		if err != nil {
+			return r, nil, err
+		}
 		in.Fields["net"], in.Fields["tax"], in.Fields["gross"] = money(net), money(tax), money(net+tax)
 		if check := in.Get("gross_check"); check != "" {
 			want, err := txn.ParseDecimal("Rechnungsbetrag", check, 2)
@@ -447,9 +478,15 @@ func (p *program) line(it *position, e map[string]string, codes map[string]finan
 	if l.quantity, err = txn.ParseDecimal(txn.T("%s, %s", where, txn.Label("Menge")), e["quantity"], 3); err != nil {
 		return
 	}
-	shown = row{quantity: qty(l.quantity), tax: e["tax_code"]}
+	shown = row{quantity: qty(l.quantity), tax: e["tax_code"], final: e["final"]}
+	if err = txn.OneOf("", "Endlieferung", shown.final, finalOptions); err != nil {
+		return
+	}
 	if l.quantity == 0 {
 		shown.quantity, shown.amount = "", ""
+		if shown.final != "" {
+			err = txn.Errorf("%s: Endlieferung braucht eine Menge. Ohne Lieferung den Rest bitte im Auftrag schließen", where)
+		}
 		return
 	}
 	if open := max(it.open(p.k), 0); l.quantity > open {
@@ -464,16 +501,18 @@ func (p *program) line(it *position, e map[string]string, codes map[string]finan
 		return
 	}
 	if !p.k.invoice {
+		l.final = shown.final != "" && l.quantity < it.open(p.k)
 		return
+	}
+	if it.Type != flow.TypeStandard {
+		e["tax_code"], shown.tax = it.TaxCode, it.TaxCode
 	}
 	var known bool
 	if l.tax, known = codes[e["tax_code"]]; !known {
 		err = txn.Errorf("%s: bitte ein Steuerkennzeichen aus der Liste wählen", where)
 		return
 	}
-	if l.net, err = txn.Amount(l.quantity, it.Price); err != nil {
-		return
-	}
+	l.net = it.billValue(p.k, l.quantity)
 	// Ein selbst eingetragener Betrag gilt; ein nur vorgeschlagener folgt der Menge.
 	before := p.shown[it.Pos]
 	if a := e["amount"]; p.k.buying() && a != "" && (a != before.amount || shown.quantity == before.quantity) {
@@ -520,11 +559,11 @@ func (p *program) docInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	case txn.OKBack:
 		return p.back(c)
 	case flow.Code:
-		return p.flow.Open(c, flow.Ref{Kind: p.k.flow, Number: p.doc.Number})
+		return p.flow.Open(c, flow.Ref{Kind: p.doc.kind(), Number: p.doc.Number})
 	case archive.OKAttach:
 		if p.k.invoice {
 			p.view = viewAttach
-			return archive.Form(p.k.code, txn.T("%s %s", p.k.flow.Text(), p.doc.Number)), nil
+			return archive.Form(p.k.code, txn.T("%s %s", p.doc.kind().Text(), p.doc.Number)), nil
 		}
 	case okIssue:
 		if p.k == &customerInvoice {
@@ -558,9 +597,9 @@ func (p *program) docInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 
 func (p *program) cancelScreen(date string) *txn.Screen {
 	d := p.doc
-	s := txn.NewScreen(p.k.code+".CANCEL", txn.T("%s %s stornieren", p.k.flow.Text(), d.Number)).WithBack().Add(
-		show("document_number", string(p.k.flow), txn.Char, d.Number),
-		show("order_number", p.k.name, txn.Char, d.Order),
+	s := txn.NewScreen(p.k.code+".CANCEL", txn.T("%s %s stornieren", d.kind().Text(), d.Number)).WithBack().Add(
+		show("document_number", string(d.kind()), txn.Char, d.Number),
+		show("order_number", string(p.k.name(d.OrderType)), txn.Char, d.Order),
 		show("posting_date", "Buchungsdatum", txn.Date, txn.FormatDate(d.PostingDate)),
 		txn.Field{Name: "reversal_date", Label: "Stornodatum", Type: txn.Date, Length: 10, Required: true, Value: date},
 	)
@@ -613,5 +652,5 @@ func (p *program) cancelInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	for _, w := range warnings {
 		s.Msg("W", "%s", w)
 	}
-	return s.Msg("S", "%s %s wurde durch %s storniert", p.k.flow.Text(), d.Number, r.Number), nil
+	return s.Msg("S", "%s %s wurde durch %s storniert", d.kind().Text(), d.Number, r.Number), nil
 }

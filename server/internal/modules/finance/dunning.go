@@ -43,9 +43,10 @@ type overdue struct {
 
 // reminder ist der Vorschlag für eine Mahnung: ein Kunde, eine Währung.
 type reminder struct {
-	items []overdue
-	level int
-	total int64
+	items  []overdue
+	level  int
+	credit int64 // offene Rechnungskorrekturen, in total abgezogen
+	total  int64
 }
 
 // dunning ist F150.
@@ -164,6 +165,9 @@ func proposeDunning(c *txn.Ctx, partner string, date time.Time, interval int) (l
 	if more && len(list) > 1 {
 		list = list[:len(list)-1] // der letzte Kunde ist womöglich unvollständig
 	}
+	if list, err = deductCredits(c, list, date); err != nil {
+		return nil, 0, false, err
+	}
 	if len(list) > maxItems {
 		list, more = list[:maxItems], true
 	}
@@ -178,6 +182,7 @@ func proposalScreen(date time.Time, list []reminder, chosen []string) *txn.Scree
 		{Field: "level", Header: "Mahnstufe", Type: txn.Char, Width: 90, Align: "right"},
 		amountCol("total", "Betrag"),
 		{Field: "currency", Header: "Währung", Type: txn.Char, Width: 80},
+		amountCol("credit", "Abzgl. Gutschriften"),
 	}}
 	d := txn.Table{Name: "invoices", Title: "Überfällige Rechnungen", Rows: [][]string{}, Columns: []txn.Column{
 		{Field: "partner", Header: "Kunde", Type: txn.Char, Width: 100},
@@ -194,7 +199,7 @@ func proposalScreen(date time.Time, list []reminder, chosen []string) *txn.Scree
 			run = chosen[i]
 		}
 		first := r.items[0]
-		t.Rows = append(t.Rows, []string{run, first.Partner, first.Name, strconv.Itoa(r.level), money(r.total), first.Currency})
+		t.Rows = append(t.Rows, []string{run, first.Partner, first.Name, strconv.Itoa(r.level), money(r.total), first.Currency, amountOrEmpty(r.credit)})
 		for _, o := range r.items {
 			d.Rows = append(d.Rows, []string{o.Partner, o.Number, txn.FormatDate(o.Due), strconv.Itoa(int(date.Sub(o.Due).Hours() / 24)),
 				strconv.Itoa(o.Level), money(o.Open), o.Currency})
@@ -247,7 +252,9 @@ func (p *dunning) proposalInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		if chosen[i] != "J" {
 			continue
 		}
-		if !slices.ContainsFunc(now, func(n reminder) bool { return n.level == r.level && slices.Equal(n.items, r.items) }) {
+		if !slices.ContainsFunc(now, func(n reminder) bool {
+			return n.level == r.level && n.credit == r.credit && slices.Equal(n.items, r.items)
+		}) {
 			return nil, txn.Errorf("Die offenen Rechnungen von Kunde %s haben sich geändert. Bitte zurückgehen und den Vorschlag neu erstellen", r.items[0].Partner)
 		}
 		if err := saveDunning(c, r, p.date); err != nil {
@@ -310,6 +317,9 @@ func letter(r reminder, number string, date, payBy time.Time) string {
 		"Guten Tag,", "", intro, "")
 	for _, o := range r.items {
 		out = append(out, fmt.Sprintf("Rechnung %s vom %s, fällig am %s: %s %s", o.Number, day(o.Date), day(o.Due), money(o.Open), o.Currency))
+	}
+	if r.credit > 0 {
+		out = append(out, fmt.Sprintf("Abzüglich offener Gutschriften: %s %s", money(r.credit), first.Currency))
 	}
 	return strings.Join(append(out, "", fmt.Sprintf("Offener Gesamtbetrag: %s %s", money(r.total), first.Currency), "",
 		fmt.Sprintf("Bitte zahlen Sie diesen Betrag bis zum %s.", day(payBy)),

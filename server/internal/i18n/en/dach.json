@@ -173,6 +173,7 @@
   "Ort des Verkäufers (BT-37)": "Seller city (BT-37)",
   "Personenkonten vergeben": "Assign personal accounts",
   "Personenkonto": "Personal account",
+  "%s %s oder das angegebene Personenkonto ist bereits vorhanden": "%s %s or the specified personal account already exists",
   "Personenkonto %s ist schon vergeben": "Personal account %s is already in use",
   "Personenkonto (leer = automatisch)": "Personal account (empty = automatic)",
   "Personenkonto: bitte eine Nummer von %d bis %d angeben": "Personal account: please enter a number from %d to %d",

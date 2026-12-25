@@ -189,6 +189,25 @@ var gobdTables = []gobdTable{
 		spec{"Waehrung", "p.currency", ""}, spec{"Zahlungsziel_Tage:0", "p.net_days", ""}, spec{"Skonto_Tage:0", "p.discount_days", ""}, spec{"Skonto_Prozent:2", "p.discount_rate", ""}, spec{"Gesperrt", "p.blocked", ""}),
 	gobdDefine("material.csv", "Material", "Materialstamm, aktueller Stand", `FROM material m WHERE m.tenant_id = $1 ORDER BY m.number`, nil,
 		spec{"*Material", "m.number", ""}, spec{"Bezeichnung", "m.description", ""}, spec{"Art", "m.type", ""}, spec{"Einheit", "m.base_unit", ""}, spec{"Preis:2", "m.price", ""}, spec{"Waehrung", "m.currency", ""}),
+	gobdDefine("preise.csv", "Preise", "Preislisten mit Staffeln, aktueller Stand",
+		`FROM price_condition c JOIN material m ON m.tenant_id = c.tenant_id AND m.id = c.material_id LEFT JOIN partner p ON p.tenant_id = c.tenant_id AND p.id = c.partner_id
+			WHERE c.tenant_id = $1 ORDER BY c.side, m.number, p.number, c.currency, c.valid_from, c.min_quantity`,
+		[]gobd.ForeignKey{ref("Material", "Material"), ref("Partner", "Rolle", "Partner")},
+		spec{"*Preis", "c.id", ""}, spec{"Seite", "c.side", "SALES Verkauf, PURCHASE Einkauf"}, spec{"Material", "m.number", ""}, spec{"Rolle", "p.role", ""}, spec{"Partner", "p.number", "leer = allgemein"},
+		spec{"Waehrung", "c.currency", ""}, spec{"Gueltig_ab:d", "c.valid_from", ""}, spec{"Gueltig_bis:d", "c.valid_to", ""}, spec{"Ab_Menge:3", "c.min_quantity", ""},
+		spec{"Preis_je_Einheit:2", "c.price", ""}, spec{"Angelegt_am", stamp("c.created_at"), "UTC"}, spec{"Angelegt_von", "c.created_by", ""}),
+	gobdDefine("stuecklisten.csv", "Stuecklisten", "Stücklistenpositionen, aktueller Stand",
+		`FROM bom_item i JOIN bom b ON b.tenant_id = i.tenant_id AND b.id = i.bom_id JOIN material e ON e.tenant_id = b.tenant_id AND e.id = b.material_id
+			JOIN material m ON m.tenant_id = i.tenant_id AND m.id = i.material_id WHERE i.tenant_id = $1 ORDER BY e.number, i.pos`,
+		[]gobd.ForeignKey{ref("Material", "Erzeugnis"), ref("Material", "Komponente")},
+		spec{"*Erzeugnis", "e.number", ""}, spec{"*Position:0", "i.pos", ""}, spec{"Basismenge:3", "b.base_quantity", "Menge des Erzeugnisses"}, spec{"Komponente", "m.number", ""}, spec{"Menge:3", "i.quantity", "je Basismenge"},
+		spec{"Ausschuss:2", "i.scrap", "Zuschlag in Prozent"}, spec{"Gueltig_ab:d", "i.valid_from", ""}, spec{"Gueltig_bis:d", "i.valid_to", ""}),
+	gobdDefine("fertigungsauftraege.csv", "Fertigungsauftraege", "Fertigungsaufträge mit Bewegung im Zeitraum",
+		`FROM production_order o JOIN material m ON m.tenant_id = o.tenant_id AND m.id = o.material_id WHERE o.tenant_id = $1 AND EXISTS (SELECT 1 FROM goods_movement g
+			WHERE g.tenant_id = o.tenant_id AND g.production_order_id = o.id AND g.posting_date BETWEEN $2 AND $3) ORDER BY o.number`,
+		[]gobd.ForeignKey{ref("Material", "Material")},
+		spec{"*Fertigungsauftrag", "o.number", ""}, spec{"Material", "m.number", ""}, spec{"Menge:3", "o.quantity", ""}, spec{"Einheit", "o.unit", ""}, spec{"Start:d", "o.start_date", ""}, spec{"Ende:d", "o.due_date", ""},
+		spec{"Status", "o.status", "OPEN offen, CLOSED abgeschlossen, CANCELLED storniert"}, spec{"Angelegt_am", stamp("o.created_at"), "UTC"}, spec{"Angelegt_von", "o.created_by", ""}),
 	gobdDefine("belege.csv", "Belege", "Buchungsbelege nach Buchungsdatum",
 		`FROM gl_document d LEFT JOIN gl_document o ON o.tenant_id = d.tenant_id AND o.id = d.reversal_of
 			WHERE d.tenant_id = $1 AND d.posting_date BETWEEN $2 AND $3 ORDER BY d.fiscal_year, d.number::bigint`, nil,
@@ -202,12 +221,14 @@ var gobdTables = []gobdTable{
 		spec{"Betrag:2", "i.amount", "immer positiv, Seite in Soll_Haben"}, spec{"Text", "i.text", ""}),
 	gobdDefine("rechnungen.csv", "Rechnungen", "Ausgangs- und Eingangsrechnungen; Storno und Korrektur mit negativen Beträgen",
 		`FROM invoice v JOIN partner p ON p.tenant_id = v.tenant_id AND p.id = v.partner_id LEFT JOIN gl_document g ON g.tenant_id = v.tenant_id AND g.id = v.gl_document_id
-			LEFT JOIN invoice o ON o.tenant_id = v.tenant_id AND o.id = v.reversal_of WHERE v.tenant_id = $1 AND v.posting_date BETWEEN $2 AND $3 ORDER BY v.seq`,
+			LEFT JOIN invoice o ON o.tenant_id = v.tenant_id AND o.id = v.reversal_of
+			LEFT JOIN sales_order a ON a.tenant_id = v.tenant_id AND a.id = v.sales_order_id LEFT JOIN invoice k ON k.tenant_id = a.tenant_id AND k.id = a.base_invoice_id
+			WHERE v.tenant_id = $1 AND v.posting_date BETWEEN $2 AND $3 ORDER BY v.seq`,
 		[]gobd.ForeignKey{ref("Partner", "Rolle", "Partner"), ref("Belege", "Jahr", "Belegnummer")},
 		spec{"*Art", "v.kind", "CUSTOMER Ausgang, SUPPLIER Eingang"}, spec{"*Rechnung", "v.number", ""}, spec{"Rolle", "p.role", ""}, spec{"Partner", "p.number", ""}, spec{"Rechnungsdatum:d", "v.document_date", ""},
 		spec{"Buchungsdatum:d", "v.posting_date", ""}, spec{"Referenz", "v.reference", "Rechnungsnummer des Lieferanten"}, spec{"Waehrung", "v.currency", ""}, spec{"Netto:2", "v.net", ""}, spec{"Steuer:2", "v.tax", ""},
 		spec{"Brutto:2", "v.gross", ""}, spec{"Faellig:d", "v.due_date", ""}, spec{"Storno_zu", "o.number", ""}, spec{"Jahr:0", "g.fiscal_year", ""}, spec{"Belegnummer", "g.number", ""},
-		spec{"Erfasst_am", stamp("v.created_at"), "UTC"}, spec{"Erfasst_von", "v.created_by", ""}),
+		spec{"Rechnungskorrektur", "v.credit_note", "true bei Gutschrift oder Retoure"}, spec{"Korrigierte_Rechnung", "k.number", ""}, spec{"Erfasst_am", stamp("v.created_at"), "UTC"}, spec{"Erfasst_von", "v.created_by", ""}),
 	gobdDefine("rechnungspositionen.csv", "Rechnungspositionen", "Positionen der Rechnungen",
 		`FROM invoice_item i JOIN invoice v ON v.tenant_id = i.tenant_id AND v.id = i.invoice_id LEFT JOIN material m ON m.tenant_id = i.tenant_id AND m.id = i.material_id
 			WHERE i.tenant_id = $1 AND v.posting_date BETWEEN $2 AND $3 ORDER BY v.seq, i.pos`,
@@ -218,11 +239,13 @@ var gobdTables = []gobdTable{
 		`FROM invoice_tax x JOIN invoice v ON v.tenant_id = x.tenant_id AND v.id = x.invoice_id WHERE x.tenant_id = $1 AND v.posting_date BETWEEN $2 AND $3 ORDER BY v.seq, x.tax_code`,
 		[]gobd.ForeignKey{ref("Rechnungen", "Art", "Rechnung"), ref("Steuerkennzeichen", "Kennzeichen")},
 		spec{"*Art", "v.kind", ""}, spec{"*Rechnung", "v.number", ""}, spec{"*Kennzeichen", "x.tax_code", ""}, spec{"Satz:2", "x.rate", "Prozent bei Buchung"}, spec{"Entgelt:2", "x.base", ""}, spec{"Steuer:2", "x.tax", ""}),
-	gobdDefine("warenbewegungen.csv", "Warenbewegungen", "Wareneingänge und Warenausgänge",
+	gobdDefine("warenbewegungen.csv", "Warenbewegungen", "Wareneingänge, Warenausgänge, Retouren, Fertigung und Anfangsbestände",
 		`FROM goods_movement m LEFT JOIN purchase_order b ON b.tenant_id = m.tenant_id AND b.id = m.purchase_order_id LEFT JOIN sales_order s ON s.tenant_id = m.tenant_id AND s.id = m.sales_order_id
+			LEFT JOIN production_order f ON f.tenant_id = m.tenant_id AND f.id = m.production_order_id
 			LEFT JOIN gl_document g ON g.tenant_id = m.tenant_id AND g.id = m.gl_document_id LEFT JOIN goods_movement o ON o.tenant_id = m.tenant_id AND o.id = m.reversal_of
 			WHERE m.tenant_id = $1 AND m.posting_date BETWEEN $2 AND $3 ORDER BY m.seq`, []gobd.ForeignKey{ref("Belege", "Jahr", "Belegnummer")},
-		spec{"*Art", "m.kind", ""}, spec{"*Bewegung", "m.number", ""}, spec{"Auftrag", "coalesce(b.number, s.number)", "Bestellung oder Kundenauftrag"}, spec{"Buchungsdatum:d", "m.posting_date", ""},
+		spec{"*Art", "m.kind", "RECEIPT Wareneingang, ISSUE Warenausgang, RETURN Retoure, CONSUME Entnahme und PRODUCE Zugang der Fertigung, OPENING Anfangsbestand"}, spec{"*Bewegung", "m.number", ""},
+		spec{"Auftrag", "coalesce(b.number, s.number, f.number)", "Bestellung, Kundenauftrag oder Fertigungsauftrag"}, spec{"Buchungsdatum:d", "m.posting_date", ""},
 		spec{"Referenz", "m.reference", ""}, spec{"Waehrung", "m.currency", ""}, spec{"Storno_zu", "o.number", ""}, spec{"Jahr:0", "g.fiscal_year", ""}, spec{"Belegnummer", "g.number", ""},
 		spec{"Erfasst_am", stamp("m.created_at"), "UTC"}, spec{"Erfasst_von", "m.created_by", ""}),
 	gobdDefine("warenbewegungspositionen.csv", "Warenbewegungspositionen", "Positionen der Warenbewegungen",

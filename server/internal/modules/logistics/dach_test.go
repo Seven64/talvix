@@ -321,6 +321,7 @@ func TestDatevSummenprobe(t *testing.T) {
 		t.Run(chart, func(t *testing.T) {
 			e := newEnv(t)
 			business(e)
+			extended(e)
 			d := e.Start("ZDATEV")
 			d.Do("EXECUTE", month(), nil).WantError("Einstellungen", "ohne Einstellungen")
 			d.Do("CONFIG", nil, nil).Do("SAVE", fields{"consultant": "12", "client": "1", "chart": chart, "year_month": "1", "account_length": "4"}, nil).WantError("Beraternummer", "Bereich")
@@ -339,7 +340,10 @@ func TestDatevSummenprobe(t *testing.T) {
 			d.Do("ASSIGN", nil, nil).WantOK("Personenkonten")
 
 			d.Do("EXECUTE", month(), nil).WantOK("Export")
-			if len(d.S.Files) != 3 || strings.Contains(d.Msg("W"), "aufheben") || strings.Contains(d.Msg("W"), "BU-Schlüssel") {
+			// Nur die Verrechnung mit der Rechnungskorrektur bleibt auf demselben Personenkonto.
+			netting := e.Scalar(`SELECT g.number||'/'||g.fiscal_year FROM payment_item i JOIN payment y ON y.id = i.payment_id JOIN gl_document g ON g.id = y.gl_document_id
+				JOIN invoice v ON v.id = i.invoice_id WHERE v.credit_note`)
+			if len(d.S.Files) != 3 || !strings.HasSuffix(d.Msg("W"), "nicht enthalten: "+netting) || strings.Contains(d.Msg("W"), "BU-Schlüssel") {
 				t.Fatalf("%d Dateien, %q", len(d.S.Files), d.Msg("W"))
 			}
 			mapped := map[string]string{}
@@ -437,6 +441,7 @@ func TestPrueferexport(t *testing.T) {
 	e := newEnv(t)
 	profile(e)
 	business(e)
+	credit := extended(e)
 	exec(e, `UPDATE partner SET name = E'=1+1;"x"\nzweite Zeile' WHERE tenant_id = $1 AND number = 'L2'`, e.Tenant)
 	d := e.Start("ZGOBD").Do("EXECUTE", month(), nil).WantOK("Export")
 	z, err := zip.NewReader(bytes.NewReader(d.File(0).Content), d.S.Files[0].Size)
@@ -465,7 +470,7 @@ func TestPrueferexport(t *testing.T) {
 	if err := dec.Decode(&index); err != nil {
 		t.Fatal(err)
 	}
-	if len(index.Tables) != 15 || strings.Count(string(content["SHA256SUMS.txt"]), ".csv") != 15 {
+	if len(index.Tables) != 18 || strings.Count(string(content["SHA256SUMS.txt"]), ".csv") != 18 {
 		t.Fatalf("%d Tabellen", len(index.Tables))
 	}
 	known, columns := map[string]int{}, map[string][]string{}
@@ -509,8 +514,25 @@ func TestPrueferexport(t *testing.T) {
 		records[x.Name] = rows[1:]
 	}
 	for name, sql := range map[string]string{"Belege": "gl_document", "Positionen": "gl_item", "Rechnungen": "invoice", "Rechnungspositionen": "invoice_item", "Rechnungssteuern": "invoice_tax",
-		"Warenbewegungen": "goods_movement", "Zahlungen": "payment", "Zahlungspositionen": "payment_item", "Partner": "partner", "Material": "material", "Konten": "gl_account", "Anlagen": "document_attachment"} {
+		"Warenbewegungen": "goods_movement", "Zahlungen": "payment", "Zahlungspositionen": "payment_item", "Partner": "partner", "Material": "material", "Konten": "gl_account", "Anlagen": "document_attachment",
+		"Preise": "price_condition", "Stuecklisten": "bom_item", "Fertigungsauftraege": "production_order"} {
 		want(e, name, strconv.Itoa(len(records[name])), e.Scalar(`SELECT count(*) FROM `+sql))
+	}
+	field := func(table string, r []string, name string) string { return r[slices.Index(columns[table], name)] }
+	orders := map[string]string{}
+	for _, r := range records["Warenbewegungen"] {
+		orders[field("Warenbewegungen", r, "Art")] = field("Warenbewegungen", r, "Auftrag")
+	}
+	for _, kind := range []string{"RECEIPT", "ISSUE", "RETURN", "CONSUME", "PRODUCE", "OPENING"} {
+		if order, ok := orders[kind]; !ok || (order == "") != (kind == "OPENING") {
+			t.Errorf("Bewegungsart %s: vorhanden %v, Auftrag %q", kind, ok, order)
+		}
+	}
+	for _, r := range records["Rechnungen"] {
+		correction := field("Rechnungen", r, "Rechnung") == credit
+		if (field("Rechnungen", r, "Rechnungskorrektur") == "true") != correction || (field("Rechnungen", r, "Korrigierte_Rechnung") != "") != correction {
+			t.Errorf("Rechnungskorrektur: %q", r)
+		}
 	}
 	if !slices.ContainsFunc(records["Partner"], func(r []string) bool { return r[2] == `'=1+1;"x" zweite Zeile` }) || !strings.Contains(string(content["LIESMICH.txt"]), "in diesem Export: 3.") {
 		t.Errorf("Formel nicht entschärft: %q", records["Partner"])
