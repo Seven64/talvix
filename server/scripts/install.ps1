@@ -5,10 +5,13 @@
 #   -Check      nur prüfen, nichts ändern
 #   -NoStart    server\.env anlegen, nicht starten
 #   -Port N     Port des Servers (Standard 8080)
+#   -Lan, -Bind X   Zugriff im eigenen Netz, nur mit Docker (siehe docker-install.ps1)
 #   -Domain X   HTTPS über Caddy, nur mit Docker
 #   -NoDocker   Weg ohne Docker, auch wenn Docker installiert ist
 param(
     [ValidateRange(0, 65535)][int]$Port = 0,
+    [switch]$Lan,
+    [string]$Bind = '',
     [string]$Domain = '',
     [switch]$Check,
     [switch]$NoStart,
@@ -16,7 +19,7 @@ param(
     [ValidateRange(1, 3600)][int]$TimeoutSec = 180
 )
 if (-not $NoDocker -and (Get-Command docker -ErrorAction SilentlyContinue)) {
-    & (Join-Path $PSScriptRoot 'docker-install.ps1') -Port $Port -Domain $Domain -Check:$Check -NoStart:$NoStart -TimeoutSec $TimeoutSec
+    & (Join-Path $PSScriptRoot 'docker-install.ps1') -Port $Port -Lan:$Lan -Bind $Bind -Domain $Domain -Check:$Check -NoStart:$NoStart -TimeoutSec $TimeoutSec
     exit $LASTEXITCODE
 }
 . (Join-Path $PSScriptRoot 'install-common.ps1')
@@ -27,6 +30,7 @@ try {
     if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
         throw 'Weder Docker noch Go gefunden. Eines davon installieren: docs\INSTALLATION.md, Voraussetzungen.'
     }
+    if ($Lan -or $Bind) { throw '-Lan und -Bind gibt es nur mit Docker. Ohne Docker legt TALVIX_HTTP_ADDR in server\.env die Adresse fest.' }
     if ($Domain) { throw '-Domain gibt es nur mit Docker. Ohne Docker einen eigenen TLS-Proxy vorschalten.' }
     $cfg = Read-EnvFile
     $new = [ordered]@{}

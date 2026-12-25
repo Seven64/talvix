@@ -56,6 +56,12 @@ function Test-Missing($cfg, [string]$key) {
     return [string]::IsNullOrWhiteSpace($cfg[$key]) -or $cfg[$key] -like 'CHANGE_ME*'
 }
 
+# IPv4-Adresse ohne führende Nullen (die lehnt Docker ab).
+function Test-IPv4([string]$address) {
+    $o = '(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+    return $address -match "^$o(\.$o){3}\z"
+}
+
 function Test-PortUsed([int]$port) {
     $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
     return [bool]($listeners | Where-Object { $_.Port -eq $port })
@@ -67,17 +73,25 @@ function Wait-Ready([string]$url, [int]$timeoutSec) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while ($clock.Elapsed.TotalSeconds -lt $timeoutSec) {
         try {
-            if ((Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 3).StatusCode -eq 200) { return $true }
+            # Ohne Proxy: Für eine IP im eigenen Netz gilt sonst der Systemproxy.
+            $request = [Net.WebRequest]::Create($url)
+            $request.Proxy = $null
+            $request.Timeout = 3000
+            $response = $request.GetResponse()
+            $status = [int]$response.StatusCode
+            $response.Close()
+            if ($status -eq 200) { return $true }
         } catch { Write-Verbose $_.Exception.Message }
         Start-Sleep -Seconds 1
     }
     return $false
 }
 
-function Write-Summary([string]$url, $cfg) {
+function Write-Summary([string]$url, $cfg, [string]$netUrl = '') {
     Write-Host ''
     Write-Host '== Fertig =='
     Write-Host "Adresse:    $url"
+    if ($netUrl -and $netUrl -ne $url) { Write-Host "Im Netz:    $netUrl (unverschlüsselt, siehe ACHTUNG oben)" }
     Write-Host "Mandant:    $($cfg.TALVIX_BOOTSTRAP_TENANT)"
     Write-Host "Benutzer:   $($cfg.TALVIX_BOOTSTRAP_USERNAME)"
     Write-Host "Passwort:   steht in $envFile, Eintrag TALVIX_BOOTSTRAP_PASSWORD"

@@ -3,11 +3,15 @@
 #
 #   server\scripts\docker-install.ps1                          Installation auf http://localhost:8080
 #   server\scripts\docker-install.ps1 -Port 9090               anderer Port
+#   server\scripts\docker-install.ps1 -Lan                     im ganzen Netz erreichbar, unverschlüsselt (wie -Bind 0.0.0.0)
+#   server\scripts\docker-install.ps1 -Bind 192.168.1.50       nur auf dieser IPv4-Adresse; zurück mit -Bind 127.0.0.1
 #   server\scripts\docker-install.ps1 -Domain erp.firma.de     zusätzlich HTTPS über Caddy (Ports 80 und 443)
 #   server\scripts\docker-install.ps1 -Check                   nur prüfen, nichts ändern
 #   server\scripts\docker-install.ps1 -NoStart                 prüfen und server\.env anlegen, nicht starten
 param(
     [ValidateRange(0, 65535)][int]$Port = 0,
+    [switch]$Lan,
+    [string]$Bind = '',
     [string]$Domain = '',
     [switch]$Check,
     [switch]$NoStart,
@@ -32,6 +36,10 @@ $bootstrapKeys = 'TALVIX_BOOTSTRAP_TENANT', 'TALVIX_BOOTSTRAP_USERNAME', 'TALVIX
 Push-Location $root
 try {
     Write-Host '== TALVIX: Installation mit Docker =='
+    if ($Lan) {
+        if ($Bind -and $Bind -ne '0.0.0.0') { throw "-Lan bedeutet -Bind 0.0.0.0 und passt nicht zu -Bind $Bind. Nur einen der Schalter angeben." }
+        $Bind = '0.0.0.0'
+    }
     Assert-Docker
     Write-Host 'Docker und Docker Compose: bereit'
 
@@ -41,7 +49,17 @@ try {
     if ($Domain -and $Domain -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$') {
         throw "Ungültige Domain '$Domain'. Nur den Namen angeben, zum Beispiel erp.firma.de (ohne https://)."
     }
-    $compose = Get-ComposeArgs ([bool]$Domain)
+    # Typ nötig: Ein einzelnes Argument (ohne server\.env) käme sonst als Text statt als Liste an.
+    [string[]]$compose = Get-ComposeArgs ([bool]$Domain)
+    # Reihenfolge: Schalter, server\.env, Variable der Sitzung, Standard
+    $saveBind = [bool]$Bind
+    if (-not $Bind) { $Bind = if ($cfg.TALVIX_BIND) { $cfg.TALVIX_BIND } elseif ($env:TALVIX_BIND) { $env:TALVIX_BIND } else { '127.0.0.1' } }
+    if (-not (Test-IPv4 $Bind)) {
+        throw "Ungültige Adresse '$Bind' (-Bind oder TALVIX_BIND). Erwartet wird eine IPv4-Adresse,`n  zum Beispiel 0.0.0.0, 192.168.1.50 oder 127.0.0.1 (nicht localhost)."
+    }
+    $url = "http://$(if ($Bind -in '0.0.0.0', '127.0.0.1') { 'localhost' } else { $Bind }):$Port"
+    $readyHost = if ($Bind -eq '0.0.0.0') { '127.0.0.1' } else { $Bind }
+    $netUrl = if ($Bind -like '127.*') { '' } elseif ($Bind -eq '0.0.0.0') { "http://<IP dieses Rechners>:$Port" } else { $url }
     $volume = Get-DataVolume $compose
     $volumeExists = Test-Volume $volume
     $problems = @()
@@ -76,8 +94,19 @@ try {
     if ($role -eq 'superuser') { $problems += $oldVolumeHint }
     if ($problems) { throw ($problems -join "`nFEHLER: ") }
 
-    Write-Host "Ports: frei oder von TALVIX selbst belegt (Server: $Port)"
+    Write-Host "Ports: frei oder von TALVIX selbst belegt (Server: ${Bind}:$Port)"
     Write-Host "Datenbank-Volume: $(if ($volumeExists) { "$volume vorhanden, Daten bleiben erhalten" } else { "$volume wird neu angelegt" })"
+    if ($netUrl) {
+        Write-Host @"
+ACHTUNG: Der Server ist damit im Netz erreichbar (${Bind}:$Port), und zwar unverschlüsselt (HTTP).
+  - Passwörter und Daten sind im Netz im Klartext lesbar: nur im eigenen, vertrauenswürdigen Netz nutzen.
+  - Nie ins Internet: keine Portweiterleitung, kein Rechner mit öffentlicher IP.
+    Auf Linux umgehen von Docker veröffentlichte Ports die Firewall ufw.
+  - Die Desktop-App erlaubt http nur zu localhost. Von anderen Rechnern aus den Browser nutzen.
+  - Verschlüsselt: -Bind 127.0.0.1 -Domain <IP dieses Rechners>, oder ein SSH-Tunnel.
+  - Zurück auf nur diesen Rechner: -Bind 127.0.0.1
+"@ -ForegroundColor Yellow
+    }
     if ($Check) {
         if ($role -eq 'unbekannt') { Write-Host 'Hinweis: Die Datenbank läuft nicht. Ihre Rolle wird erst bei der Installation geprüft.' }
         Write-Host 'Prüfung bestanden, nichts geändert.'
@@ -86,13 +115,14 @@ try {
 
     $new = [ordered]@{}
     $secrets = @('POSTGRES_PASSWORD', 'TALVIX_MFA_SECRET', 'TALVIX_BOOTSTRAP_PASSWORD')
-    if ($Domain) { $secrets += 'TALVIX_METRICS_TOKEN' } # /metrics ist über die Domain erreichbar
+    if ($Domain -or $netUrl) { $secrets += 'TALVIX_METRICS_TOKEN' } # /metrics wäre sonst im Netz offen
     foreach ($key in $secrets) {
         if (Test-Missing $cfg $key) { $new[$key] = New-Secret; Write-Host "Secret erzeugt: $key" }
     }
     if (-not $cfg.TALVIX_BOOTSTRAP_TENANT) { $new.TALVIX_BOOTSTRAP_TENANT = 'DEMO' }
     if (-not $cfg.TALVIX_BOOTSTRAP_USERNAME) { $new.TALVIX_BOOTSTRAP_USERNAME = 'admin' }
     if ("$Port" -ne $cfg.TALVIX_PORT) { $new.TALVIX_PORT = "$Port" }
+    if ($saveBind -and $Bind -ne $cfg.TALVIX_BIND) { $new.TALVIX_BIND = $Bind }
     if ($Domain) {
         if ($Domain -ne $cfg.TALVIX_DOMAIN) { $new.TALVIX_DOMAIN = $Domain }
         # Netz der Compose-Container, sonst zählt das Rate-Limit alle Clients als eine Adresse
@@ -120,9 +150,7 @@ try {
     & docker @compose up --build -d
     if ($LASTEXITCODE -ne 0) { throw "'docker compose up' ist fehlgeschlagen (Meldung oben)." }
 
-    $bind = if ($cfg.TALVIX_BIND) { $cfg.TALVIX_BIND } elseif ($env:TALVIX_BIND) { $env:TALVIX_BIND } else { '0.0.0.0' }
-    if ($bind -eq '0.0.0.0') { $bind = '127.0.0.1' }
-    if (-not (Wait-Ready "http://${bind}:$Port/readyz" $TimeoutSec)) {
+    if (-not (Wait-Ready "http://${readyHost}:$Port/readyz" $TimeoutSec)) {
         Write-Host '--- Letzte Meldungen des Servers ---'
         & docker @compose logs --tail 30 server
         throw "Der Server war nach $TimeoutSec s nicht bereit. Die Container laufen weiter.`n  Ursache suchen: docs\RUNBOOK.md, Abschnitt 2. Danach dieses Skript erneut ausführen."
@@ -134,7 +162,7 @@ try {
     & docker @compose exec -T -e TALVIX_BOOTSTRAP_TENANT -e TALVIX_BOOTSTRAP_USERNAME -e TALVIX_BOOTSTRAP_PASSWORD server /app/server bootstrap
     if ($LASTEXITCODE -ne 0) { throw 'Anlegen des ersten Benutzers fehlgeschlagen (Meldung oben).' }
 
-    Write-Summary $(if ($Domain) { "https://$Domain" } else { "http://localhost:$Port" }) $cfg
+    Write-Summary $(if ($Domain) { "https://$Domain" } else { $url }) $cfg $netUrl
     exit 0
 } catch {
     Write-Host "FEHLER: $($_.Exception.Message)" -ForegroundColor Red
