@@ -13,8 +13,8 @@ TALVIX besteht aus zwei Teilen:
 > Vor dem produktiven Einsatz auf einem Testrechner ausprobieren. Welche Wege noch nicht erprobt sind, steht unter
 > [Bekannte Grenzen](#bekannte-grenzen).
 
-> **Lizenz:** Private Nutzung, nicht-kommerzielles Lernen und der Betrieb im Homelab sind frei. Kommerzielle Nutzung und jede
-> Nutzung in Unternehmen und anderen Organisationen, auch zum Test, nur nach schriftlicher Anfrage und ausdrücklicher Freigabe:
+> **Lizenz:** TALVIX ist freie Software unter der [GNU AGPL 3.0](../LICENSE) und darf privat wie in Unternehmen kostenlos genutzt
+> werden. Pflichten bei Weitergabe und geänderten Fassungen sowie Hinweise zu Version 0.4.0 und älter:
 > [LICENSING.md](../LICENSING.md).
 
 ## Voraussetzungen

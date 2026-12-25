@@ -27,7 +27,7 @@ COPY server/db/migrations /app/db/migrations
 COPY --from=web /src/client/dist/web /app/web
 COPY LICENSE THIRD_PARTY_NOTICES.md /app/
 ENV TALVIX_MIGRATIONS_DIR=/app/db/migrations TALVIX_WEB_DIR=/app/web
-LABEL org.opencontainers.image.licenses="LicenseRef-TALVIX"
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 USER nonroot
 EXPOSE 8080
 ENTRYPOINT ["/app/server"]

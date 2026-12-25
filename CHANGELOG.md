@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an TALVIX. Aufbau nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Setup-Dateien und
 Prüfsummen stehen beim jeweiligen [Release](https://github.com/Seven64/talvix/releases).
 
+## [Unveröffentlicht]
+
+### Geändert
+
+- Lizenz: TALVIX steht jetzt unter der [GNU AGPL 3.0](LICENSE). Auch Unternehmen und andere Organisationen dürfen es kostenlos und
+  ohne Anfrage nutzen, siehe [LICENSING.md](LICENSING.md). Für Version 0.4.0 gilt weiter die beiliegende Lizenz.
+
 ## [0.4.0] - 2026-12-25
 
 **Update:** Schritte im [Installationshandbuch](docs/INSTALLATION.md#update). Gegenüber 0.3.0 gibt es keine neuen
@@ -78,6 +85,7 @@ Datenbank an (Migrationen bis 00011).
 - Neue Oberfläche mit Menüs, Befehlsfeld und Tabs, Listen zum Filtern und Gruppieren, Deutsch und Englisch, Optionen.
 - UI-Scripting (ab Werk aus) und Diagnosepaket.
 
+[Unveröffentlicht]: https://github.com/Seven64/talvix/compare/v0.4.0...main
 [0.4.0]: https://github.com/Seven64/talvix/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Seven64/talvix/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/Seven64/talvix/compare/v0.2.0...v0.2.1

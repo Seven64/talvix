@@ -1,103 +1,60 @@
-# Lizenz verstehen und anfragen
+# Lizenz verstehen
 
-> [!WARNING]
-> Entwurf. [LICENSE](LICENSE) und diese Seite sind nicht juristisch geprüft und keine Rechtsberatung. Eine Prüfung durch eine
-> Fachperson wird empfohlen, vor allem zu Urheberrecht (UrhG), AGB-Recht (§§ 305 ff. BGB) und Datenschutz (DSGVO).
+TALVIX ist freie Software (Open Source) unter der **GNU Affero General Public License, Version 3** (SPDX: `AGPL-3.0-only`).
+Privatpersonen, Unternehmen, Selbständige, Behörden, Vereine und Bildungseinrichtungen dürfen TALVIX kostenlos nutzen, auch
+kommerziell. Eine Anfrage oder Freigabe ist nicht nötig.
 
-Diese Seite erklärt die [LICENSE](LICENSE). Bei Abweichungen gilt die LICENSE.
+Copyright (C) 2026 Inhaber des GitHub-Kontos [Seven64](https://github.com/Seven64) und Beitragende.
 
-**Kurz:** Privat, zum nicht-kommerziellen Lernen und im Homelab dürfen Sie TALVIX kostenlos nutzen. Unternehmen und andere
-Organisationen brauchen vorher eine schriftliche Freigabe, auch für Tests.
-
-Der Quelltext ist einsehbar („source-available“). TALVIX ist keine Open-Source-Software, weil die Lizenz die Art der Nutzung
-einschränkt.
+Diese Seite erklärt die Lizenz in Kurzform und ist keine Rechtsberatung. Es gilt allein der englische Text in [LICENSE](LICENSE).
 
 ## Darf ich …?
 
 | Fall | Erlaubt? |
 |---|---|
-| TALVIX zu Hause installieren und ausprobieren | Ja |
-| TALVIX im Homelab betreiben, auch auf einem selbst gemieteten Server, nur für mich und meinen Haushalt | Ja |
-| Mit TALVIX privat Buchhaltung oder ERP-Abläufe lernen | Ja |
-| TALVIX als Studentin oder Student für das eigene Lernen oder eine Hausarbeit nutzen | Ja |
-| Den Quelltext lesen und für mich ändern | Ja |
-| Eine unveränderte Kopie samt LICENSE kostenlos an Freunde weitergeben | Ja, für deren private Nutzung |
-| Auf GitHub forken und einen Pull Request stellen | Ja, die LICENSE bleibt im Fork |
-| Eine geänderte Fassung außerhalb von GitHub veröffentlichen | Nein, nur mit Freigabe |
-| TALVIX in der Schule oder Hochschule im Unterricht oder Labor bereitstellen | Nur mit Freigabe für die Einrichtung |
-| TALVIX in der Firma testen, auch mit Testdaten und nur kurz | Nur mit Freigabe |
-| TALVIX nur intern in der Firma nutzen | Nur mit Freigabe |
-| Mein Gewerbe, meine Praxis oder meinen Nebenerwerb damit verwalten | Nur mit Freigabe |
-| TALVIX im Verein nutzen, auch gemeinnützig | Nur mit Freigabe |
-| TALVIX in einer Behörde nutzen | Nur mit Freigabe |
-| TALVIX für Kunden einrichten, anpassen oder betreiben | Nur mit Freigabe |
-| TALVIX als Dienst im Internet anbieten (Hosting, SaaS) | Nur mit Freigabe |
-| TALVIX verkaufen oder in ein Produkt einbauen | Nur mit Freigabe |
+| TALVIX privat, im Homelab oder zum Lernen nutzen | Ja |
+| TALVIX in der Firma testen und produktiv nutzen | Ja |
+| TALVIX in Behörde, Verein, Schule oder Hochschule nutzen | Ja |
+| Den Quelltext ändern und die geänderte Fassung nur intern betreiben | Ja. Wer sie über das Netz bedient, muss ihren Quelltext bekommen können |
+| TALVIX für Kunden einrichten, anpassen oder betreiben, auch gegen Bezahlung | Ja, mit den Pflichten unten |
+| TALVIX als Dienst im Internet anbieten (Hosting, SaaS) | Ja, mit den Pflichten unten |
+| TALVIX weitergeben oder verkaufen, auch geändert | Ja, unter der AGPL und mit Quelltext |
+| TALVIX in ein Produkt einbauen, dessen Quelltext geschlossen bleibt, und dieses weitergeben | Nein, das Gesamtwerk muss unter der AGPL stehen |
 
-Ihr Fall fehlt oder ist unklar? Dann vor der Nutzung fragen.
+## Pflichten
 
-## Lizenz anfragen
+Wer eine **unveränderte** Fassung nur selbst betreibt, hat keine besonderen Pflichten. Sonst gilt vor allem:
 
-1. [Lizenzanfrage auf GitHub](https://github.com/Seven64/talvix/issues/new?template=lizenzanfrage.yml) anlegen. Sie brauchen
-   dafür ein GitHub-Konto.
-2. **Das Issue ist öffentlich.** Keine vertraulichen Angaben eintragen: keine privaten Kontaktdaten, Preise, Verträge,
-   Zugangsdaten oder Geschäftsdaten. Eine allgemeine Beschreibung reicht.
-3. Der Rechteinhaber (Inhaber des GitHub-Kontos Seven64) antwortet und klärt bei Bedarf Umfang, Bedingungen und einen
-   vertraulichen Weg für Einzelheiten. Eine Antwortfrist gibt es nicht.
-4. **Erst nach der ausdrücklichen Freigabe in Textform nutzen.** Keine Antwort, eine Eingangsbestätigung oder ein geschlossenes
-   Issue sind keine Freigabe.
-5. Die Freigabe aufbewahren. Sie gilt nur für die genannte Organisation und den genannten Umfang.
+- **Weitergabe:** Lizenztext und Hinweise auf Urheber bleiben erhalten. Empfänger bekommen den vollständigen zugehörigen
+  Quelltext unter der AGPL (Ziffern 4 bis 6).
+- **Änderungen:** Geänderte Fassungen sind als geändert zu kennzeichnen und stehen bei Weitergabe ebenfalls unter der AGPL
+  (Ziffer 5).
+- **Betrieb im Netz:** Wer eine geänderte Fassung betreibt, bietet allen, die sie über ein Netz bedienen, deutlich sichtbar den
+  Quelltext dieser Fassung kostenlos an (Ziffer 13).
 
-### Textbaustein: Anfrage
-
-```text
-Wir möchten TALVIX nutzen.
-
-Organisation und Art:     (z. B. Handelsbetrieb, Verein, Hochschule)
-Zweck:                    (z. B. Test, interne Nutzung, Betrieb für Kunden)
-Umfang:                   (Anzahl Benutzer, Standorte, Installationen)
-Zeitraum:                 (von, bis oder unbefristet)
-Änderungen am Quelltext:  (ja oder nein, welche)
-Weitergabe an Dritte:     (ja oder nein, an wen)
-
-Uns ist bekannt, dass wir TALVIX erst nach schriftlicher Freigabe nutzen dürfen.
-```
-
-### Textbaustein: Freigabe
-
-Für den Rechteinhaber. Bei größerem Umfang ist ein geprüfter Vertrag sinnvoll.
-
-```text
-Freigabe zur Nutzung von TALVIX
-
-Berechtigt:     (Organisation)
-Zweck:          (genaue Beschreibung)
-Umfang:         (Benutzer, Installationen, Versionen)
-Zeitraum:       (von, bis oder unbefristet)
-Vergütung:      (keine oder Betrag und Fälligkeit)
-Änderungen:     (erlaubt oder nicht erlaubt)
-Weitergabe:     (nicht erlaubt oder an wen)
-
-Die Freigabe ist einfach und nicht übertragbar. Im Übrigen gilt die LICENSE von TALVIX.
-
-(Datum, Rechteinhaber)
-```
+Eigene Geschäftsdaten, Belege und Auswertungen fallen nicht unter die Lizenz.
 
 ## Ältere Versionen
 
-Die Versionen 0.2.0 bis 0.3.0 erschienen ohne Lizenz. Im README stand, dass noch keine Lizenz festgelegt ist. Ohne Lizenz
-bestehen in der Regel nur die gesetzlichen Rechte und die Rechte aus den
-[Nutzungsbedingungen von GitHub](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service). Ob sich im
-Einzelfall mehr ergibt, ist rechtlich nicht geprüft.
+Die AGPL gilt für den Quelltext ab der Umstellung und für alle Versionen nach 0.4.0. Für bereits veröffentlichte Versionen
+ändert sich nichts:
 
-Die LICENSE gilt für jede Version, der sie beiliegt. Nutzen Sie deshalb eine solche Version. Wer eine ältere Version nutzen
-möchte, fragt vorher an.
+- **0.4.0** liegt eine eigene Lizenz bei, die Unternehmen und andere Organisationen nur nach Freigabe nutzen dürfen.
+- **0.2.0 bis 0.3.0** erschienen ohne Lizenz.
+
+Unternehmen nutzen deshalb den aktuellen Quelltext oder eine Version nach 0.4.0.
 
 ## Eigene Verantwortung im Betrieb
 
+- **Gewährleistung und Haftung:** TALVIX wird ohne Gewährleistung bereitgestellt, soweit das Gesetz es zulässt (Ziffern 15 bis
+  17). Ein Anspruch auf Pflege, Updates oder Unterstützung besteht nicht.
 - **Datenschutz:** Wer TALVIX betreibt, ist selbst für die Einhaltung der DSGVO verantwortlich, etwa für Rechtsgrundlage,
-  Zugriffsrechte, Löschung und Auskunft. Lizenz und Freigabe sagen nichts darüber aus, ob ein Einsatz zulässig ist.
+  Zugriffsrechte, Löschung und Auskunft.
 - **Buchhaltung:** Sie ist weder geprüft noch zertifiziert und ersetzt keine Steuerberatung.
+
+## Name und Logo
+
+Die Lizenz betrifft das Urheberrecht am Code. Rechte an Marken räumt sie nicht ein.
 
 ## Drittkomponenten
 
@@ -108,24 +65,10 @@ RSALv2 oder SSPLv1.
 
 ## Beiträge
 
-Mit einem Pull Request räumen Sie dem Rechteinhaber die Rechte aus Ziffer 7 der LICENSE ein. Er darf den Beitrag damit auch in
-kommerziell lizenzierten Fassungen verwenden. Sie bleiben Urheber. Wenn Sie das nicht möchten, reichen Sie bitte keinen
-Beitrag ein.
+Beiträge erscheinen unter der AGPL wie der Rest von TALVIX. Wie bisher gilt zusätzlich: Mit einem Pull Request räumen Sie dem
+Rechteinhaber (Inhaber des GitHub-Kontos Seven64) das einfache, unentgeltliche, zeitlich und räumlich unbeschränkte Recht ein,
+den Beitrag als Teil von TALVIX zu nutzen, zu ändern, zu verbreiten, öffentlich zugänglich zu machen und auch unter anderen
+Bedingungen zu lizenzieren, auch kommerziell. Sie bleiben Urheber.
 
-## Alternative: PolyForm Noncommercial 1.0.0
-
-Für die juristische Prüfung bietet sich ein Vergleich mit der
-[PolyForm Noncommercial License 1.0.0](https://github.com/polyformproject/polyform-licenses/blob/1.0.0/PolyForm-Noncommercial-1.0.0.md)
-an, einer veröffentlichten Standardlizenz für nicht-kommerzielle Nutzung. Sie weicht in wichtigen Punkten ab:
-
-| Punkt | TALVIX-Entwurf | PolyForm Noncommercial 1.0.0 |
-|---|---|---|
-| Private Nutzung, Lernen, Hobby | erlaubt | erlaubt |
-| Gemeinnützige Organisationen, Bildungseinrichtungen, öffentliche Forschung, Behörden | nur mit Freigabe | erlaubt, unabhängig von der Finanzierung |
-| Geänderte Fassungen weitergeben | nur als GitHub-Fork oder Beitrag | erlaubt |
-| Patente | nicht geregelt | eigene Patentlizenz |
-| Erster Verstoß | Rechte leben auf, wenn binnen 30 Tagen nach Hinweis behoben | Rechte bleiben, wenn binnen 32 Tagen nach Hinweis behoben |
-| Haftung | nach deutschem Recht abgestuft | Ausschluss, soweit gesetzlich zulässig |
-| Sprache und Recht | Deutsch, deutsches Recht | Englisch, keine Rechtswahl |
-
-Sie wäre bekannter und leichter zu prüfen, erlaubt aber Organisationen die Nutzung, die hier eine Freigabe brauchen.
+Sie versichern, dass Sie zu dem Beitrag berechtigt sind, und nennen fremde Bestandteile samt deren Lizenz. Wenn Sie das nicht
+möchten, reichen Sie bitte keinen Beitrag ein.
