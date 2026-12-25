@@ -73,6 +73,29 @@ services:
       retries: 10
       start_period: 60s
 
+  # Backup, Prüfung und Restore mit dem Server-Image, siehe docs/BACKUP.md:
+  #   docker compose --env-file server/.env -f server/docker-compose.yml run --rm backup
+  # Läuft nur auf Aufruf. Zeitplan: Cron bzw. Aufgabenplanung des Rechners.
+  backup:
+    image: ${COMPOSE_PROJECT_NAME:-talvix}-server # baut der Dienst server
+    pull_policy: never
+    profiles: ["backup"]
+    command: ["backup", "--dir", "/backups", "--keep", "${TALVIX_BACKUP_KEEP:-14}"]
+    environment:
+      # Sichern: Superuser, sieht alle Mandanten. Restore: normale Server-Rolle.
+      TALVIX_DB_ADMIN_DSN: postgres://postgres:${POSTGRES_PASSWORD:-talvix}@postgres:5432/talvix?sslmode=disable
+      TALVIX_DB_DSN: postgres://talvix:${POSTGRES_PASSWORD:-talvix}@postgres:5432/talvix?sslmode=disable
+      TALVIX_MIGRATIONS_DIR: /app/db/migrations
+    volumes:
+      # Name eines Volumes oder Ordner des Rechners; der Ordner muss UID 65532 gehören
+      - "${TALVIX_BACKUP_TARGET:-backups}:/backups"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -104,5 +127,6 @@ services:
 
 volumes:
   pgdata:
+  backups:
   caddy_data:
   caddy_config:

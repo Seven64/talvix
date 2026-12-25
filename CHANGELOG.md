@@ -3,6 +3,86 @@
 Alle wichtigen Änderungen an TALVIX. Aufbau nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Setup-Dateien und
 Prüfsummen stehen beim jeweiligen [Release](https://github.com/Seven64/talvix/releases).
 
+## [0.5.0] - 2026-12-25
+
+**Update:** Vorher ein Backup erstellen. Beim ersten Start passt der Server die Datenbank an (Migrationen 00012 bis 00019), zurück geht es
+danach nur mit diesem Backup. Bestehende Rollen erhalten neue Rechte **nicht** von selbst, siehe Update-Hinweise.
+
+### Hinzugefügt
+
+**Rechnungen und Belege**
+
+- `VF01` erzeugt die Rechnung als PDF/A-3, auf Wunsch mit XRechnung (UBL oder CII) oder als ZUGFeRD.
+- `MIRO` liest XRechnung und ZUGFeRD ein, vergleicht sie mit der Bestellung und nennt Abweichungen. Gebucht wird erst nach Prüfung.
+- Belegablage: Anlagen an Rechnungen und Buchungsbelegen, unveränderlich und mit Prüfsumme im Audit-Log.
+- Firmenprofil (`OBY6`); Anschrift, Steuerangaben und Personenkonto in `BP`.
+
+**Steuerberatung, Prüfung und Finanzamt**
+
+- DATEV-Export mit Buchungsstapel, Debitoren/Kreditoren und Kontenbeschriftungen (`ZDATEV`), Zuordnung der Steuerkennzeichen (`FTXP`).
+- Prüferexport als ZIP mit CSV und `index.xml` (`ZGOBD`), dazu eine
+  [Vorlage der Verfahrensdokumentation](docs/GOBD-VERFAHRENSDOKUMENTATION.md).
+- Umsatzsteuer-Voranmeldung ermitteln (`FOTV`). Ab Werk wird nichts übermittelt. Alles dazu:
+  [Finanzfunktionen für Deutschland](docs/DACH-FINANZEN.md).
+
+**Einkauf, Verkauf und Fertigung**
+
+- Preislisten mit Zeitraum, Staffel und Partnerpreis (`ME11`, `ME13`, `VK11`, `VK13`), Rabatte je Position und im Kopf.
+- Restmengen schließen: „Endlieferung“ beim Buchen, „Rest geschlossen“ in `ME22N` und `VA02`.
+- Retouren und Gutschriften von Kunden (`VA01`, `ZRET`) mit Rechnungskorrektur in `VF01` und Verrechnung in `F-28`.
+- Stücklisten (`CS01` bis `CS03`), Fertigungsaufträge (`CO01` bis `CO03`) und Rückmeldung (`CO11N`), Rolle `PRODUCTION`. Alles dazu:
+  [Preise, Teilmengen, Retouren und Fertigung](docs/LOGISTIK-ERWEITERT.md).
+
+**Einführung und Betrieb**
+
+- Datenübernahme aus CSV und XLSX für Material, Kunden, Lieferanten und Anfangsbestände, mit Probelauf ([`ZIMPORT`](docs/IMPORT.md)).
+- Serverbefehle `backup`, `backup-verify` und `restore` mit Prüfsummen und Aufbewahrung, auch im Docker-Image und als CronJob im
+  Helm-Chart ([BACKUP.md](docs/BACKUP.md)).
+- Dateien über REST hoch- und herunterladen ([PROTOCOL.md](docs/PROTOCOL.md#dateien)).
+- Release-Ablauf in GitHub Actions, vorbereitet für signierte Windows-Pakete ([CODE-SIGNING.md](docs/CODE-SIGNING.md)).
+
+### Geändert
+
+- Bestellung und Kundenauftrag suchen automatische Preise neu, wenn sich Menge, Material, Partner, Währung oder Datum ändern. Von Hand
+  eingetragene Preise bleiben.
+- `audit-verify` prüft zusätzlich jede Datei der Belegablage.
+- `MM02` sperrt den Wechsel der Basismengeneinheit auch, solange das Material in Stücklisten, offenen Fertigungsaufträgen oder Preislisten
+  verwendet wird.
+
+### Behoben
+
+- Handbuch: Ein Backup einer älteren Version lässt sich nicht über eine schon aktualisierte Datenbank einspielen. Der
+  [Rückweg](docs/RUNBOOK.md#5-rollback) führt jetzt über eine leere Datenbank.
+
+### Update-Hinweise
+
+- **PostgreSQL 15 oder neuer** ist nötig. Die Docker-Installation nutzt 16.
+- **Rechte:** Das Installationsskript ergänzt nur `FULL_ACCESS` und die Rolle `PRODUCTION`, und nur im Mandanten aus
+  `TALVIX_BOOTSTRAP_TENANT`. Alles andere von Hand: [Rechte nach dem Update](docs/INSTALLATION.md#rechte-nach-dem-update).
+- **Konten:** Für Fertigung und Anfangsbestände in `FB50` „Standardkonten ergänzen“ wählen (1320 und 3090).
+- **Stammdaten:** Firmenprofil in `OBY6` pflegen, Personenkonten in `ZDATEV` vergeben.
+- **App:** Dateifelder brauchen die Desktop-App 0.5.0. Der Browser braucht kein Update.
+
+Schritt für Schritt: [Von 0.4.1 auf 0.5.0](docs/INSTALLATION.md#von-041-auf-050).
+
+### Bekannte Grenzen
+
+- **Nichts davon ist zertifiziert.** DATEV-Import und Prüfsoftware sind nicht erprobt, das XML der Voranmeldung nicht am amtlichen Schema
+  2026 geprüft.
+- **ELSTER:** Ohne eigenes ERiC läuft nur ein Testbetrieb, der nichts sendet. Die Anbindung an ERiC wurde nie mit dem echten ERiC geprüft. Mit
+  Docker ist sie nicht vorgesehen.
+- Voranmeldung nur mit dem Vordruck 2026 und nach vereinbarten Entgelten: keine Istversteuerung, keine Umsatzsteuer auf Anzahlungen, keine
+  Dauerfristverlängerung, kein innergemeinschaftlicher Erwerb und kein § 13b.
+- Belege in Fremdwährung fehlen in DATEV-Export und Voranmeldung.
+- Keine Retouren und Gutschriften von Lieferanten. Die Fertigung bewertet ohne Löhne, Maschinenkosten und Zuschläge.
+- `ZIMPORT` übernimmt keine offenen Posten, Salden, Stücklisten und Preise.
+- Setup-EXE und MSI sind ohne eingerichtetes Zertifikat nicht signiert, Windows warnt beim Start.
+
+### Sicherheit
+
+- Backups sind nicht verschlüsselt. Nach einer Wiederherstellung gelten Sitzungen und API-Schlüssel wieder, die erst nach dem Backup
+  widerrufen wurden: danach erneut widerrufen.
+
 ## [0.4.1] - 2026-12-25
 
 **Update:** Nur die Lizenz ändert sich. Funktionen und Datenbank sind gleich wie in 0.4.0.
@@ -87,6 +167,7 @@ Datenbank an (Migrationen bis 00011).
 - Neue Oberfläche mit Menüs, Befehlsfeld und Tabs, Listen zum Filtern und Gruppieren, Deutsch und Englisch, Optionen.
 - UI-Scripting (ab Werk aus) und Diagnosepaket.
 
+[0.5.0]: https://github.com/Seven64/talvix/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Seven64/talvix/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Seven64/talvix/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Seven64/talvix/compare/v0.2.1...v0.3.0

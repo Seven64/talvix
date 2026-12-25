@@ -123,5 +123,14 @@ jobs:
           kubectl port-forward service/erp-talvix 18080:8080 >/dev/null & sleep 3
           jq -n --arg pw "$pw" '{tenant:"DEMO",username:"admin",password:$pw}' |
             curl -sSf -H 'Content-Type: application/json' -d @- http://127.0.0.1:18080/api/v1/auth/login | jq -e '.token != null'
+      - name: Backup per CronJob
+        run: |
+          pw=$(kubectl get secret pg -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d); echo "::add-mask::$pw"
+          kubectl create secret generic talvix-backup --from-literal=TALVIX_DB_ADMIN_DSN="postgres://postgres:$pw@postgres:5432/talvix?sslmode=disable"
+          # Ohne --wait: Das PVC wird erst gebunden, wenn der erste Lauf es benutzt.
+          helm upgrade erp server/infra/helm/talvix --reuse-values --set backup.enabled=true
+          kubectl create job probe --from=cronjob/erp-talvix-backup
+          kubectl wait --for=condition=complete job/probe --timeout=120s
+          kubectl logs job/probe | grep 'gegengelesen'
       - if: failure()
-        run: kubectl describe pods; kubectl logs -l app.kubernetes.io/name=talvix --tail 40; kubectl logs bootstrap || true
+        run: kubectl logs job/probe || true; kubectl describe pods; kubectl logs -l app.kubernetes.io/name=talvix --tail 40; kubectl logs bootstrap || true

@@ -44,7 +44,41 @@ const (
 	GoodsIssue      Kind = "Warenausgang"
 	CustomerInvoice Kind = "Faktura"
 	Posting         Kind = "Buchungsbeleg"
+
+	ReturnOrder     Kind = "Retoure"
+	CreditRequest   Kind = "Gutschriftsanforderung"
+	GoodsReturn     Kind = "Retoureneingang"
+	CreditNote      Kind = "Rechnungskorrektur"
+	ProductionOrder Kind = "Fertigungsauftrag"
+	ComponentIssue  Kind = "Komponentenentnahme"
+	ProductReceipt  Kind = "Fertigungszugang"
+	StockOpening    Kind = "Anfangsbestand"
 )
+
+// OrderKind ist die Belegart eines Kundenauftrags nach seiner Auftragsart.
+func OrderKind(orderType string) Kind {
+	switch orderType {
+	case TypeReturn:
+		return ReturnOrder
+	case TypeCredit:
+		return CreditRequest
+	}
+	return SalesOrder
+}
+
+// Auftragsarten (sales_order.type).
+const (
+	TypeStandard = "STANDARD"
+	TypeReturn   = "RETURN"
+	TypeCredit   = "CREDIT"
+)
+
+// movements ordnet goods_movement.kind die Belegart zu.
+var movements = map[string]Kind{"RECEIPT": GoodsReceipt, "ISSUE": GoodsIssue, "RETURN": GoodsReturn,
+	"CONSUME": ComponentIssue, "PRODUCE": ProductReceipt, "OPENING": StockOpening}
+
+// MovementKind ist die Belegart einer Warenbewegung nach goods_movement.kind.
+func MovementKind(db string) Kind { return movements[db] }
 
 // codes: Eine dieser Transaktionen muss der Benutzer ausführen dürfen, um Belege der Art zu sehen.
 var codes = map[Kind][]string{
@@ -55,6 +89,15 @@ var codes = map[Kind][]string{
 	GoodsIssue:      {"VL01N", "MB51"},
 	CustomerInvoice: {"VF01"},
 	Posting:         {"FBL3N"},
+
+	ReturnOrder:     {"VA03", "VA02"},
+	CreditRequest:   {"VA03", "VA02"},
+	GoodsReturn:     {"ZRET", "MB51"},
+	CreditNote:      {"VF01"},
+	ProductionOrder: {"CO03", "CO02"},
+	ComponentIssue:  {"CO11N", "MB51"},
+	ProductReceipt:  {"CO11N", "MB51"},
+	StockOpening:    {"MB51", "ZIMPORT"},
 }
 
 // Ref bezeichnet einen Beleg. Number ist bei Buchungsbelegen „Nummer/Jahr".
@@ -168,6 +211,8 @@ type graph struct {
 	nodes []node
 	ids   map[uuid.UUID]int
 	edges [][2]int
+	links []link      // Kanten, bis alle Belege geladen sind
+	gl    []uuid.UUID // noch zu ladende Buchungsbelege
 }
 
 func (g *graph) add(id uuid.UUID, n node) int {
@@ -275,29 +320,33 @@ func (g *graph) restrict(c *txn.Ctx, ref Ref) (hidden bool, err error) {
 
 // side sind die Tabellen und Spalten einer Belegkette; nur feste Werte.
 type side struct {
-	order, movement, invoice Kind
-	table, itemTable         string
-	partnerCol               string
-	orderCol, itemCol        string // in goods_movement/invoice und deren Positionen
+	order, invoice    Kind
+	table, itemTable  string
+	partnerCol        string
+	orderCol, itemCol string // in goods_movement/invoice und deren Positionen
+	orderType         string // SQL-Ausdruck der Auftragsart zum Auftrag o
 }
 
 var (
-	purchase = side{PurchaseOrder, GoodsReceipt, SupplierInvoice, "purchase_order", "purchase_order_item", "supplier_id", "purchase_order_id", "purchase_item_id"}
-	sales    = side{SalesOrder, GoodsIssue, CustomerInvoice, "sales_order", "sales_order_item", "customer_id", "sales_order_id", "sales_item_id"}
+	purchase = side{PurchaseOrder, SupplierInvoice, "purchase_order", "purchase_order_item", "supplier_id", "purchase_order_id", "purchase_item_id", "'STANDARD'"}
+	sales    = side{SalesOrder, CustomerInvoice, "sales_order", "sales_order_item", "customer_id", "sales_order_id", "sales_item_id", "o.type"}
 )
 
 func load(c *txn.Ctx, ref Ref) (*graph, error) {
 	g := &graph{ids: map[uuid.UUID]int{}}
-	var po, so *uuid.UUID
+	var po, so, prod, opening *uuid.UUID
 	var err error
 	switch ref.Kind {
 	case PurchaseOrder:
 		err = c.Tx.QueryRow(c, `SELECT id, NULL::uuid FROM purchase_order WHERE tenant_id = $1 AND number = $2`, c.TenantID, ref.Number).Scan(&po, &so)
-	case SalesOrder:
+	case SalesOrder, ReturnOrder, CreditRequest:
 		err = c.Tx.QueryRow(c, `SELECT NULL::uuid, id FROM sales_order WHERE tenant_id = $1 AND number = $2`, c.TenantID, ref.Number).Scan(&po, &so)
-	case GoodsReceipt, GoodsIssue:
-		err = c.Tx.QueryRow(c, `SELECT purchase_order_id, sales_order_id FROM goods_movement WHERE tenant_id = $1 AND number = $2`, c.TenantID, ref.Number).Scan(&po, &so)
-	case SupplierInvoice, CustomerInvoice:
+	case ProductionOrder:
+		err = c.Tx.QueryRow(c, `SELECT id FROM production_order WHERE tenant_id = $1 AND number = $2`, c.TenantID, ref.Number).Scan(&prod)
+	case GoodsReceipt, GoodsIssue, GoodsReturn, ComponentIssue, ProductReceipt, StockOpening:
+		err = c.Tx.QueryRow(c, `SELECT purchase_order_id, sales_order_id, production_order_id, id FROM goods_movement WHERE tenant_id = $1 AND number = $2`,
+			c.TenantID, ref.Number).Scan(&po, &so, &prod, &opening)
+	case SupplierInvoice, CustomerInvoice, CreditNote:
 		err = c.Tx.QueryRow(c, `SELECT purchase_order_id, sales_order_id FROM invoice WHERE tenant_id = $1 AND number = $2`, c.TenantID, ref.Number).Scan(&po, &so)
 	case Posting:
 		number, y, _ := strings.Cut(ref.Number, "/")
@@ -309,8 +358,9 @@ func load(c *txn.Ctx, ref Ref) (*graph, error) {
 		if err = c.Tx.QueryRow(c, `SELECT id FROM gl_document WHERE tenant_id = $1 AND fiscal_year = $2 AND number = $3`, c.TenantID, year, number).Scan(&id); err != nil {
 			break
 		}
-		err = c.Tx.QueryRow(c, `SELECT purchase_order_id, sales_order_id FROM goods_movement WHERE tenant_id = $1 AND gl_document_id = $2
-			UNION ALL SELECT purchase_order_id, sales_order_id FROM invoice WHERE tenant_id = $1 AND gl_document_id = $2`, c.TenantID, id).Scan(&po, &so)
+		err = c.Tx.QueryRow(c, `SELECT purchase_order_id, sales_order_id, production_order_id, id FROM goods_movement WHERE tenant_id = $1 AND gl_document_id = $2
+			UNION ALL SELECT purchase_order_id, sales_order_id, NULL, NULL FROM invoice WHERE tenant_id = $1 AND gl_document_id = $2`, c.TenantID, id).
+			Scan(&po, &so, &prod, &opening)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return g, g.manualPosting(c, id)
 		}
@@ -321,21 +371,148 @@ func load(c *txn.Ctx, ref Ref) (*graph, error) {
 	if err != nil {
 		return nil, err
 	}
-	if po != nil {
-		return g, g.chain(c, purchase, *po)
+	switch {
+	case po != nil:
+		err = g.chain(c, purchase, *po)
+	case so != nil:
+		err = g.salesChain(c, *so)
+	case prod != nil:
+		err = g.production(c, *prod)
+	case opening != nil:
+		err = g.movements(c, `m.id = $2 OR m.reversal_of = $2 OR m.id = (SELECT reversal_of FROM goods_movement WHERE tenant_id = $1 AND id = $2)`, *opening, "")
+	default:
+		return nil, fmt.Errorf("flow: %s %s ohne Auftrag", ref.Kind, ref.Number)
 	}
-	if so != nil {
-		return g, g.chain(c, sales, *so)
+	if err == nil {
+		err = g.finish(c)
 	}
-	return nil, fmt.Errorf("flow: %s %s ohne Auftrag", ref.Kind, ref.Number)
+	return g, err
+}
+
+// finish lädt die gesammelten Buchungsbelege und zieht alle Kanten.
+func (g *graph) finish(c *txn.Ctx) error {
+	if len(g.gl) > 0 {
+		if err := g.postings(c, `d.id = ANY($2)`, g.gl); err != nil {
+			return err
+		}
+	}
+	for _, l := range g.links {
+		g.edge(l.from, l.to)
+	}
+	return nil
+}
+
+// salesChain zeigt den ursprünglichen Auftrag samt allen Retouren und Gutschriften zu seinen Fakturen.
+func (g *graph) salesChain(c *txn.Ctx, order uuid.UUID) error {
+	var root uuid.UUID
+	if err := c.Tx.QueryRow(c, `SELECT coalesce(v.sales_order_id, o.id) FROM sales_order o
+		LEFT JOIN invoice v ON v.tenant_id = o.tenant_id AND v.id = o.base_invoice_id
+		WHERE o.tenant_id = $1 AND o.id = $2`, c.TenantID, order).Scan(&root); err != nil {
+		return err
+	}
+	if err := g.chain(c, sales, root); err != nil {
+		return err
+	}
+	rows, err := c.Tx.Query(c, `SELECT r.base_invoice_id, r.id FROM sales_order r JOIN invoice v ON v.tenant_id = r.tenant_id AND v.id = r.base_invoice_id
+		WHERE r.tenant_id = $1 AND v.sales_order_id = $2 ORDER BY r.created_at, r.number`, c.TenantID, root)
+	if err != nil {
+		return err
+	}
+	returns, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (l link, err error) { err = r.Scan(&l.from, &l.to); return })
+	if err != nil {
+		return err
+	}
+	for _, l := range returns {
+		if err := g.chain(c, sales, l.to); err != nil {
+			return err
+		}
+	}
+	g.links = append(g.links, returns...)
+	return nil
+}
+
+// production zeigt den Fertigungsauftrag mit Entnahmen und Zugängen je Rückmeldung.
+func (g *graph) production(c *txn.Ctx, order uuid.UUID) error {
+	n := node{ref: Ref{Kind: ProductionOrder}}
+	var status string
+	if err := c.Tx.QueryRow(c, `SELECT o.number, m.number || ' ' || m.description, o.start_date, o.status FROM production_order o
+		JOIN material m ON m.tenant_id = o.tenant_id AND m.id = o.material_id WHERE o.tenant_id = $1 AND o.id = $2`, c.TenantID, order).
+		Scan(&n.ref.Number, &n.title, &n.date, &status); err != nil {
+		return err
+	}
+	n.status, n.tone = ProductionState(status)
+	g.add(order, n)
+	if err := g.movements(c, `m.production_order_id = $2`, order, n.title); err != nil {
+		return err
+	}
+	rows, err := c.Tx.Query(c, `SELECT coalesce(issue_id, order_id), receipt_id, order_id FROM production_confirmation WHERE tenant_id = $1 AND order_id = $2
+		ORDER BY created_at`, c.TenantID, order)
+	if err != nil {
+		return err
+	}
+	var from, receipt, root uuid.UUID
+	_, err = pgx.ForEachRow(rows, []any{&from, &receipt, &root}, func() error {
+		g.links = append(g.links, link{from, receipt})
+		if from != root {
+			g.links = append(g.links, link{root, from})
+		}
+		return nil
+	})
+	return err
+}
+
+// ProductionState liefert Statustext und Ton eines Fertigungsauftrags.
+func ProductionState(status string) (text, tone string) {
+	switch status {
+	case "CANCELLED":
+		return txn.T("Storniert"), "E"
+	case "CLOSED":
+		return txn.T("Abgeschlossen"), "S"
+	}
+	return txn.T("Offen"), "W"
+}
+
+// movements lädt Bewegungen ohne Bestellung und Kundenauftrag; title ist die Vorgabe ohne Referenz.
+func (g *graph) movements(c *txn.Ctx, where string, arg any, title string) error {
+	rows, err := c.Tx.Query(c, `SELECT m.id, m.kind, m.number, m.reference, m.posting_date, m.currency, m.reversal_of, m.gl_document_id,
+			(SELECT (coalesce(sum(value), 0)*100)::bigint FROM goods_movement_item WHERE tenant_id = m.tenant_id AND movement_id = m.id),
+			EXISTS (SELECT 1 FROM goods_movement r WHERE r.tenant_id = m.tenant_id AND r.reversal_of = m.id)
+		FROM goods_movement m WHERE m.tenant_id = $1 AND (`+where+`) ORDER BY m.seq`, c.TenantID, arg)
+	if err != nil {
+		return err
+	}
+	var id uuid.UUID
+	var of, gl *uuid.UUID
+	var kind string
+	var reversed bool
+	var n node
+	_, err = pgx.ForEachRow(rows, []any{&id, &kind, &n.ref.Number, &n.title, &n.date, &n.currency, &of, &gl, &n.amount, &reversed}, func() error {
+		d := n
+		d.ref.Kind = movements[kind]
+		if d.title == "" {
+			d.title = title
+		}
+		d.status, d.tone = State(of != nil, reversed)
+		g.add(id, d)
+		if of != nil {
+			g.links = append(g.links, link{*of, id})
+		}
+		if gl != nil {
+			g.gl = append(g.gl, *gl)
+			g.links = append(g.links, link{id, *gl})
+		}
+		return nil
+	})
+	return err
 }
 
 var (
-	logisticsText = regexp.MustCompile(`^(Wareneingang|Eingangsrechnung|Warenausgang|Faktura) ([0-9]+) zu (Bestellung|Kundenauftrag) (\S+)( \(.*\))?$`)
+	logisticsText = regexp.MustCompile(`^(Wareneingang|Eingangsrechnung|Warenausgang|Faktura|Retoureneingang|Rechnungskorrektur|Komponentenentnahme|Fertigungszugang) ([0-9]+) zu (Bestellung|Kundenauftrag|Retoure|Gutschriftsanforderung|Fertigungsauftrag) (\S+)( \(.*\))?$`)
 	priceDiffText = regexp.MustCompile(`^Preisdifferenz aus Storno (\S+)$`)
-	paymentText   = regexp.MustCompile(`^(Zahlungseingang von Kunde|Zahlungsausgang an Lieferant|Anzahlung von Kunde|Anzahlung an Lieferant|Verrechnung Kunde|Verrechnung Lieferant|Verrechnung Anzahlung) (\S+)$`)
-	clearingText  = regexp.MustCompile(`^(Ausgleich|Skonto) (Faktura|Eingangsrechnung) ([0-9]+)( \(.*\))?$`)
+	paymentText   = regexp.MustCompile(`^(Zahlungseingang von Kunde|Zahlungsausgang an Lieferant|Anzahlung von Kunde|Anzahlung an Lieferant|Verrechnung Kunde|Verrechnung Lieferant|Verrechnung Anzahlung|Erstattung an Kunde) (\S+)$`)
+	clearingText  = regexp.MustCompile(`^(Ausgleich|Skonto) (Faktura|Eingangsrechnung|Rechnungskorrektur) ([0-9]+)( \(.*\))?$`)
 	closingText   = regexp.MustCompile(`^Jahresabschluss ([0-9]{4})$`)
+	openingText   = regexp.MustCompile(`^Anfangsbestand ([0-9]+)$`)
 	reversalText  = regexp.MustCompile(`^Storno zu Beleg ([0-9]+/[0-9]{4})$`)
 )
 
@@ -347,6 +524,9 @@ func HeaderText(s string) string {
 	}
 	if m := reversalText.FindStringSubmatch(s); m != nil {
 		return txn.T("Storno zu Beleg %s", m[1])
+	}
+	if m := openingText.FindStringSubmatch(s); m != nil {
+		return txn.T("Anfangsbestand %s", m[1])
 	}
 	if m := closingText.FindStringSubmatch(s); m != nil {
 		return txn.T("Jahresabschluss %s", m[1])
@@ -386,6 +566,9 @@ func (g *graph) postings(c *txn.Ctx, where string, arg any) error {
 		if err := rows.Scan(&id, &n.ref.Number, &n.title, &n.date, &n.currency, &of, &reversed, &n.amount); err != nil {
 			return err
 		}
+		if _, dup := g.ids[id]; dup {
+			continue
+		}
 		n.title = HeaderText(n.title)
 		n.status, n.tone = State(of != nil, reversed)
 		g.add(id, n)
@@ -414,25 +597,50 @@ func State(isReversal, reversed bool) (status, tone string) {
 	return txn.T("Gebucht"), "S"
 }
 
-// Progress ist der Stand von Lieferung und Rechnung eines Auftrags.
+// Progress ist der Stand von Lieferung und Rechnung eines Auftrags oder einer Position.
+// Eine geschlossene Restmenge zählt als geliefert und muss nicht berechnet werden.
 type Progress struct {
-	Started bool // etwas ist geliefert
-	Moved   bool // alles ist geliefert
-	Billed  bool // alles ist berechnet
+	Started  bool   // etwas ist geliefert
+	Moved    bool   // alles ist geliefert
+	Billed   bool   // alles ist berechnet
+	Invoiced bool   // etwas ist berechnet
+	Type     string // Auftragsart
 }
 
+// ItemProgress ist der Stand einer Position; Mengen ohne Vorzeichen.
+func ItemProgress(orderType string, ordered, moved, billed int64, closed bool) Progress {
+	target := ordered
+	if closed {
+		if target = moved; orderType == TypeCredit {
+			target = billed
+		}
+	}
+	return Progress{Started: moved > 0, Moved: orderType == TypeCredit || closed || moved >= ordered, Billed: billed >= target,
+		Invoiced: billed > 0, Type: orderType}
+}
+
+// Scan liefert die Ziele zu ProgressCols.
+func (p *Progress) Scan() []any { return []any{&p.Started, &p.Moved, &p.Billed, &p.Invoiced, &p.Type} }
+
 // ProgressCols sind die Spalten für Progress, in der Reihenfolge der Felder.
-const ProgressCols = `progress.started, progress.moved, progress.billed`
+const ProgressCols = `progress.started, progress.moved, progress.billed, progress.invoiced, progress.type`
 
 // ProgressJoin ergänzt eine Abfrage auf den Auftrag o um ProgressCols. itemCol
 // verweist in Bewegungs- und Rechnungspositionen auf itemTable; nur feste Werte.
 func ProgressJoin(itemTable, itemCol string) string {
+	kind := purchase.orderType
+	if itemTable == sales.itemTable {
+		kind = sales.orderType
+	}
 	return `
+		CROSS JOIN LATERAL (SELECT ` + kind + ` AS type) progress_type
 		CROSS JOIN LATERAL (SELECT coalesce(bool_or(q.moved > 0), false) AS started,
-				coalesce(bool_and(q.moved >= q.quantity), false) AS moved, coalesce(bool_and(q.billed >= q.quantity), false) AS billed
-			FROM (SELECT i.quantity,
+				coalesce(bool_and(progress_type.type = 'CREDIT' OR q.closed OR q.moved >= q.quantity), false) AS moved,
+				coalesce(bool_and(q.billed >= CASE WHEN NOT q.closed THEN q.quantity WHEN progress_type.type = 'CREDIT' THEN q.billed ELSE q.moved END), false) AS billed,
+				coalesce(bool_or(q.billed > 0), false) AS invoiced, progress_type.type
+			FROM (SELECT i.quantity, i.closed,
 					coalesce((SELECT sum(x.quantity) FROM goods_movement_item x WHERE x.tenant_id = i.tenant_id AND x.` + itemCol + ` = i.id), 0) AS moved,
-					coalesce((SELECT sum(x.quantity) FROM invoice_item x WHERE x.tenant_id = i.tenant_id AND x.` + itemCol + ` = i.id), 0) AS billed
+					abs(coalesce((SELECT sum(x.quantity) FROM invoice_item x WHERE x.tenant_id = i.tenant_id AND x.` + itemCol + ` = i.id), 0)) AS billed
 				FROM ` + itemTable + ` i WHERE i.tenant_id = o.tenant_id AND i.order_id = o.id) q) progress`
 }
 
@@ -443,8 +651,22 @@ func OrderState(status string, p Progress) (text, tone string) {
 		return txn.T("Storniert"), "E"
 	case p.Moved && p.Billed:
 		return txn.T("Abgeschlossen"), "S"
+	case p.Type == TypeCredit && p.Invoiced:
+		return txn.T("Teilweise gutgeschrieben"), "W"
+	case p.Type == TypeCredit:
+		return txn.T("Offen"), "W"
+	case p.Type == TypeReturn && p.Moved && p.Invoiced:
+		return txn.T("Zurückgenommen, teilweise gutgeschrieben"), "W"
+	case p.Type == TypeReturn && p.Moved:
+		return txn.T("Zurückgenommen, Rechnungskorrektur offen"), "W"
+	case p.Type == TypeReturn && p.Started:
+		return txn.T("Teilweise zurückgenommen"), "W"
+	case p.Moved && p.Invoiced:
+		return txn.T("Geliefert, teilweise berechnet"), "W"
 	case p.Moved:
 		return txn.T("Geliefert, Rechnung offen"), "W"
+	case p.Started && p.Invoiced:
+		return txn.T("Teilweise geliefert, teilweise berechnet"), "W"
 	case p.Started:
 		return txn.T("Teilweise geliefert"), "W"
 	}
@@ -458,19 +680,22 @@ func (g *graph) chain(c *txn.Ctx, s side, order uuid.UUID) error {
 	if err := c.Tx.QueryRow(c, `SELECT o.number, p.name, o.order_date, o.status, (o.total*100)::bigint, o.currency, `+ProgressCols+`
 		FROM `+s.table+` o JOIN partner p ON p.tenant_id = o.tenant_id AND p.id = o.`+s.partnerCol+ProgressJoin(s.itemTable, s.itemCol)+`
 		WHERE o.tenant_id = $1 AND o.id = $2`, c.TenantID, order).
-		Scan(&n.ref.Number, &n.title, &n.date, &status, &n.amount, &n.currency, &p.Started, &p.Moved, &p.Billed); err != nil {
+		Scan(append([]any{&n.ref.Number, &n.title, &n.date, &status, &n.amount, &n.currency}, p.Scan()...)...); err != nil {
 		return err
+	}
+	if s.order == SalesOrder {
+		n.ref.Kind = OrderKind(p.Type)
 	}
 	n.status, n.tone = OrderState(status, p)
 	g.add(order, n)
 
 	rows, err := c.Tx.Query(c, `
-		SELECT m.seq, true, m.id, m.number, m.reference, m.posting_date, m.currency, m.reversal_of, m.gl_document_id,
+		SELECT m.seq, m.kind, m.id, m.number, m.reference, m.posting_date, m.currency, m.reversal_of, m.gl_document_id,
 			(SELECT (sum(value)*100)::bigint FROM goods_movement_item WHERE tenant_id = m.tenant_id AND movement_id = m.id),
 			EXISTS (SELECT 1 FROM goods_movement r WHERE r.tenant_id = m.tenant_id AND r.reversal_of = m.id)
 		FROM goods_movement m WHERE m.tenant_id = $1 AND m.`+s.orderCol+` = $2
 		UNION ALL
-		SELECT v.seq, false, v.id, v.number, v.reference, v.posting_date, v.currency, v.reversal_of, v.gl_document_id,
+		SELECT v.seq, CASE WHEN v.credit_note THEN 'CREDIT' ELSE '' END, v.id, v.number, v.reference, v.posting_date, v.currency, v.reversal_of, v.gl_document_id,
 			(v.gross*100)::bigint, v.cancelled
 		FROM invoice v WHERE v.tenant_id = $1 AND v.`+s.orderCol+` = $2
 		ORDER BY 1`, c.TenantID, order)
@@ -478,19 +703,22 @@ func (g *graph) chain(c *txn.Ctx, s side, order uuid.UUID) error {
 		return err
 	}
 	defer rows.Close()
-	var links []link
-	glIDs := []uuid.UUID{}
+	links, glIDs := g.links, g.gl
 	for rows.Next() {
 		var seq int64
-		var movement, reversed bool
+		var kind string
+		var reversed bool
 		var id uuid.UUID
 		var of, gl *uuid.UUID
 		d := node{ref: Ref{Kind: s.invoice}}
-		if err := rows.Scan(&seq, &movement, &id, &d.ref.Number, &d.title, &d.date, &d.currency, &of, &gl, &d.amount, &reversed); err != nil {
+		if err := rows.Scan(&seq, &kind, &id, &d.ref.Number, &d.title, &d.date, &d.currency, &of, &gl, &d.amount, &reversed); err != nil {
 			return err
 		}
+		movement := movements[kind] != ""
 		if movement {
-			d.ref.Kind = s.movement
+			d.ref.Kind = movements[kind]
+		} else if kind != "" {
+			d.ref.Kind = CreditNote
 		}
 		if d.title == "" {
 			d.title = n.title
@@ -500,7 +728,7 @@ func (g *graph) chain(c *txn.Ctx, s side, order uuid.UUID) error {
 		switch {
 		case of != nil:
 			links = append(links, link{*of, id})
-		case movement:
+		case movement || p.Type == TypeCredit:
 			links = append(links, link{order, id})
 		}
 		if gl != nil {
@@ -558,11 +786,6 @@ func (g *graph) chain(c *txn.Ctx, s side, order uuid.UUID) error {
 	}); err != nil {
 		return err
 	}
-	if err := g.postings(c, `d.id = ANY($2)`, glIDs); err != nil {
-		return err
-	}
-	for _, l := range links {
-		g.edge(l.from, l.to)
-	}
+	g.links, g.gl = links, glIDs
 	return nil
 }

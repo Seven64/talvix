@@ -113,6 +113,14 @@ func (s *stockRow) undoReceipt(quantity, value int64) (int64, error) {
 	return value, nil
 }
 
+// undo ist undoReceipt mit Prüfung der Bewertungswährung.
+func (s *stockRow) undo(quantity, value int64, currency string) (int64, error) {
+	if s.Quantity > 0 && s.Currency != currency {
+		return 0, txn.Errorf("Material %s wird inzwischen in %s bewertet; der Beleg ist in %s", s.Material, s.Currency, currency)
+	}
+	return s.undoReceipt(quantity, value)
+}
+
 func saveStock(c *txn.Ctx, stocks map[uuid.UUID]*stockRow) error {
 	b := &pgx.Batch{}
 	for _, s := range stocks {

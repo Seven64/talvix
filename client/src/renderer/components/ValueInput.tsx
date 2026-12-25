@@ -7,6 +7,7 @@ import { matches } from '../shortcuts'
 import { asText, displayText, isNumeric } from './format'
 import { DateInput } from './DateInput'
 import { NumberInput } from './NumberInput'
+import { FileInput } from './FileInput'
 
 interface ValueInputProps extends React.AriaAttributes {
   id: string
@@ -58,6 +59,10 @@ export const ValueInput: React.FC<ValueInputProps> = ({
         {options.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
       </select>
     )
+  }
+
+  if (type === 'FILE') {
+    return <FileInput {...rest} value={text} busy={busy} readOnly={readOnly} aria-required={required || undefined} onChange={onChange} />
   }
 
   const field = { ...common, readOnly: readOnly || busy, maxLength: length || undefined }

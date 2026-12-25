@@ -1,6 +1,6 @@
 # Installationshandbuch
 
-**Stand:** 2026-12-25, Version 0.4.1. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
+**Stand:** 2026-12-25, Version 0.5.0. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
 Betrieb und Fehlersuche: [RUNBOOK.md](RUNBOOK.md) · [Bekannte Grenzen](#bekannte-grenzen)
 
 TALVIX besteht aus zwei Teilen:
@@ -22,7 +22,7 @@ TALVIX besteht aus zwei Teilen:
 | Für | Nötig |
 |---|---|
 | Weg A | Docker mit Compose V2. Windows und macOS: [Docker Desktop](https://docs.docker.com/desktop/). Linux: [Docker Engine](https://docs.docker.com/engine/install/) mit Compose-Plugin und `curl` oder `wget` |
-| Weg B | [Go](https://go.dev/dl/) 1.26 oder neuer, PostgreSQL (die Docker-Installation nutzt Version 16) |
+| Weg B | [Go](https://go.dev/dl/) 1.26 oder neuer, PostgreSQL 15 oder neuer (die Docker-Installation nutzt Version 16) |
 | Desktop-App | Windows 64 Bit |
 | Alle | Projektordner auf dem Server, Internetzugang beim Bauen, für Weg A etwa 20 GB Speicherplatz (Empfehlung) |
 
@@ -81,7 +81,7 @@ Eigene Compose-Befehle immer mit der Konfiguration aufrufen, zum Beispiel
 
 Einstellungen in `server/.env` wirken nur, wenn `docker-compose.yml` sie an den Server weitergibt. Das gilt zum
 Beispiel für `TALVIX_SESSION_TTL`, `TALVIX_PASSWORD_MIN_LENGTH`, `TALVIX_FAMILIAR_CODES` und `TALVIX_UI_SCRIPTING`, nicht aber für OIDC,
-LDAP, `TALVIX_IMPORT_DIR` und `TALVIX_CONN_*`. Nach einer Änderung das Installationsskript erneut ausführen.
+LDAP, `TALVIX_IMPORT_DIR`, `TALVIX_CONN_*`, `TALVIX_ELSTER_*`, `TALVIX_ERIC_*` und `TALVIX_GDPDU_DTD`. Nach einer Änderung das Installationsskript erneut ausführen.
 
 ### Zugriff im eigenen Netz
 
@@ -162,9 +162,26 @@ einschalten. Ein Skript hat dieselben Rechte wie der Benutzer, die Benutzerpfleg
 stehen im Audit-Log (`script_start`, `script_end`) mit Name, Schrittzahl und Ergebnis. Lassen Sie den Schalter aus, wenn niemand
 die Funktion braucht.
 
+### ELSTER und Prüferexport einrichten
+
+Beides ist freiwillig. Ohne Einrichtung prüft `FOTV` nur den Aufbau und sendet nichts, und dem Prüferexport fehlt die DTD.
+
+| Variable | Zweck |
+|---|---|
+| `TALVIX_ELSTER_PROVIDER` | `mock` (Vorgabe, sendet nichts) oder `eric` |
+| `TALVIX_ERIC_BRIDGE`, `TALVIX_ERIC_HOME` | eigenes Hilfsprogramm und Ordner von ERiC |
+| `TALVIX_ELSTER_CERT`, `TALVIX_ELSTER_PIN` | Zertifikat und PIN; gelten für **alle** Mandanten des Servers |
+| `TALVIX_ELSTER_HERSTELLER_ID` | Hersteller-ID, fünf Ziffern |
+| `TALVIX_ELSTER_TEST` | nur der Wert `false` gibt echt ab |
+| `TALVIX_GDPDU_DTD` | Pfad zu `gdpdu-01-09-2004.dtd`, höchstens 1 MB |
+
+Mit Docker reicht `docker-compose.yml` diese Variablen **nicht** an den Server weiter, und das Image enthält weder ERiC noch ein
+Hilfsprogramm. Wer sie braucht, nimmt Weg B oder ergänzt Compose-Datei, Laufwerke und Image selbst. TALVIX liefert ERiC nicht mit, und die
+Anbindung ist nie mit dem echten ERiC gelaufen: [DACH-FINANZEN.md](DACH-FINANZEN.md#eric).
+
 ## Weg B: Server ohne Docker
 
-1. PostgreSQL installieren. Als Verwalter (`psql -U postgres`) Rolle und Datenbank anlegen, das Passwort selbst wählen
+1. PostgreSQL ab Version 15 installieren. Als Verwalter (`psql -U postgres`) Rolle und Datenbank anlegen, das Passwort selbst wählen
    und nur Buchstaben und Ziffern verwenden:
 
    ```sql
@@ -218,9 +235,10 @@ Ergebnis in `client\dist\electron`: `TALVIX-Setup-<Version>.exe` (für einzelne 
 ### Installieren
 
 1. `TALVIX-Setup-<Version>.exe` doppelt anklicken.
-2. Die Datei ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“ (SmartScreen), auf
-   „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. Nur tun, wenn die Datei aus dem eigenen Build stammt.
-   Die Prüfsumme lässt sich vergleichen: `Get-FileHash TALVIX-Setup-<Version>.exe`.
+2. Solange keine Signatur eingerichtet ist, sind die Pakete unsigniert; der Release-Text sagt, was gilt. Zeigt Windows „Der Computer wurde
+   durch Windows geschützt“ (SmartScreen), zuerst die Prüfsumme mit `SHA256SUMS` aus dem
+   [Release](https://github.com/Seven64/talvix/releases) vergleichen: `Get-FileHash TALVIX-Setup-<Version>.exe`. Nur wenn sie
+   übereinstimmt, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken. Mehr dazu: [CODE-SIGNING.md](CODE-SIGNING.md#prüfen).
 3. Wählen, ob die App nur für den eigenen oder für alle Benutzer installiert wird. Für alle Benutzer verlangt Windows
    Administratorrechte.
 4. Zielordner bestätigen oder ändern, dann installieren.
@@ -231,14 +249,14 @@ beendet das Setup sie nach Rückfrage. Vorher offene Eingaben sichern.
 ### Stille Installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.4.1.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.5.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installiert ohne Fenster, eine laufende App im Zielordner wird ohne Rückfrage beendet.
 - `/currentuser` installiert für den eigenen, `/allusers` für alle Benutzer (als Administrator ausführen).
 - `/D=` legt den Zielordner fest: letzter Schalter, ohne Anführungszeichen. Einen eigenen, leeren Ordner angeben, in dem
   der Benutzer schreiben darf, denn die Deinstallation löscht den ganzen Ordner. Ohne `/D=` gilt der Standardordner.
-- MSI: `msiexec /i TALVIX-0.4.1.msi /qn` als Administrator.
+- MSI: `msiexec /i TALVIX-0.5.0.msi /qn` als Administrator.
 
 Automatisch getestet sind die stille Installation der EXE für den eigenen Benutzer und die der MSI. Die EXE mit `/allusers` ist nicht
 erprobt.
@@ -390,10 +408,43 @@ Im Einzelnen:
 
 1. Backup erstellen (nächster Abschnitt).
 2. Die Dateien im Projektordner durch den neuen Stand ersetzen. `server/.env` behalten.
-3. Weg A: Installationsskript erneut ausführen. Es baut neu, startet neu, passt die Datenbank an und ergänzt Rechte
-   für neue Transaktionen.
+3. Weg A: Installationsskript erneut ausführen. Es baut neu, startet neu und passt die Datenbank an. Danach die
+   [Rechte](#rechte-nach-dem-update) prüfen.
 4. Weg B: den Prozess `talvix-server` beenden, dann `server\scripts\install.ps1 -NoDocker` bzw.
    `bash server/scripts/install.sh --no-docker` erneut ausführen. Wirkung wie bei Weg A.
+
+### Von 0.4.1 auf 0.5.0
+
+Beim ersten Start laufen die Migrationen 00012 bis 00019 von selbst. Zurück geht es danach nur mit dem Backup von vor dem Update:
+[RUNBOOK, Abschnitt 5](RUNBOOK.md#5-rollback). Nötig ist PostgreSQL 15 oder neuer; die Docker-Installation erfüllt das. Danach je Mandant:
+
+1. [Rechte ergänzen](#rechte-nach-dem-update).
+2. In `FB50` „Standardkonten ergänzen“ wählen, falls der Knopf erscheint. Es fehlen dann die Konten 1320 (Fertigung) und 3090
+   (Anfangsbestände).
+3. In `OBY6` das Firmenprofil pflegen, in `BP` Anschrift und Steuerangaben der Partner. Sonst fehlen sie auf den Rechnungen.
+4. Für DATEV: `FTXP` prüfen, in `ZDATEV` Einstellungen, Kontenzuordnung und „Personenkonten vergeben“. Vorhandene Partner haben noch keins.
+5. Die Desktop-App auf 0.5.0 bringen. Ältere Versionen kennen die Felder für Dateien nicht.
+
+### Rechte nach dem Update
+
+Das Installationsskript ruft `bootstrap` auf, `update.*` nicht. `bootstrap` wirkt nur im Mandanten aus `TALVIX_BOOTSTRAP_TENANT`
+(Vorgabe `DEMO`): Es gibt der Rolle `FULL_ACCESS` alle Rechte und legt fehlende Vorlagenrollen an, in 0.5.0 `PRODUCTION`. **Vorhandene Rollen
+ändert es nie**, auch keine mitgelieferten. Von Hand unter „Verwaltung → Rollen“:
+
+- **Im Bootstrap-Mandanten:** den vorhandenen Vorlagenrollen die neuen Transaktionen geben.
+- **In jedem anderen Mandanten:** dasselbe, dazu der eigenen Verwalterrolle die neuen Transaktionen geben und bei Bedarf die Rolle
+  `PRODUCTION` anlegen.
+
+| Rolle | Neu in 0.5.0 |
+|---|---|
+| `PURCHASING` | `ME11`, `ME13` |
+| `SALES` | `VK11`, `VK13` |
+| `WAREHOUSE` | `ZRET` |
+| `ACCOUNTING_LEAD` | `OBY6`, `FTXP`, `ZDATEV`, `ZGOBD`, `FOTV`, `ZIMPORT` |
+| `DISPLAY` | `ME13`, `VK13`, `CS03`, `CO03` |
+| `PRODUCTION` (neue Rolle) | `CS01`, `CS02`, `CS03`, `CO01`, `CO02`, `CO03`, `CO11N`, `MM03`, `MMBE`, `MB51` |
+
+Je Code: Rolle wählen, Objekttyp `transaction`, Objektname der Code, Aktivität `execute`, „Geben“. Danach die Rolle in `SU01` zuordnen.
 
 ### Desktop-App
 
@@ -402,7 +453,7 @@ eingerichtet. Offene Eingaben vorher sichern: `/S` beendet eine laufende App ohn
 aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest):
 
 ```powershell
-$v = '0.4.1'
+$v = '0.5.0'
 $setup = "$env:TEMP\TALVIX-Setup-$v.exe"
 Invoke-WebRequest "https://github.com/Seven64/talvix/releases/download/v$v/TALVIX-Setup-$v.exe" -OutFile $setup -UseBasicParsing
 Start-Process $setup -Wait -ArgumentList '/S /currentuser'
@@ -420,13 +471,18 @@ Wurde die App für alle Benutzer oder in einen eigenen Ordner installiert, diese
 | Backup | `server\scripts\backup.ps1` | `bash server/scripts/backup.sh` |
 | Wiederherstellen | `server\scripts\restore.ps1 server\backups\talvix-….dump` | `bash server/scripts/restore.sh server/backups/talvix-….dump` |
 
-- Das Backup landet in `server/backups/`. Es enthält Passwort-Hashes, also geschützt aufbewahren, am besten auf einem anderen
+- Für regelmäßige Sicherungen gibt es den Serverbefehl `backup`, der ohne `pg_dump` auskommt, sich prüfen lässt und alte Dateien
+  aufräumt: [BACKUP.md](BACKUP.md). Die Formate `.dump` und `.tvxbak` sind nicht austauschbar.
+- Das Backup landet in `server/backups/`. Es ist unverschlüsselt und enthält Passwort-Hashes, also geschützt aufbewahren, am besten auf einem anderen
   Rechner. `server/.env` ist nicht enthalten: [getrennt sichern](#serverenv-sichern).
 - Bei Docker müssen die Container laufen.
 - Weg B: In `server/.env` zusätzlich `TALVIX_DB_ADMIN_DSN` mit einer Rolle setzen, die alle Mandanten lesen darf, zum
   Beispiel `postgres`.
 - Die Wiederherstellung überschreibt die Datenbank nach Rückfrage. Bei Docker stoppt und startet das Skript den Server
   selbst, bei Weg B vorher selbst stoppen. Scheitert sie, bleibt die Datenbank unverändert.
+- Ein Backup einer **älteren** Version lässt sich nicht über eine schon aktualisierte Datenbank einspielen, sondern nur in eine leere:
+  [RUNBOOK, Abschnitt 5](RUNBOOK.md#5-rollback).
+- Danach gelten Sitzungen und API-Schlüssel wieder, die erst nach dem Backup beendet oder widerrufen wurden: erneut widerrufen.
 
 ### server/.env sichern
 
@@ -563,7 +619,9 @@ Dafür gibt es jetzt `--lan`.
 | Windows-Dienst | startet voraussichtlich nicht, siehe [RUNBOOK, Abschnitt 7](RUNBOOK.md#7-windows-dienst) |
 | Setup-EXE | stille Installation, Start und Deinstallation automatisch geprüft, nicht der Weg durch die Fenster |
 | MSI (installiert für alle Benutzer) | stille Installation, Start und Deinstallation automatisch geprüft; die EXE mit `/allusers` nicht |
-| Signatur, automatische Updates | nicht vorhanden; Windows SmartScreen warnt vor der Setup-Datei |
+| Signatur | vorbereitet, aber ohne Zertifikat: Pakete sind unsigniert, SmartScreen warnt. Der Ablauf ist nicht gegen den echten Dienst gelaufen |
+| Automatische Updates | nicht vorhanden |
+| ELSTER über ERiC | nur mit einem Ersatzprogramm geprüft, nie mit dem echten ERiC |
 | Desktop-App für macOS und Linux | nicht angeboten |
 
 Grenzen im Betrieb, vor allem zu Rechten, Anmeldung und mehreren Instanzen: [RUNBOOK, Abschnitt 9](RUNBOOK.md#9-bekannte-grenzen).

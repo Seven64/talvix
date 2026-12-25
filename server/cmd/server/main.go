@@ -1,4 +1,5 @@
-// TALVIX-Server. Befehle: serve (Default), migrate, healthcheck, bootstrap, audit-verify.
+// TALVIX-Server. Befehle: serve (Default), migrate, healthcheck, bootstrap, audit-verify,
+// backup, backup-verify, restore.
 package main
 
 import (
@@ -15,11 +16,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
-	"github.com/pressly/goose/v3/lock"
 
 	"github.com/talvix/server/internal/api"
+	"github.com/talvix/server/internal/archive"
 	"github.com/talvix/server/internal/audit"
 	"github.com/talvix/server/internal/authn"
 	"github.com/talvix/server/internal/config"
@@ -50,6 +49,12 @@ func run(ctx context.Context) error {
 		return bootstrap(ctx)
 	case "audit-verify":
 		return auditVerify(ctx)
+	case "backup":
+		return backupCmd(ctx, os.Args[2:])
+	case "backup-verify":
+		return backupVerifyCmd(os.Args[2:])
+	case "restore":
+		return restoreCmd(ctx, os.Args[2:])
 	case "serve":
 		return serve(ctx)
 	default:
@@ -67,29 +72,6 @@ func load(ctx context.Context) (config.Config, *db.Pool, error) {
 		return cfg, nil, err
 	}
 	return cfg, pool, nil
-}
-
-// runMigrations führt die goose-Migrationen aus. Eine Advisory-Sperre
-// serialisiert gleichzeitig startende Instanzen (Replicas, serve + bootstrap).
-func runMigrations(ctx context.Context, cfg config.Config, pool *db.Pool) error {
-	connCfg := pool.Config().ConnConfig.Copy()
-	connCfg.RuntimeParams["statement_timeout"] = "0" // Schemaänderungen dürfen dauern
-	sqlDB := stdlib.OpenDB(*connCfg)
-	defer sqlDB.Close()
-	locker, err := lock.NewPostgresSessionLocker()
-	if err != nil {
-		return err
-	}
-	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS(cfg.MigrationsDir),
-		goose.WithSessionLocker(locker))
-	if err != nil {
-		return err
-	}
-	results, err := provider.Up(ctx)
-	for _, r := range results {
-		log.Printf("migration: %s", r)
-	}
-	return err
 }
 
 // checkRLS warnt (oder verweigert bei TALVIX_REQUIRE_RLS den Start), wenn die
@@ -117,7 +99,7 @@ func migrateCmd(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
-	return runMigrations(ctx, cfg, pool)
+	return db.Migrate(ctx, pool, cfg.MigrationsDir, 0)
 }
 
 func serve(ctx context.Context) error {
@@ -127,7 +109,7 @@ func serve(ctx context.Context) error {
 	}
 	defer pool.Close()
 
-	if err := runMigrations(ctx, cfg, pool); err != nil {
+	if err := db.Migrate(ctx, pool, cfg.MigrationsDir, 0); err != nil {
 		return fmt.Errorf("migration: %w", err)
 	}
 	if err := checkRLS(ctx, cfg, pool); err != nil {
@@ -201,9 +183,13 @@ func auditVerify(ctx context.Context) error {
 	broken := 0
 	for _, id := range tenants {
 		var res audit.VerifyResult
+		var files archive.Result
 		if err := pool.WithTenant(ctx, id, func(tx pgx.Tx) error {
 			var err error
-			res, err = audit.Verify(ctx, tx, id)
+			if res, err = audit.Verify(ctx, tx, id); err != nil {
+				return err
+			}
+			files, err = archive.Verify(ctx, tx, id)
 			return err
 		}); err != nil {
 			return fmt.Errorf("mandant %s: %w", id, err)
@@ -211,12 +197,20 @@ func auditVerify(ctx context.Context) error {
 		if res.BrokenID != 0 {
 			broken++
 			log.Printf("mandant %s: FEHLER bei Eintrag %d: %s", id, res.BrokenID, res.Reason)
+		}
+		for _, p := range files.Problems {
+			log.Printf("mandant %s: FEHLER bei Anlage %s: %s", id, p.Attachment, p.Reason)
+		}
+		if res.BrokenID == 0 && len(files.Problems) > 0 {
+			broken++
+		}
+		if res.BrokenID != 0 || len(files.Problems) > 0 {
 			continue
 		}
-		log.Printf("mandant %s: ok, %d Einträge (%d Altbestand, nur Verkettung geprüft)", id, res.Checked, res.Legacy)
+		log.Printf("mandant %s: ok, %d Einträge (%d Altbestand, nur Verkettung geprüft), %d Anlagen", id, res.Checked, res.Legacy, files.Checked)
 	}
 	if broken > 0 {
-		return fmt.Errorf("audit-kette bei %d Mandant(en) unterbrochen", broken)
+		return fmt.Errorf("audit-kette oder Belegablage bei %d Mandant(en) fehlerhaft", broken)
 	}
 	return nil
 }
@@ -259,7 +253,7 @@ func bootstrap(ctx context.Context) error {
 	}
 	defer pool.Close()
 
-	if err := runMigrations(ctx, cfg, pool); err != nil {
+	if err := db.Migrate(ctx, pool, cfg.MigrationsDir, 0); err != nil {
 		return fmt.Errorf("migration: %w", err)
 	}
 

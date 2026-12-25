@@ -1,6 +1,6 @@
 # Benutzerhandbuch TALVIX ERP
 
-**Stand:** 2026-12-25, Version 0.4.1. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
+**Stand:** 2026-12-25, Version 0.5.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
 
 **Wichtig:** TALVIX ist keine geprüfte Buchhaltung. Was fehlt, steht unter [Grenzen](#10-grenzen).
 
@@ -99,7 +99,7 @@ Die Liste liegt nur auf Ihrem Rechner. Wechseln Sie das System während einer Si
 | Fußleiste der Maske | Funktionen der Maske, etwa „Buchen“ |
 | Statuszeile | links die letzte Meldung, rechts Mandant, Benutzer, System und Maske |
 
-„Drucken“ in der Symbolleiste druckt die ganze Maske. Ein eigenes Belegformular gibt es nicht.
+„Drucken“ in der Symbolleiste druckt die ganze Maske. Ein Rechnungsformular als PDF erzeugt nur `VF01`.
 
 **Favoriten:** Fahren Sie im Baum über eine Transaktion und klicken Sie auf den Stern, um sie aufzunehmen oder zu entfernen. Mit der
 Tastatur erreicht `Pfeil rechts` den Stern. Die Favoriten gelten je Benutzer und Mandant und liegen nur auf diesem Rechner.
@@ -261,6 +261,7 @@ melden Sie sich ab.
 ## 7. Transaktionen
 
 Für jede Transaktion brauchen Sie ein eigenes Recht. Alle Felder, Regeln und Meldungen stehen in den verlinkten Anleitungen.
+Alle Codes auf einen Blick: [TRANSACTIONS.md](TRANSACTIONS.md).
 
 ### Material: `MM01`, `MM02`, `MM03`
 
@@ -273,14 +274,23 @@ Für jede Transaktion brauchen Sie ein eigenes Recht. Alle Felder, Regeln und Me
 | Wichtiges Feld | Hinweis |
 |---|---|
 | Materialart | „Dienstleistung“ hat keinen Bestand |
-| Basismengeneinheit | nach der ersten Warenbewegung fest |
-| Preis | Vorschlag für Bestellungen **und** Kundenaufträge; einen eigenen Verkaufspreis gibt es nicht |
+| Basismengeneinheit | nach der ersten Warenbewegung fest, ebenso solange Stückliste, Fertigungsauftrag oder Preisliste sie benutzen |
+| Preis | Vorschlag für Bestellungen **und** Kundenaufträge, solange keine [Preisliste](#preise-und-rabatte-me11-vk11) passt |
 
 | Meldung | Abhilfe |
 |---|---|
 | Material … ist bereits vorhanden | andere Nummer wählen |
 | Material … ist nicht vorhanden | Nummer prüfen oder suchen |
 | Material … hat Warenbewegungen: Basismengeneinheit … nicht mehr änderbar | neues Material anlegen |
+
+### Preise und Rabatte: `ME11`, `VK11`
+
+**Zweck:** Preise je Material hinterlegen, allgemein oder für einen Partner, mit Zeitraum und Mengenstaffel. `ME11` gilt für den Einkauf,
+`VK11` für den Verkauf, `ME13` und `VK13` zeigen an. Details:
+[LOGISTIK-ERWEITERT.md](LOGISTIK-ERWEITERT.md#preisfindung-und-rabatte).
+
+Belege suchen zuerst den Partnerpreis, dann die allgemeine Liste, dann den Materialpreis. „Preisherkunft“ zeigt, was gilt. Rabatte tragen Sie je
+Position oder im Kopf ein, in Prozent und als Betrag.
 
 ### Bestellung: `ME21N`, `ME22N`, `ME23N`
 
@@ -297,7 +307,7 @@ Für jede Transaktion brauchen Sie ein eigenes Recht. Alle Felder, Regeln und Me
 | Wichtiges Feld | Hinweis |
 |---|---|
 | Währung | kommt vom Lieferanten; Preise werden nicht umgerechnet |
-| Preis | wird aus dem Material ergänzt, solange das Feld leer ist |
+| Preis | kommt aus Preisliste oder Material; ein selbst eingetragener Preis bleibt stehen |
 | Lieferdatum | leer bedeutet Belegdatum |
 
 | Meldung | Abhilfe |
@@ -311,14 +321,25 @@ Für jede Transaktion brauchen Sie ein eigenes Recht. Alle Felder, Regeln und Me
 **Zweck:** festhalten, was ein Kunde bestellt hat. Details: [kundenauftrag.md](transactions/kundenauftrag.md).
 
 Bedienung, Felder und Meldungen entsprechen der Bestellung, mit Kunde statt Lieferant. Zusätzlich gibt es die Kundenreferenz.
-Prüfen Sie den Preis: Vorgeschlagen wird der Preis aus dem Materialstamm.
+Auch hier kommt der Preis aus Preisliste oder Material.
+
+### Retoure und Gutschrift
+
+**Zweck:** Ware zurücknehmen oder einen Preisnachlass geben. Details:
+[LOGISTIK-ERWEITERT.md](LOGISTIK-ERWEITERT.md#retouren-und-gutschriften).
+
+1. In `VA01` die Auftragsart „Retoure“ oder „Gutschriftsanforderung“ wählen und die Faktura angeben.
+2. Bei einer Retoure den Eingang der Ware in `ZRET` buchen. Eine Gutschrift bewegt keine Ware.
+3. In `VF01` die Rechnungskorrektur buchen. `F-28` verrechnet oder erstattet sie.
+
+Für Lieferanten gibt es das noch nicht.
 
 ### Wareneingang: `MIGO`
 
 **Zweck:** gelieferte Ware zur Bestellung annehmen. Details: [logistik.md](transactions/logistik.md).
 
 1. Bestellung unter „Offen“ doppelt anklicken oder die Nummer eintragen und `Enter`.
-2. Menge prüfen. Teilmengen sind erlaubt; leer oder 0 lässt die Position aus.
+2. Menge prüfen. Teilmengen sind erlaubt; leer oder 0 lässt die Position aus. „Endlieferung“ schließt den Rest der Position.
 3. „Buchen“. Der Beleg nennt auch den Buchungsbeleg.
 
 | Meldung | Abhilfe |
@@ -332,6 +353,7 @@ Prüfen Sie den Preis: Vorgeschlagen wird der Preis aus dem Materialstamm.
 **Zweck:** Rechnung des Lieferanten zur gelieferten Ware buchen. Details: [logistik.md](transactions/logistik.md).
 
 1. Bestellung unter „Offen“ öffnen. Berechnen lässt sich nur, was geliefert ist.
+   Liegt eine XRechnung oder ein ZUGFeRD-PDF vor, stattdessen „E-Rechnung einlesen“ wählen: TALVIX füllt die Maske und nennt Abweichungen.
 2. Rechnungsnummer des Lieferanten eintragen, Netto und Steuer je Position prüfen, `Enter` rechnet.
 3. „Buchen“.
 
@@ -362,8 +384,10 @@ Auftrag unter „Offen“ öffnen, Menge und „Freier Bestand“ vergleichen, �
 
 **Zweck:** gelieferte Ware dem Kunden berechnen. Details: [logistik.md](transactions/logistik.md).
 
-Auftrag unter „Offen“ öffnen, Menge und Steuer prüfen, `Enter` rechnet, „Buchen“. Die Faktura ist eine Buchung; ein
-Rechnungsformular für den Kunden erzeugt TALVIX nicht.
+Auftrag unter „Offen“ öffnen, Menge und Steuer prüfen, `Enter` rechnet, „Buchen“. Dabei entsteht die Rechnung als PDF. Das Feld
+„Rechnungsformat“ ergänzt eine XRechnung oder macht das PDF zu ZUGFeRD. Fehlen Angaben zu Firma oder Kunde, wird trotzdem gebucht und die
+Meldung nennt sie; danach im Beleg „Rechnung erstellen“ wählen. Verschicken müssen Sie die Datei selbst.
+Details: [DACH-FINANZEN.md](DACH-FINANZEN.md#ausgangsrechnung-vf01).
 
 „Es gibt keine gelieferte Menge, die noch zu berechnen ist“ heißt: zuerst den Warenausgang buchen, oder alles ist schon berechnet.
 
@@ -404,6 +428,18 @@ Ohne Eingabe erscheinen alle Materialien außer Dienstleistungen. Zum Eingrenzen
 Doppelklick öffnet den Beleg zum Lesen. Wie Sie nach Material oder Vorgang gruppieren, steht unter
 [Listen und Tabellen](#listen-und-tabellen). „Keine Bewegungen in dieser Auswahl“: Zeitraum oder Material ändern.
 
+### Stückliste und Fertigung: `CS01`, `CO01`, `CO11N`
+
+**Zweck:** eigene Erzeugnisse aus Komponenten herstellen. Details:
+[LOGISTIK-ERWEITERT.md](LOGISTIK-ERWEITERT.md#stücklisten-und-fertigung).
+
+1. In `CS01` je Erzeugnis die Komponenten mit Menge und Ausschuss erfassen.
+2. In `CO01` einen Fertigungsauftrag mit Menge anlegen. Fehlende Komponenten sind eine Warnung.
+3. In `CO11N` die fertige Menge rückmelden, auch in Teilen. Das bucht Komponenten ab und das Erzeugnis zu.
+
+`CS02` und `CO02` ändern, `CS03` und `CO03` zeigen an. Löhne und Maschinenkosten rechnet TALVIX nicht ein. „Konto 1320 … fehlt“: in `FB50`
+„Standardkonten ergänzen“ wählen.
+
 ### Sachkontenbeleg: `FB50`
 
 **Zweck:** Buchungen ohne Bestellung oder Auftrag, etwa eine Barabhebung. Details: [buchhaltung.md](transactions/buchhaltung.md).
@@ -437,7 +473,7 @@ Belege“ auf „Anzeigen“ zeigt sie. Anfangs- und Endsalden sind in beiden F�
 
 ### Geschäftspartner pflegen: `BP`
 
-**Zweck:** Kunden und Lieferanten ändern oder sperren und Zahlungsbedingungen hinterlegen. Rolle wählen, „Ausführen“,
+**Zweck:** Kunden und Lieferanten ändern oder sperren, Anschrift, Steuerangaben und Zahlungsbedingungen hinterlegen. Rolle wählen, „Ausführen“,
 Doppelklick, ändern, „Sichern“. Zahlungsziel und Skonto gelten für neue Rechnungen, gebuchte bleiben unverändert.
 
 „… wurde inzwischen geändert“: zurückgehen, den Partner neu öffnen und die Änderung wiederholen.
@@ -511,6 +547,26 @@ Details: [buchhaltung.md](transactions/buchhaltung.md#fc10-bilanz-und-guv).
 3. Zahlen prüfen, „Jahr abschließen“.
 
 Ein abgeschlossenes Jahr lässt sich nur mit „Abschluss zurücknehmen“ wieder öffnen, das jüngste zuerst.
+
+### Firma, Steuer und Übergabe: `OBY6`, `FTXP`, `ZDATEV`, `ZGOBD`, `FOTV`
+
+**Zweck:** Angaben für Rechnungen pflegen und Daten an Steuerberatung, Prüfer und Finanzamt übergeben. Einrichtung, Ablauf und Grenzen:
+[DACH-FINANZEN.md](DACH-FINANZEN.md).
+
+| Code | Was Sie tun |
+|---|---|
+| `OBY6` | Firma, Anschrift, Steuernummern und Bankverbindung eintragen. Ohne sie ist keine Rechnung vollständig |
+| `FTXP` | Steuerkennzeichen für DATEV, E-Rechnung und Voranmeldung zuordnen |
+| `ZDATEV` | einmal einrichten und Konten zuordnen, dann je Zeitraum die Dateien für DATEV erzeugen |
+| `ZGOBD` | ZIP mit den Daten eines Zeitraums für eine Prüfung erzeugen |
+| `FOTV` | Umsatzsteuer-Voranmeldung ermitteln. **Ab Werk wird nichts an das Finanzamt gesendet**, der Testbetrieb prüft nur den Aufbau |
+
+**Anlagen:** In `VF01`, `MIRO` und `FBL3N` hängt „Anlage hinzufügen“ Dateien an gebuchte Belege. Entfernen lassen sie sich nicht.
+
+### Datenübernahme: `ZIMPORT`
+
+**Zweck:** Material, Kunden, Lieferanten und Anfangsbestände aus CSV oder Excel (XLSX) übernehmen. Vorlage herunterladen, ausfüllen, Datei
+wählen, „Prüfen (Probelauf)“, dann „Übernehmen“. Enthält die Datei einen Fehler, wird nichts übernommen. Details: [IMPORT.md](IMPORT.md).
 
 ### Benutzer pflegen: `SU01`
 
@@ -670,16 +726,20 @@ die letzten Fehlercodes mit Uhrzeit. Nicht enthalten sind Passwörter, Benutzern
 ## 10. Grenzen
 
 TALVIX bildet die Kette vom Auftrag bis zur bezahlten Rechnung ab und ersetzt **keine geprüfte Buchhaltung**. Eine Aussage zur
-GoBD-Konformität gibt es nicht. Klären Sie den Einsatz mit Ihrer Steuerberatung. Es fehlen:
+GoBD-Konformität gibt es nicht, nur eine [Vorlage zur Verfahrensdokumentation](GOBD-VERFAHRENSDOKUMENTATION.md). Klären Sie den Einsatz mit Ihrer Steuerberatung. Es fehlen:
 
-- Umsatzsteuer auf Anzahlungen, mehrere Skontostufen, Mahngebühren, Verzugszinsen und Zahlungsdateien
+- Umsatzsteuer auf Anzahlungen, Istversteuerung, innergemeinschaftlicher Erwerb und § 13b, mehrere Skontostufen, Mahngebühren, Verzugszinsen und Zahlungsdateien
+- Übermittlung der Voranmeldung ohne eigenes ERiC und Zertifikat; der Vordruck gilt nur für 2026
+- Retouren und Gutschriften von Lieferanten
+- Löhne, Maschinenkosten und Plankosten in der Fertigung
+- Import von offenen Posten, Salden, Stücklisten und Preisen
 - Direkte Anbindung an die Bank; Kontoauszüge werden als CAMT.053 eingefügt
 - Abschreibungen, Rückstellungen und eine Bilanzgliederung nach HGB
 - Freigaben, Inventur, Lagerorte und Chargen
 - Umrechnung von Einheiten und Währungen
-- Rechnungsformular und Versand von Belegen
+- Versand von Rechnungen und Belegen, Formulare für Bestellung und Lieferschein
 - Ändern oder Sperren von Konten nach dem Anlegen
-- Pflege von Steuerkennzeichen und Kontenfindung in der Oberfläche
+- Pflege von Steuersätzen und Kontenfindung in der Oberfläche; `FTXP` ordnet nur vorhandene Kennzeichen zu
 
 Grenzen je Vorgang stehen in den Anleitungen unter [Transaktionen](TRANSACTIONS.md), Grenzen im Betrieb im
 [Runbook](RUNBOOK.md#9-bekannte-grenzen).
@@ -693,6 +753,7 @@ Grenzen je Vorgang stehen in den Anleitungen unter [Transaktionen](TRANSACTIONS.
 | Belegfluss | Kette zusammengehöriger Belege |
 | Buchungsbeleg | Eintrag in der Buchhaltung, Nummer mit Jahr, etwa 14/2026 |
 | Connector | Verbindung zum Einlesen fremder Daten |
+| E-Rechnung | Rechnung als strukturierte Datei: XRechnung (XML) oder ZUGFeRD (PDF mit XML) |
 | Faktura | Rechnung an den Kunden |
 | Gleitender Durchschnitt | Bestandswert geteilt durch Menge; damit werden Abgänge bewertet |
 | Kontenfindung | Zuordnung, welcher Vorgang auf welches Konto bucht |
@@ -700,9 +761,11 @@ Grenzen je Vorgang stehen in den Anleitungen unter [Transaktionen](TRANSACTIONS.
 | Mandant | abgeschlossener Datenbereich, meist ein Unternehmen |
 | Maske | Bildschirmseite einer Transaktion |
 | Modus | eine offene Transaktion mit eigenem Tab |
+| Rechnungskorrektur | Beleg, der eine Faktura ganz oder teilweise mindert |
 | Rolle | Bündel von Rechten, das Benutzern zugeordnet wird |
 | Soll und Haben | die zwei Seiten einer Buchung; ihre Summen müssen gleich sein |
 | Storno | Gegenbeleg, der eine Buchung aufhebt |
+| Stückliste | Komponenten, aus denen ein Erzeugnis besteht |
 | Transaktion | Arbeitsschritt mit eigenem Code |
 | Vorsteuer, Umsatzsteuer | Steuer auf Einkäufe, Steuer auf Verkäufe |
 | WE/RE-Verrechnung | Zwischenkonto zwischen Wareneingang und Rechnung; ausgeglichen, wenn beide gebucht sind |

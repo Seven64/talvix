@@ -136,6 +136,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/auth/verify", RequireAuth(s.pool, s.verify))
 	s.mux.HandleFunc("GET /ws", s.wsServer.HandleWebSocket)
 	s.registerAuthExtra()
+	s.registerFiles()
 	if s.cfg.WebDir != "" {
 		web, err := webHandler(s.cfg.WebDir)
 		if err != nil {

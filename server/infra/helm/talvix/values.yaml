@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   repository: ghcr.io/talvix/server
-  tag: "0.4.1"
+  tag: "0.5.0"
   pullPolicy: IfNotPresent
 
 service:
@@ -52,6 +52,25 @@ securityContext:
   readOnlyRootFilesystem: true
   capabilities:
     drop: ["ALL"]
+
+# Regelmäßiges Backup der Datenbank (docs/BACKUP.md). Ab Werk aus, weil es ein eigenes
+# Secret braucht.
+backup:
+  enabled: false
+  schedule: "15 2 * * *"
+  keep: 14
+  # Secret mit TALVIX_DB_ADMIN_DSN (Rolle mit BYPASSRLS und Leserecht auf alle Tabellen)
+  existingSecret: talvix-backup
+  # Vorhandenes PVC, sonst legt das Chart eines an. Es bleibt nach 'helm uninstall' erhalten.
+  existingClaim: ""
+  storageClassName: ""
+  size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
 
 env:
   TALVIX_LOG_LEVEL: info

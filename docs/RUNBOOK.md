@@ -1,6 +1,6 @@
 # Runbook
 
-**Stand:** 2026-12-25, Version 0.4.1. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
+**Stand:** 2026-12-25, Version 0.5.0. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
 Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb lesen: [Bekannte Grenzen](#9-bekannte-grenzen)
 
 ## 1. Erste Diagnose
@@ -12,7 +12,8 @@ Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb les
 | Metriken | `GET /metrics`; mit `TALVIX_METRICS_TOKEN` nur per `Authorization: Bearer …` |
 | Logs (Docker) | `docker compose -f server/docker-compose.yml logs -f server` |
 | Logs (Installationsskripte) | `server/server-dev.log`, `server/server-dev.err.log` |
-| Audit-Kette unversehrt? | `server audit-verify` → Exit 0; bei Bruch Exit 1 mit Mandant und Eintrags-ID |
+| Audit-Kette und Belegablage unversehrt? | `server audit-verify` → Exit 0. Bei einem Bruch der Kette oder einer Datei, die nicht zu ihrem protokollierten SHA-256 passt, Exit 1 mit Meldung im Log |
+| Backup lesbar? | `server backup-verify DATEI` → Exit 0 |
 | Offene Sperren | `SELECT * FROM lock_object;` (als Verwaltungsrolle, RLS verbirgt sie sonst) |
 | Hängende Connector-Läufe | `GET /api/v1/admin/connectors/{id}/runs` |
 
@@ -25,7 +26,7 @@ Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb les
 | Start endet nach rund 5 s mit Verbindungsfehler | Datenbank antwortet nicht | DSN, Netz und `pg_isready` prüfen |
 | Anmeldung meldet 429 `RATE_LIMITED`, obwohl kaum jemand arbeitet | Hinter einem Proxy zählen alle Clients als dessen Adresse | `TALVIX_TRUSTED_PROXIES` auf das Netz des Proxys setzen |
 | `LOCK_CONFLICT` beim Transaktionsstart | Andere Person hat die Transaktion offen, oder ein Prozess ist abgestürzt | Verwaiste Sperren laufen nach 3 Minuten ab; ein geordneter Stopp gibt sie sofort frei |
-| `AUTHZ_DENIED` für einen Menüeintrag, zum Beispiel nach einem Update | Der Rolle fehlt `transaction/<Code> execute` | `server bootstrap` erneut ausführen (ergänzt `FULL_ACCESS`) oder das Recht der eigenen Rolle geben |
+| `AUTHZ_DENIED` für einen Menüeintrag, zum Beispiel nach einem Update | Der Rolle fehlt `transaction/<Code> execute` | [Rechte nach dem Update](INSTALLATION.md#rechte-nach-dem-update) ergänzen |
 | „… wird gerade von einem anderen Benutzer bearbeitet“ | Objektsperre auf Material, Beleg oder Benutzer | Warten, bis die andere Person den Beleg verlässt; verwaiste Sperren laufen nach 3 Minuten ab |
 | Offene Transaktion ist nach einem Verbindungsabbruch weg | Der Server hält sie 2 Minuten vor; ein Neustart des Servers beendet sie sofort | „Mit Eingaben neu öffnen“ wählen und prüfen, ob der letzte Schritt gebucht wurde |
 | MFA-Codes scheitern nach Neustart oder mit mehreren Instanzen | `TALVIX_MFA_SECRET` fehlt, jeder Prozess würfelt ein eigenes | Festen Wert setzen, auf allen Instanzen gleich |
@@ -35,6 +36,10 @@ Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb les
 | Server antwortet auf dem eigenen Rechner, aber nicht im Netz | Port 8080 lauscht nur auf `127.0.0.1` | [INSTALLATION, Zugriff im eigenen Netz](INSTALLATION.md#zugriff-im-eigenen-netz) |
 | Browser: CORS- oder WebSocket-Fehler | Oberfläche kommt von einer anderen Adresse als der Server, oder ein eigener Proxy ändert den Header `Host` | `TALVIX_ALLOWED_ORIGINS` ergänzen |
 | Browser zeigt „404 page not found“ auf `/` | Server älter als die Weboberfläche oder `TALVIX_WEB_DIR` nicht gesetzt (ohne Docker) | [Update](INSTALLATION.md#update) bzw. [INSTALLATION, Im Browser öffnen](INSTALLATION.md#im-browser-öffnen) |
+
+| `CO11N` oder `ZIMPORT` meldet „Konto … fehlt“ | Der Mandant stammt aus der Zeit vor 0.5.0 | in `FB50` „Standardkonten ergänzen“ |
+| Setzen von `TALVIX_ELSTER_*` oder `TALVIX_GDPDU_DTD` in `server/.env` wirkt nicht | Compose reicht die Variablen nicht weiter | [INSTALLATION](INSTALLATION.md#elster-und-prüferexport-einrichten) |
+| `restore.sh`: „cannot drop constraint … because other objects depend on it“ | Backup einer älteren Version über einer schon aktualisierten Datenbank; geändert wurde nichts | [Abschnitt 5](#5-rollback), in eine leere Datenbank einspielen |
 
 ## 3. Datenbankrolle
 
@@ -70,10 +75,12 @@ Tabellen übertragen, DSN umstellen und mit `TALVIX_REQUIRE_RLS=true` starten.
 
 1. Backup: `server/scripts/backup.sh` bzw. `server\scripts\backup.ps1`; [`server/.env` getrennt sichern](INSTALLATION.md#serverenv-sichern).
 2. Update: `server/scripts/update.sh` bzw. `server\scripts\update.ps1`. Gebaut wird vor dem Stopp.
-   Kommen neue Transaktionen dazu, stattdessen das [Installationsskript](INSTALLATION.md#update) ausführen: Es ergänzt auch die Rechte.
+   Kommen neue Transaktionen dazu, stattdessen das [Installationsskript](INSTALLATION.md#update) ausführen: Es ergänzt `FULL_ACCESS`
+   und fehlende Vorlagenrollen. Vorhandene Rollen von Hand: [Rechte nach dem Update](INSTALLATION.md#rechte-nach-dem-update).
 3. Migrationen laufen beim Start. Mehrere Instanzen dürfen gleichzeitig starten, ein Advisory Lock
    reiht sie auf.
 4. Kontrolle: `/readyz`, Log auf `WARNUNG`, `server audit-verify`.
+5. Schritte je Version: [Von 0.4.1 auf 0.5.0](INSTALLATION.md#von-041-auf-050).
 
 Docker Compose immer mit `--env-file server/.env` aufrufen, sonst gelten Standardpasswort und ein
 zufälliges MFA-Secret. Standardmäßig lauschen die Ports 8080, 5432 und 6379 nur auf `127.0.0.1`. `TALVIX_BIND` ändert das allein für
@@ -93,13 +100,35 @@ Connector-Läufe. Nach einem harten Abbruch bleiben Sitzungen gültig, Sperren l
 
 ## 5. Rollback
 
-Von 0.4.1 oder 0.4.0 auf 0.3.0 genügt der alte Stand des Servers, denn beide bringen keine neue Migration mit. Sonst:
+**Von 0.5.0 auf 0.4.1** führt nur das Backup von vor dem Update zurück, denn 0.5.0 bringt die Migrationen 00012 bis 00019 mit. Alles, was
+danach gebucht wurde, geht verloren. Das alte Backup lässt sich **nicht** über die aktualisierte Datenbank einspielen: `restore.*` bricht mit
+„cannot drop constraint“ ab, weil neue Tabellen auf die alten verweisen. Es braucht eine leere Datenbank. Mit Docker, `dc` steht für
+`docker compose --env-file server/.env -f server/docker-compose.yml`:
+
+```sh
+dc stop server
+dc exec postgres psql -U postgres -c 'ALTER DATABASE talvix RENAME TO talvix_050' -c 'CREATE DATABASE talvix OWNER talvix'
+git checkout v0.4.1
+dc up -d postgres
+dc up --no-start --build server              # alter Server, noch nicht starten: Er würde sonst Tabellen anlegen
+bash server/scripts/restore.sh server/backups/talvix-….dump
+```
+
+Das Skript startet den Server am Ende. `talvix_050` erst löschen, wenn alles geprüft ist. Ohne Docker: Server stoppen, Datenbank genauso
+umbenennen und neu anlegen, altes Binary bereitstellen, `restore`, Server starten. Erprobt ist das Einspielen in eine leere Datenbank mit
+`pg_restore` 17 und leerem Bestand, nicht der ganze Ablauf mit Docker.
+
+Von 0.4.1 oder 0.4.0 auf 0.3.0 genügt der alte Stand des Servers, denn beide bringen keine neue Migration mit. Ältere Stände:
 
 1. Server stoppen.
 2. Altes Binary oder Image starten. Migration 00005 fügt nur eine Spalte mit Default und einen Index
    hinzu. Ein alter Server schreibt Audit-Einträge aber als Version 1; stehen sie hinter neuen
    Einträgen, meldet `audit-verify` das als Bruch.
-3. Sauberer ist deshalb der Restore des Backups von vor dem Update: `server/scripts/restore.sh <datei>.dump`.
+3. Sauberer ist deshalb der Restore des Backups von vor dem Update: `server/scripts/restore.sh <datei>.dump`, wie oben in eine
+   leere Datenbank.
+
+**Nach jedem Restore:** Sitzungen und API-Schlüssel haben wieder den Stand des Backups. Was danach beendet oder widerrufen wurde, gilt
+wieder: in der Verwaltung unter „Sitzungen“ und „API-Keys“ erneut widerrufen, gesperrte Benutzer prüfen. Dann `server audit-verify`.
 
 Der Restore läuft in einer Transaktion: Schlägt er fehl, bleibt die Datenbank unverändert. Alte
 Klartext-Backups (`.sql`) lassen sich nur in eine leere Datenbank einspielen. Unter Windows früher
@@ -121,11 +150,20 @@ Anbindung an den Dienst-Manager, Windows bricht den Start deshalb voraussichtlic
 
 ## 8. Befehle und Umgebungsvariablen
 
-Befehle: `serve` (Vorgabe) · `migrate` · `bootstrap` · `healthcheck` · `audit-verify` (rechnet die Audit-Ketten nach, Exit 1
-bei Manipulation).
+| Befehl | Zweck |
+|---|---|
+| `serve` (Vorgabe), `migrate`, `healthcheck` | Server starten, nur Migrationen, Zustand prüfen |
+| `bootstrap` | Mandant, ersten Verwalter, `FULL_ACCESS` und fehlende Vorlagenrollen anlegen |
+| `audit-verify` | Audit-Ketten nachrechnen und jede Datei der Belegablage mit ihrem protokollierten Hash vergleichen; Exit 1 bei Abweichung |
+| `backup [--dir ORDNER] [--keep ANZAHL]` | alle Mandanten sichern, Vorgabe `backups`, ohne `--keep` wird nichts gelöscht |
+| `backup-verify DATEI` | Backup ohne Datenbank prüfen |
+| `restore DATEI` | in eine **leere** Datenbank wiederherstellen |
 
-`bootstrap` gibt der Rolle `FULL_ACCESS` alle Rechte. Nach einem Update mit neuen Transaktionen erneut ausführen: Es ergänzt
-fehlende Rechte und lässt ein vorhandenes Passwort unverändert.
+Mit Docker sichert `docker compose --env-file server/.env -f server/docker-compose.yml run --rm backup`. **Backups sind unverschlüsselt** und
+enthalten Passwort-Hashes und TOTP-Geheimnisse. Zeitplan, Rollen, Wiederherstellung und Grenzen: [BACKUP.md](BACKUP.md).
+
+`bootstrap` wirkt nur im Mandanten aus `TALVIX_BOOTSTRAP_TENANT` und lässt ein vorhandenes Passwort und vorhandene Vorlagenrollen
+unverändert. Fehlt der Benutzer aus `TALVIX_BOOTSTRAP_USERNAME` dort, legt es ihn mit allen Rechten an.
 
 | Variable | Default | Bedeutung |
 |---|---|---|
@@ -150,9 +188,15 @@ fehlende Rechte und lässt ein vorhandenes Passwort unverändert.
 | `TALVIX_REDIS_ADDR` | — | Redis-Adresse (derzeit nur Konfiguration) |
 | `TALVIX_FAMILIAR_CODES` | `true` | `false`: nur eigene Aktionscodes, ohne Kürzel wie `ME21N` |
 | `TALVIX_UI_SCRIPTING` | `false` | `true`: Benutzer dürfen Eingaben aufzeichnen und abspielen, wenn sie es auch im Client einschalten |
+| `TALVIX_ELSTER_PROVIDER` | `mock` | `eric` übermittelt über ERiC; `mock` sendet nichts |
+| `TALVIX_ERIC_BRIDGE`, `TALVIX_ERIC_HOME` | — | Hilfsprogramm und Ordner von ERiC |
+| `TALVIX_ELSTER_CERT`, `TALVIX_ELSTER_PIN`, `TALVIX_ELSTER_HERSTELLER_ID` | — | Zertifikat, PIN, Hersteller-ID; gelten für alle Mandanten |
+| `TALVIX_ELSTER_TEST` | Test | nur `false` gibt echt ab |
+| `TALVIX_GDPDU_DTD` | — | DTD für den Prüferexport `ZGOBD` |
 | `TALVIX_LOG_LEVEL` | `info` | Log-Level |
 
-Nur für Skripte: `TALVIX_DB_ADMIN_DSN` (Backup, Restore, Demo-Daten ohne Docker). Vorlage: [server/.env.example](../server/.env.example).
+`TALVIX_DB_ADMIN_DSN` nutzen nur der Befehl `backup` (ohne sie `TALVIX_DB_DSN`) und die Skripte für Backup, Restore und Demo-Daten ohne Docker.
+Die Rolle muss Row-Level Security umgehen dürfen, siehe [BACKUP.md](BACKUP.md#rollen). Vorlage: [server/.env.example](../server/.env.example).
 
 Nur für Compose:
 
@@ -162,6 +206,8 @@ Nur für Compose:
 | `TALVIX_PORT` | `8080` | Port des Servers auf dem Rechner. Schalter `--port` |
 | `TALVIX_DB_PORT`, `TALVIX_REDIS_PORT` | `5432`, `6379` | Ports von PostgreSQL und Redis, immer nur auf `127.0.0.1` |
 | `TALVIX_DOMAIN` | `localhost` | Name oder IP für HTTPS über Caddy. Schalter `--domain` |
+| `TALVIX_BACKUP_TARGET` | Volume `backups` | Ordner für `run --rm backup` |
+| `TALVIX_BACKUP_KEEP` | `14` | so viele Backups bleiben erhalten |
 | `POSTGRES_PASSWORD` | `talvix`, das Skript erzeugt einen Zufallswert | Datenbankpasswort; gehört zum vorhandenen Volume |
 
 ## 9. Bekannte Grenzen
@@ -173,7 +219,7 @@ Vor dem Produktivbetrieb prüfen. Fachliche Grenzen stehen im [Benutzerhandbuch]
 | Grenze | Was zu tun ist |
 |---|---|
 | Das Recht `role/* change` erlaubt faktisch volle Administration. `tenant/*` und globale Systemmeldungen wirken über den eigenen Mandanten hinaus | nur an Betreiber vergeben |
-| TOTP-Geheimnisse liegen unverschlüsselt in der Datenbank | Datenbank und Backups wie Zugangsdaten schützen |
+| TOTP-Geheimnisse liegen unverschlüsselt in der Datenbank, Backups sind unverschlüsselt | Datenbank und Backups wie Zugangsdaten schützen |
 | Der Client hält das Sitzungstoken im lokalen Speicher der App oder des Browsers | Arbeitsplätze sperren, `TALVIX_SESSION_TTL` kurz halten |
 | Mit `--lan` gehen Passwörter und Sitzungstoken unverschlüsselt durchs Netz | nur im vertrauenswürdigen Netz, sonst [HTTPS](INSTALLATION.md#tls-und-domain) |
 | Das Audit-Log enthält keine Passwort-Anmeldungen, Fehlversuche und Transaktionsstarts. Einträge von vor Migration 00005 sind nur auf Verkettung prüfbar, nicht auf Inhalt | Anmeldungen bei Bedarf am Proxy protokollieren |

@@ -135,8 +135,8 @@ func (p create) Start(*txn.Ctx) (*txn.Screen, error) {
 
 func (p create) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	number := strings.ToUpper(in.Get("number"))
-	if number != "" && !numberPattern.MatchString(number) {
-		return nil, txn.FieldErrorf("number", "Materialnummer: höchstens 18 Zeichen, erlaubt sind A-Z, 0-9 und - _ . /")
+	if err := checkNumber(number); err != nil {
+		return nil, err
 	}
 	d, err := parse(in)
 	if err != nil {
@@ -152,11 +152,7 @@ func (p create) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 				return nil, err
 			}
 		}
-		tag, err := c.Tx.Exec(c, `INSERT INTO material (tenant_id, number, description, type, material_group, base_unit, price, currency,
-				net_weight, weight_unit, note, created_by, changed_by)
-			VALUES ($1,$2,$3,$4,$5,$6,$7::text::numeric,$8,$9::text::numeric,$10,$11,$12,$12) ON CONFLICT (tenant_id, number) DO NOTHING`,
-			c.TenantID, d.Number, d.Description, d.Type, d.Group, d.Unit, txn.SQLDecimal(d.Price, 2), d.Currency,
-			txn.SQLDecimal(d.Weight, 3), d.WeightUnit, d.Note, c.UserID.String())
+		tag, err := c.Tx.Exec(c, insertSQL, d.insertArgs(c)...)
 		if err != nil {
 			return nil, err
 		}
@@ -398,15 +394,22 @@ func update(c *txn.Ctx, old *record, d data, action string) (*record, error) {
 	if tag.RowsAffected() == 0 {
 		return nil, txn.Errorf("Material %s wurde inzwischen geändert. Bitte zurückgehen und neu öffnen.", old.Number)
 	}
-	// Bestand und Bewegungen gelten in der bisherigen Einheit; umgerechnet wird nicht.
+	// Bestand, Bewegungen, Stücklisten und Preise gelten in der bisherigen Einheit; umgerechnet wird nicht.
 	if d.Unit != old.Unit || (d.Type == "SERVICE") != (old.Type == "SERVICE") {
-		var moved bool
-		if err := c.Tx.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM goods_movement_item WHERE tenant_id = $1 AND material_id = $2)`,
-			c.TenantID, old.id).Scan(&moved); err != nil {
+		var moved, used bool
+		if err := c.Tx.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM goods_movement_item WHERE tenant_id = $1 AND material_id = $2),
+				EXISTS (SELECT 1 FROM bom WHERE tenant_id = $1 AND material_id = $2) OR EXISTS (SELECT 1 FROM bom_item WHERE tenant_id = $1 AND material_id = $2)
+				OR EXISTS (SELECT 1 FROM price_condition WHERE tenant_id = $1 AND material_id = $2)
+				OR EXISTS (SELECT 1 FROM production_order o LEFT JOIN production_component p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
+					WHERE o.tenant_id = $1 AND o.status = 'OPEN' AND (o.material_id = $2 OR p.material_id = $2))`,
+			c.TenantID, old.id).Scan(&moved, &used); err != nil {
 			return nil, err
 		}
 		if moved {
 			return nil, txn.FieldErrorf("base_unit", "Material %s hat Warenbewegungen: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind nicht mehr änderbar", old.Number)
+		}
+		if used {
+			return nil, txn.FieldErrorf("base_unit", "Material %s wird in Stücklisten, offenen Fertigungsaufträgen oder Preislisten verwendet: Basismengeneinheit und Wechsel zu oder von Dienstleistung sind solange nicht änderbar", old.Number)
 		}
 	}
 	r := *old

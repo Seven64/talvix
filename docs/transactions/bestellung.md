@@ -1,6 +1,6 @@
 # Bestellung (ME21N, ME22N, ME23N)
 
-**Stand:** 2026-12-23
+**Stand:** 2026-12-25, Version 0.5.0
 
 ## Zweck
 
@@ -17,7 +17,7 @@ Eine Bestellung hält fest, was zu welchem Preis und Termin bei einem Lieferante
 1. Lieferant eintragen oder mit F4 suchen. Fehlt der Lieferant noch, öffnet „Lieferant anlegen“ die Anlagemaske. Nach dem
    Sichern steht die neue Nummer im Beleg. Kopf und Positionen bleiben erhalten, auch bei „Zurück“.
 2. Positionen erfassen: mit Material oder als Freitext (Bezeichnung, Menge und Einheit sind dann Pflicht).
-3. `ENTER` prüft, ergänzt leere Felder aus dem Material (Bezeichnung, Einheit, Preis) und rechnet Werte und
+3. `ENTER` prüft, ergänzt Bezeichnung und Einheit aus dem Material, sucht den Preis und rechnet Werte und
    Gesamtwert. Gespeichert wird dabei nichts.
 4. „Sichern“ (Strg+S) prüft alle Pflichtangaben, speichert und meldet die Belegnummer. Danach erscheint eine
    leere Maske für den nächsten Beleg.
@@ -60,11 +60,16 @@ Einstieg und Suche wie beim Ändern. Alle Felder sind schreibgeschützt.
 | Menge | ja | größer als 0, höchstens 3 Nachkommastellen |
 | Einheit | ja | aus dem Material oder Auswahl |
 | Preis | siehe Hinweis | je Einheit, höchstens 2 Nachkommastellen; leer bei Freitext bedeutet 0,00 |
-| Wert | – | Menge × Preis, kaufmännisch gerundet |
+| Rabatt %, Rabatt (Betrag) | nein | je Position, zusammen möglich; erst Prozent, dann Betrag |
+| Kopfrabatt %, Kopfrabatt (Betrag) | nein | wird centgenau auf die Positionen verteilt |
+| Preisherkunft | – | Partnerpreis oder Preisliste (`ME11`), Materialpreis oder Manuell |
+| Wert | – | Menge × Preis nach Rabatt der Position, kaufmännisch gerundet |
+| Rest geschlossen | nein | nur beim Ändern: schließt die Restmenge oder öffnet sie wieder |
 | Lieferdatum | nein | leer wird zum Belegdatum; darf nicht davor liegen |
 
-Ergänzt werden nur leere Felder. Wird das Material einer Zeile gewechselt, bleiben Bezeichnung, Einheit und
-Preis stehen; zum Neuladen vorher leeren.
+Bezeichnung und Einheit werden nur ergänzt, wenn sie leer sind; nach einem Materialwechsel vorher leeren. Ein gefundener Preis wird neu
+gesucht, wenn sich Material, Menge, Einheit, Partner, Währung oder Belegdatum ändern. Ein von Hand geänderter Preis bleibt stehen, bis das
+Feld geleert wird. Regeln: [Preisfindung und Rabatte](../LOGISTIK-ERWEITERT.md#preisfindung-und-rabatte).
 
 ## Meldungen
 
@@ -92,5 +97,5 @@ auch stornieren. Anlegen, Ändern und Stornieren stehen mit altem und neuem Stan
 - Wareneingang und Rechnung: [logistik.md](logistik.md). Nach einer Warenbewegung sind Währung sowie Material und Einheit
   der Position fest, die Position bleibt, und die Menge darf nicht unter die gelieferte sinken. Storno geht erst wieder, wenn
   alle Bewegungen storniert sind. Preisänderungen gelten für spätere Wareneingänge.
-- Keine Währungsumrechnung, keine Rabatte, kein Druck oder Versand des Belegs.
+- Keine Währungsumrechnung, kein Druck oder Versand des Belegs.
 - Höchstens 500 Zeilen je Beleg.

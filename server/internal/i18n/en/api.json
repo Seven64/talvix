@@ -1,4 +1,8 @@
 {
+  "code ist Pflicht": "code is required",
+  "Die Datei ist zu groß (höchstens 20 MB)": "The file is too large (20 MB at most)",
+  "Datei konnte nicht gelesen werden": "The file could not be read",
+  "Die Datei ist leer": "The file is empty",
   "Maske ist nicht mehr aktuell": "The screen is no longer up to date",
   "aktuelles und neues Passwort sind Pflicht": "current and new password are required",
   "Das neue Passwort muss sich vom aktuellen unterscheiden": "The new password must differ from the current one",

@@ -199,6 +199,7 @@ func queryAdvances(c *txn.Ctx, k *payKind, partner uuid.UUID, currency string, i
 type allocation struct {
 	pay, discount []int64 // je Rechnung
 	used          []int64 // je Anzahlung
+	credits       []int64 // je Rechnungskorrektur
 	advance       int64   // neue Anzahlung
 }
 
@@ -209,8 +210,8 @@ func sum(list []int64) (n int64) {
 	return
 }
 
-// cash ist der Betrag auf dem Geldkonto.
-func (a allocation) cash() int64 { return sum(a.pay) + a.advance - sum(a.used) }
+// cash ist der Betrag auf dem Geldkonto; negativ nur bei der Erstattung einer Rechnungskorrektur.
+func (a allocation) cash() int64 { return sum(a.pay) + a.advance - sum(a.used) - sum(a.credits) }
 
 // payment ist F-28 oder F-53.
 type payment struct {
@@ -219,7 +220,8 @@ type payment struct {
 	currency string
 	items    []openItem // wie angezeigt
 	advances []advance
-	more     bool // Liste gekürzt
+	credits  []openItem // offene Rechnungskorrekturen
+	more     bool       // Liste gekürzt
 
 	// bank ist der Kontoumsatz, den die Zahlung bucht (FF_5), sonst nil. Betrag
 	// und Geldkonto stehen damit fest.
@@ -253,7 +255,7 @@ func (p *payment) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 // reset zeigt wieder die Auswahl für denselben Partner.
 func (p *payment) reset() *txn.Screen {
 	s := p.selection(p.partner.Number, p.currency)
-	p.partner, p.items, p.advances = nil, nil, nil
+	p.partner, p.items, p.advances, p.credits = nil, nil, nil, nil
 	return s
 }
 
@@ -294,12 +296,16 @@ func (p *payment) load(c *txn.Ctx, partner master.Partner, currency string) (err
 	}
 	p.more = len(p.items) > maxItems
 	p.items = p.items[:min(len(p.items), maxItems)]
-	p.advances, err = queryAdvances(c, p.k, partner.ID, currency, nil)
+	if p.advances, err = queryAdvances(c, p.k, partner.ID, currency, nil); err != nil {
+		return err
+	}
+	p.credits, err = queryCredits(c, p.k, partner.ID, currency, nil)
 	return err
 }
 
 func (p *payment) blank() allocation {
-	return allocation{pay: make([]int64, len(p.items)), discount: make([]int64, len(p.items)), used: make([]int64, len(p.advances))}
+	return allocation{pay: make([]int64, len(p.items)), discount: make([]int64, len(p.items)), used: make([]int64, len(p.advances)),
+		credits: make([]int64, len(p.credits))}
 }
 
 func inputCol(field, header string) txn.Column {
@@ -355,6 +361,7 @@ func (p *payment) payScreen(f map[string]string, a allocation) *txn.Screen {
 		}
 		s.AddTable(t)
 	}
+	p.creditTable(s, a)
 	if p.more {
 		s.Msg("W", "Es werden nur die ältesten %d offenen Rechnungen gezeigt", maxItems)
 	}
@@ -389,7 +396,12 @@ func (p *payment) payInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	switch {
 	case used > 0 && a.advance > 0:
 		return nil, txn.FieldErrorf("advance", "Bitte entweder eine neue Anzahlung erfassen oder eine vorhandene verrechnen")
-	case cash < 0:
+	case cash < 0 && paid+used+a.advance > 0:
+		if sum(a.credits) > 0 {
+			return nil, txn.Errorf("Verrechnung und Gutschriften %s sind höher als die Zahlungen auf Rechnungen %s", money(used+sum(a.credits)), money(paid+a.advance))
+		}
+		fallthrough
+	case cash < 0 && sum(a.credits) == 0:
 		return nil, txn.Errorf("Die Verrechnung %s ist höher als die Zahlungen auf Rechnungen %s", money(used), money(paid))
 	}
 	for i, v := range p.advances {
@@ -398,12 +410,12 @@ func (p *payment) payInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		}
 	}
 	var bank line
-	if cash > 0 && in.OK != okClearAll {
+	if cash != 0 && in.OK != okClearAll {
 		if bank, err = p.moneyAccount(c, in.Get("account")); err != nil {
 			return nil, err
 		}
 	}
-	if paid+a.advance == 0 {
+	if paid+a.advance+sum(a.credits) == 0 {
 		if in.OK == txn.OKSave {
 			return nil, txn.Errorf("Bitte mindestens eine Rechnung mit einem Zahlbetrag versehen oder eine Anzahlung eintragen")
 		}
@@ -484,6 +496,9 @@ func (p *payment) allocate(in txn.Input) (allocation, error) {
 		}
 		a.used[n-1] = used
 	}
+	if err = p.allocateCredits(in, a); err != nil {
+		return a, err
+	}
 	if a.advance, err = txn.ParseDecimal("Anzahlung (ohne Rechnung)", in.Get("advance"), 2); err != nil {
 		return a, txn.FieldErrorf("advance", "%s", err)
 	}
@@ -528,29 +543,46 @@ type booked struct {
 	cleared int // vollständig ausgeglichene Rechnungen
 }
 
+// discountTax ist der Anteil eines Steuerkennzeichens am Skonto einer Rechnung.
+type discountTax struct {
+	code            string
+	rate, base, tax int64
+}
+
 // discountEntries teilt das Skonto in Nettoanteil und Steuerkorrektur je
-// Kennzeichen. Gerundet wird auf die Summe aller Skonti der Rechnung, der
+// Kennzeichen; parts hält die Aufteilung für Voranmeldung und DATEV fest. Gerundet wird auf die Summe aller Skonti der Rechnung, der
 // Nettoanteil nimmt den Rest: So geht jeder Beleg centgenau auf.
-func (p *payment) discountEntries(c *txn.Ctx, o openItem, discount int64, text string) ([]Entry, error) {
-	rows, err := c.Tx.Query(c, `SELECT t.code, t.name, (x.rate*100)::bigint, t.account_number, (x.tax*100)::bigint
+func (p *payment) discountEntries(c *txn.Ctx, o openItem, discount int64, text string) (out []Entry, parts []discountTax, err error) {
+	rows, err := c.Tx.Query(c, `SELECT t.code, t.name, (x.rate*100)::bigint, t.account_number, (x.tax*100)::bigint, (x.base*100)::bigint
 		FROM invoice_tax x JOIN tax_code t ON t.tenant_id = x.tenant_id AND t.code = x.tax_code
 		WHERE x.tenant_id = $1 AND x.invoice_id = $2 ORDER BY t.code`, c.TenantID, o.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	net := discount
-	var out []Entry
 	var t TaxCode
-	var tax int64
-	if _, err = pgx.ForEachRow(rows, []any{&t.Code, &t.Name, &t.Rate, &t.Account, &tax}, func() error {
+	var tax, base int64
+	if _, err = pgx.ForEachRow(rows, []any{&t.Code, &t.Name, &t.Rate, &t.Account, &tax, &base}, func() error {
 		part := Share(o.Discounted+discount, tax, o.Gross) - Share(o.Discounted, tax, o.Gross)
 		net -= part
+		parts = append(parts, discountTax{t.Code, t.Rate, Share(o.Discounted+discount, base, o.Gross) - Share(o.Discounted, base, o.Gross), part})
 		out = append(out, Entry{Tax: t, Amount: p.k.sign * part, Text: text})
 		return nil
 	}); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return append([]Entry{{Purpose: p.k.discount, Amount: p.k.sign * net, Text: text}}, out...), nil
+	// Der größte Teil nimmt den Rundungsrest, damit die Entgelte genau das Nettoskonto ergeben.
+	largest, rest := 0, net
+	for i, x := range parts {
+		rest -= x.base
+		if x.base > parts[largest].base {
+			largest = i
+		}
+	}
+	if len(parts) > 0 {
+		parts[largest].base += rest
+	}
+	return append([]Entry{{Purpose: p.k.discount, Amount: p.k.sign * net, Text: text}}, out...), parts, nil
 }
 
 // book bucht die Zahlung und gleicht die Rechnungen aus. Aus Sicht des Eingangs:
@@ -565,6 +597,11 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 	for i, v := range p.advances {
 		if a.used[i] > 0 {
 			advances = append(advances, v.ID)
+		}
+	}
+	for i, o := range p.credits {
+		if a.credits[i] > 0 {
+			invoices = append(invoices, o.ID)
 		}
 	}
 	// Erst sperren, dann in einer neuen Anweisung lesen: So zählen auch Zahlungen
@@ -597,6 +634,8 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 	}
 	sign, cash := p.k.sign, a.cash()
 	switch {
+	case cash < 0:
+		d.HeaderText = "Erstattung an Kunde " + p.partner.Number
 	case cash == 0:
 		d.HeaderText = p.k.settleText + p.partner.Number
 	case len(invoices) == 0:
@@ -617,7 +656,15 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 		add(line{AccountID: shown.AccountID, Account: shown.Account, Name: shown.AccountName, Text: "Verrechnung Anzahlung " + shown.Key}, sign*a.used[i])
 		usedAudit = append(usedAudit, map[string]any{"document": shown.Key, "amount": txn.SQLDecimal(a.used[i], 2)})
 	}
+	credits, creditAudit, err := p.bookCredits(c, a, invoices)
+	if err != nil {
+		return out, err
+	}
+	for _, l := range credits {
+		add(l, sign*l.Debit)
+	}
 	var entries []Entry
+	discounts := map[uuid.UUID][]discountTax{}
 	for i, shown := range p.items {
 		if a.pay[i] == 0 {
 			continue
@@ -636,10 +683,11 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 		}
 		add(line{AccountID: o.AccountID, Account: o.Account, Name: o.AccountName, Text: "Ausgleich" + suffix}, -sign*amount)
 		if a.discount[i] > 0 {
-			more, err := p.discountEntries(c, o, a.discount[i], "Skonto"+suffix)
+			more, parts, err := p.discountEntries(c, o, a.discount[i], "Skonto"+suffix)
 			if err != nil {
 				return out, err
 			}
+			discounts[o.ID] = parts
 			entries = append(entries, more...)
 		}
 		itemAudit = append(itemAudit, map[string]any{"invoice": o.Number, "amount": txn.SQLDecimal(amount, 2), "discount": txn.SQLDecimal(a.discount[i], 2)})
@@ -676,6 +724,17 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 			b.Queue(`INSERT INTO payment_item (tenant_id, payment_id, invoice_id, amount, discount) VALUES ($1,$2,$3,$4::text::numeric,$5::text::numeric)`,
 				c.TenantID, out.id, o.ID, txn.SQLDecimal(a.pay[i]+a.discount[i], 2), txn.SQLDecimal(a.discount[i], 2))
 		}
+		for _, x := range discounts[o.ID] {
+			b.Queue(`INSERT INTO payment_item_tax (tenant_id, payment_id, invoice_id, tax_code, rate, base, tax)
+				VALUES ($1,$2,$3,$4,$5::text::numeric,$6::text::numeric,$7::text::numeric)`,
+				c.TenantID, out.id, o.ID, x.code, txn.SQLDecimal(x.rate, 2), txn.SQLDecimal(x.base, 2), txn.SQLDecimal(x.tax, 2))
+		}
+	}
+	for i, o := range p.credits {
+		if a.credits[i] > 0 {
+			b.Queue(`INSERT INTO payment_item (tenant_id, payment_id, invoice_id, amount, discount) VALUES ($1,$2,$3,$4::text::numeric,0)`,
+				c.TenantID, out.id, o.ID, txn.SQLDecimal(a.credits[i], 2))
+		}
 	}
 	for i, v := range p.advances {
 		if a.used[i] > 0 {
@@ -688,5 +747,6 @@ func (p *payment) book(c *txn.Ctx, date time.Time, bank line, reference string, 
 	}
 	out.key = d.key()
 	return out, c.Audit("create", "payment", out.key, nil, map[string]any{"kind": p.k.db, "partner": p.partner.Number, "currency": p.currency,
-		"cash": txn.SQLDecimal(cash, 2), "advance": txn.SQLDecimal(a.advance, 2), "invoices": itemAudit, "advances_used": usedAudit})
+		"cash": txn.SQLDecimal(cash, 2), "advance": txn.SQLDecimal(a.advance, 2), "invoices": itemAudit, "advances_used": usedAudit,
+		"credits_used": creditAudit})
 }
