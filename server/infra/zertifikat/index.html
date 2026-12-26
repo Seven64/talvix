@@ -56,6 +56,12 @@ html:not([lang=de]) .de,html:not([lang=en]) .en{display:none}
 <li>“Place all certificates in the following store” → <b>Trusted Root Certification Authorities</b>.</li>
 <li>Confirm the prompt, then restart the browser or the app.</li></ol></details>
 
+<details id="mac"><summary>Mac</summary>
+<ol class="de"><li>Datei öffnen und in der <b>Schlüsselbundverwaltung</b> zum Schlüsselbund „Anmeldung“ hinzufügen.</li>
+<li>Dort <b>Caddy Local Authority</b> doppelt anklicken → „Vertrauen“ → „Immer vertrauen“.</li><li>Fenster schließen, Passwort bestätigen, Browser neu starten.</li></ol>
+<ol class="en"><li>Open the file and add it to the “login” keychain in <b>Keychain Access</b>.</li>
+<li>Double-click <b>Caddy Local Authority</b> there → “Trust” → “Always Trust”.</li><li>Close the window, confirm your password, restart the browser.</li></ol></details>
+
 <a class="btn alt" id="app" href="/"><span class="de">TALVIX öffnen</span><span class="en">Open TALVIX</span></a>
 <p class="dim"><span class="de">Das Gerät vertraut danach allen Zertifikaten dieses Servers. Nur auf Geräten der eigenen Firma installieren und vorher den
 Fingerabdruck (SHA-256) mit dem der Verwaltung vergleichen:</span><span class="en">The device will then trust every certificate of this server. Install it only on devices
@@ -73,7 +79,7 @@ document.documentElement.lang = de ? 'de' : 'en'
 $('app').href = app
 if ($('load')) {
   $('sum').textContent = $('sum').textContent.replace(/..(?=.)/g, '$&:')
-  const os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /windows/i.test(ua) ? 'windows' : ''
+  const os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /windows/i.test(ua) ? 'windows' : /macintosh/i.test(ua) ? 'mac' : ''
   document.querySelectorAll('details').forEach((d) => { d.open = !os || d.id === os })
   // Gelingt die Anfrage, vertraut das Gerät dem Zertifikat schon.
   const check = () => fetch(app + 'readyz', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(4000) }).then(() => {

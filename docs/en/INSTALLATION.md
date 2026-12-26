@@ -354,14 +354,15 @@ static, because the certificate is only valid for this address.
    ```
 
 2. On the workstation, open `http://192.168.1.50` and download the certificate `talvix-root.crt`. The page is not encrypted, so compare the
-   fingerprint it shows once with the one on the server (which additionally contains colons):
+   fingerprint it shows once with the one on the server:
 
    ```sh
    docker compose -f server/docker-compose.yml --profile tls cp proxy:/data/caddy/pki/authorities/local/root.crt talvix-root.crt
    openssl x509 -in talvix-root.crt -noout -fingerprint -sha256
    ```
 
-   On a Windows server, use `certutil -dump talvix-root.crt` instead of `openssl` and look for the line with the SHA-256 certificate hash.
+   On a Windows server, use `certutil -dump talvix-root.crt` instead of `openssl` and look for the line with the SHA-256 certificate hash;
+   it has no colons.
 
 3. On Windows, register it from the folder of the file and confirm the prompt with “Yes”. For Mac, iPhone, iPad and Android, the page itself
    shows the steps.

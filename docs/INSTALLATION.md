@@ -350,14 +350,15 @@ sein, denn das Zertifikat gilt nur für diese Adresse.
    ```
 
 2. Am Arbeitsplatz `http://192.168.1.50` öffnen und das Zertifikat `talvix-root.crt` laden. Die Seite kommt ohne Verschlüsselung, deshalb
-   den angezeigten Fingerabdruck einmal mit dem auf dem Server vergleichen (dort stehen zusätzlich Doppelpunkte):
+   den angezeigten Fingerabdruck einmal mit dem auf dem Server vergleichen:
 
    ```sh
    docker compose -f server/docker-compose.yml --profile tls cp proxy:/data/caddy/pki/authorities/local/root.crt talvix-root.crt
    openssl x509 -in talvix-root.crt -noout -fingerprint -sha256
    ```
 
-   Auf einem Windows-Server statt `openssl`: `certutil -dump talvix-root.crt`, Zeile „Zertifikathash(sha256)“.
+   Auf einem Windows-Server statt `openssl`: `certutil -dump talvix-root.crt`, Zeile „Zertifikathash(sha256)“; dort
+   fehlen die Doppelpunkte.
 
 3. Unter Windows im Ordner der Datei eintragen und die Rückfrage mit „Ja“ bestätigen. Für Mac, iPhone, iPad und Android stehen die Schritte
    auf der Seite selbst.
