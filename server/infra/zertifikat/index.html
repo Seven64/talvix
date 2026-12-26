@@ -1,0 +1,88 @@
+{{- $pem := "" -}}
+{{- if fileExists "/data/caddy/pki/authorities/local/root.crt" -}}{{- $pem = include "/data/caddy/pki/authorities/local/root.crt" -}}{{- end -}}
+{{- $sum := $pem | replace "-----BEGIN CERTIFICATE-----" "" | replace "-----END CERTIFICATE-----" "" | nospace | b64dec | sha256sum | upper -}}
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TALVIX</title>
+<style>
+:root{color-scheme:light dark;--bg:#f7f7f5;--fg:#1d1d1b;--dim:#5c5b57;--line:#d6d5d0}
+@media (prefers-color-scheme:dark){:root{--bg:#171716;--fg:#eeedea;--dim:#b3b1ab;--line:#3a3937}}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:2rem 1.25rem}
+h1{font-size:1.6rem;line-height:1.25;margin:0 0 .5rem}
+.btn{display:block;text-align:center;padding:.9rem;margin:1rem 0;border:1px solid var(--fg);border-radius:8px;background:var(--fg);color:var(--bg);font-weight:600;text-decoration:none}
+.alt{background:none;color:inherit;border-color:var(--dim)}
+details{border-top:1px solid var(--line);padding:.8rem 0}
+summary{cursor:pointer;font-weight:600;padding:.5rem 0}
+li{margin:.4rem 0}
+code{font-size:.82em;overflow-wrap:anywhere}
+.dim{color:var(--dim);font-size:.9rem}
+html:not([lang=de]) .de,html:not([lang=en]) .en{display:none}
+</style>
+</head>
+<body>
+<main>
+{{- if $pem}}
+<h1><span class="de">Dieses Gerät mit TALVIX verbinden</span><span class="en">Connect this device to TALVIX</span></h1>
+<p id="state" role="status">
+<span class="de">Einmal das Zertifikat installieren. Danach öffnet sich TALVIX ohne Warnung, und die Kamera liest Barcodes.</span>
+<span class="en">Install the certificate once. After that TALVIX opens without a warning, and the camera can read barcodes.</span></p>
+<a class="btn" id="load" href="talvix-root.crt" download><span class="de">Zertifikat laden</span><span class="en">Download certificate</span></a>
+
+<details id="android"><summary>Android</summary>
+<ol class="de"><li>Warnt der Browser vor der Datei: „Beibehalten“.</li>
+<li>In den Einstellungen nach <b>CA-Zertifikat</b> suchen. Meist liegt es unter Sicherheit → Verschlüsselung und Anmeldedaten → Zertifikat installieren.</li>
+<li><b>CA-Zertifikat</b> → „Trotzdem installieren“ → <b>talvix-root.crt</b> wählen.</li><li>Zurück zu dieser Seite: TALVIX öffnet sich.</li></ol>
+<ol class="en"><li>If the browser warns about the file, choose “Keep”.</li>
+<li>In Settings, search for <b>CA certificate</b>. It is usually under Security → Encryption &amp; credentials → Install a certificate.</li>
+<li><b>CA certificate</b> → “Install anyway” → choose <b>talvix-root.crt</b>.</li><li>Return to this page: TALVIX opens.</li></ol></details>
+
+<details id="ios"><summary>iPhone, iPad</summary>
+<ol class="de"><li>Diese Seite in <b>Safari</b> öffnen und den Download zulassen.</li>
+<li>Einstellungen → <b>Profil geladen</b> → Installieren. Fehlt der Eintrag: Allgemein → VPN und Geräteverwaltung.</li>
+<li>Einstellungen → Allgemein → Info → <b>Zertifikatsvertrauenseinstellungen</b> → „Caddy Local Authority“ einschalten.</li><li>Zurück zu dieser Seite: TALVIX öffnet sich.</li></ol>
+<ol class="en"><li>Open this page in <b>Safari</b> and allow the download.</li>
+<li>Settings → <b>Profile Downloaded</b> → Install. If the entry is missing: General → VPN &amp; Device Management.</li>
+<li>Settings → General → About → <b>Certificate Trust Settings</b> → turn on “Caddy Local Authority”.</li><li>Return to this page: TALVIX opens.</li></ol></details>
+
+<details id="windows"><summary>Windows</summary>
+<ol class="de"><li>Datei öffnen → „Zertifikat installieren“ → „Aktueller Benutzer“.</li>
+<li>„Alle Zertifikate in folgendem Speicher speichern“ → <b>Vertrauenswürdige Stammzertifizierungsstellen</b>.</li>
+<li>Rückfrage bestätigen, Browser oder App neu starten.</li></ol>
+<ol class="en"><li>Open the file → “Install Certificate” → “Current User”.</li>
+<li>“Place all certificates in the following store” → <b>Trusted Root Certification Authorities</b>.</li>
+<li>Confirm the prompt, then restart the browser or the app.</li></ol></details>
+
+<a class="btn alt" id="app" href="/"><span class="de">TALVIX öffnen</span><span class="en">Open TALVIX</span></a>
+<p class="dim"><span class="de">Das Gerät vertraut danach allen Zertifikaten dieses Servers. Nur auf Geräten der eigenen Firma installieren und vorher den
+Fingerabdruck (SHA-256) mit dem der Verwaltung vergleichen:</span><span class="en">The device will then trust every certificate of this server. Install it only on devices
+of your own company, and first compare the fingerprint (SHA-256) with the one your administrator has:</span><br><code id="sum">{{$sum}}</code></p>
+{{- else}}
+<h1><span class="de">Kein Zertifikat nötig</span><span class="en">No certificate needed</span></h1>
+<p><span class="de">Dieser Server hat ein öffentliches Zertifikat, dem jedes Gerät schon vertraut.</span><span class="en">This server has a public certificate that every device already trusts.</span></p>
+<a class="btn" id="app" href="/"><span class="de">TALVIX öffnen</span><span class="en">Open TALVIX</span></a>
+{{- end}}
+</main>
+<script>
+const $ = (id) => document.getElementById(id), ua = navigator.userAgent, app = `https://${location.hostname}/`
+const de = navigator.language.toLowerCase().startsWith('de')
+document.documentElement.lang = de ? 'de' : 'en'
+$('app').href = app
+if ($('load')) {
+  $('sum').textContent = $('sum').textContent.replace(/..(?=.)/g, '$&:')
+  const os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /windows/i.test(ua) ? 'windows' : ''
+  document.querySelectorAll('details').forEach((d) => { d.open = !os || d.id === os })
+  // Gelingt die Anfrage, vertraut das Gerät dem Zertifikat schon.
+  const check = () => fetch(app + 'readyz', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(4000) }).then(() => {
+    $('state').textContent = de ? 'Das Zertifikat ist installiert, TALVIX wird geöffnet …' : 'The certificate is installed, opening TALVIX …'
+    location.replace(app)
+  }, () => {})
+  check()
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
+}
+</script>
+</body>
+</html>
