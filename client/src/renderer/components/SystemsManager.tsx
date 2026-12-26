@@ -138,7 +138,7 @@ export function SystemsManager({ onClose, onSelect }: { onClose: () => void; onS
       {folders.map(([folder, items]) => (
         <fieldset key={folder} className="sap-group">
           <legend>{folder === '' ? t('noFolder') : items.length === 1 ? systemFolder(items[0]) : folder}</legend>
-          <table className="sap-admin-table">
+          <div className="sap-admin-scroll"><table className="sap-admin-table">
             <thead>
               <tr><th><span className="sr-only">{t('favorite')}</span></th><th>{t('system')}</th><th>{t('client')}</th><th>{t('status')}</th><th>{t('lastUsed')}</th><th>{t('actions')}</th></tr>
             </thead>
@@ -168,7 +168,7 @@ export function SystemsManager({ onClose, onSelect }: { onClose: () => void; onS
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </fieldset>
       ))}
 

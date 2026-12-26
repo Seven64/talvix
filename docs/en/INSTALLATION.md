@@ -2,7 +2,7 @@
 
 [Deutsch](../INSTALLATION.md) · **English**
 
-**As of:** 2026-12-25, version 0.5.0. For administrators, no prior knowledge of Docker or PostgreSQL required.
+**As of:** 2026-12-26, version 0.6.0. For administrators, no prior knowledge of Docker or PostgreSQL required.
 Operation and troubleshooting: [RUNBOOK.md](RUNBOOK.md) · [Known limits](#known-limits)
 
 TALVIX consists of two parts:
@@ -253,14 +253,14 @@ setup closes it after asking. Save open entries first.
 ### Silent installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.5.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.6.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installs without a window; an app running in the target folder is closed without asking.
 - `/currentuser` installs for yourself, `/allusers` for all users (run as administrator).
 - `/D=` sets the target folder: last switch, without quotation marks. Give a separate, empty folder that
   the user may write to, because uninstalling deletes the whole folder. Without `/D=` the default folder applies.
-- MSI: `msiexec /i TALVIX-0.5.0.msi /qn` as administrator.
+- MSI: `msiexec /i TALVIX-0.6.0.msi /qn` as administrator.
 
 The silent installation of the EXE for the current user and that of the MSI are tested automatically. The EXE with `/allusers` has not
 been tried.
@@ -417,6 +417,11 @@ In detail:
 4. Option B: stop the `talvix-server` process, then run `server\scripts\install.ps1 -NoDocker` or
    `bash server/scripts/install.sh --no-docker` again. Same effect as option A.
 
+### From 0.5.0 to 0.6.0
+
+Only the interface changes: no migration, no new permissions, and desktop app 0.5.0 keeps working. Option A rebuilds the web interface.
+For option B with `TALVIX_WEB_DIR`, [rebuild the interface](#open-in-the-browser).
+
 ### From 0.4.1 to 0.5.0
 
 Migrations 00012 to 00019 run by themselves on the first start. After that, the only way back is the backup from before the update:
@@ -457,7 +462,7 @@ Save open entries first: `/S` closes a running app without asking. In PowerShell
 from the [latest release](https://github.com/Seven64/talvix/releases/latest):
 
 ```powershell
-$v = '0.5.0'
+$v = '0.6.0'
 $setup = "$env:TEMP\TALVIX-Setup-$v.exe"
 Invoke-WebRequest "https://github.com/Seven64/talvix/releases/download/v$v/TALVIX-Setup-$v.exe" -OutFile $setup -UseBasicParsing
 Start-Process $setup -Wait -ArgumentList '/S /currentuser'

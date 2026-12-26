@@ -26,6 +26,7 @@ import { CatalogNote, EasyAccess } from './components/EasyAccess'
 import { FieldDialog, KeysDialog, ModesDialog, columnInfo, isUnsaved, type FieldInfo } from './components/ShellDialogs'
 import { MessageBadge, MessagesDialog, StatusBar, type StatusMessage } from './components/StatusBar'
 import { SystemTag } from './components/SystemTag'
+import { PhoneBar, type ShellMenu } from './components/PhoneBar'
 import { SystemsManager } from './components/SystemsManager'
 import { PasswordDialog } from './components/PasswordDialog'
 import { OpsDialogs, useTextSize, type OpsDialog } from './components/OpsDialogs'
@@ -33,6 +34,7 @@ import { AdminPanel } from './components/AdminPanel'
 import { CommandPalette, type PaletteAction } from './components/CommandPalette'
 import { TalvixLogo } from './components/Logo'
 import { Icon } from './components/Icon'
+import { COARSE, PHONE, matchesMedia, useMedia } from './viewport'
 import { apiFetch } from '@/services/http'
 import { getWebSocketService } from '@/services/websocket'
 import { getMockWebSocketService } from '@/services/websocket.mock'
@@ -305,7 +307,12 @@ function ScreenRenderer() {
   const ui = useUiStore()
   const scripting = useOptionsStore(scriptingOn)
 
+  const phone = useMedia(PHONE)
   const [treeOpen, setTreeOpen] = useState(true)
+  // Auf dem Smartphone füllt Easy Access den Schirm und öffnet sich deshalb nur auf Wunsch.
+  const [listOpen, setListOpen] = useState(false)
+  const treeShown = phone ? listOpen : treeOpen
+  const toggleTree = () => (phone ? setListOpen : setTreeOpen)((v) => !v)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [view, setView] = useState<'txn' | 'admin'>('txn')
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -364,6 +371,7 @@ function ScreenRenderer() {
   /** true, wenn die Transaktion läuft */
   const startTxn = useCallback(async (code: string): Promise<boolean> => {
     setView('txn')
+    setListOpen(false) // auch wenn der Start scheitert: Die Meldung steht im Arbeitsbereich
     if (useTransactionStore.getState().isStarting) return false
     try {
       await useTransactionStore.getState().startTransaction(code)
@@ -527,12 +535,16 @@ function ScreenRenderer() {
     }
   }, [inAdmin, startTxn, sendEnter, handleFunctionPress, leaveTab, requestLogoff, doLogout, showMessage])
 
-  // Neue Maske: erstes Eingabefeld fokussieren, sofern der Fokus nicht bewusst woanders steht
+  // Die Liste auf dem Smartphone verdeckt sonst, was gerade gewählt wurde
+  useEffect(() => { setListOpen(false) }, [view, txnId, isAuthenticated])
+
+  // Neue Maske: erstes Eingabefeld fokussieren, sofern der Fokus nicht bewusst woanders steht.
+  // Bei Bedienung mit dem Finger nicht: Die Bildschirmtastatur würde die halbe Maske verdecken.
   const screenKey = txnId && screen ? `${txnId}/${screen.screen_id}` : ''
   useEffect(() => {
     const focused = document.activeElement
     const free = !focused || focused === document.body || focused.id === 'command-field' || !!focused.closest('.sap-easyaccess')
-    if (screenKey && free && !locked) document.querySelector<HTMLElement>('.sap-screen-scroll :is([data-value-input], [role="treeitem"][tabindex="0"])')?.focus()
+    if (screenKey && free && !locked && !matchesMedia(COARSE)) document.querySelector<HTMLElement>('.sap-screen-scroll :is([data-value-input], [role="treeitem"][tabindex="0"])')?.focus()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screenKey])
 
@@ -704,11 +716,11 @@ function ScreenRenderer() {
 
   if (!isAuthenticated) return <LoginView />
 
-  const menus: Array<{ label: string; items: Array<{ label: string; shortcut?: string; disabled?: boolean; action: () => void }> }> = [
+  const menus: ShellMenu[] = [
     {
       label: t('menu'),
       items: [
-        { label: t('toggleEasyAccess'), action: () => setTreeOpen((v) => !v) },
+        { label: t('toggleEasyAccess'), action: toggleTree },
         { label: t('endTransaction'), shortcut: keyText('cancel', t), disabled: inAdmin || !txnId, action: closeTxn },
         { label: t('modesOpen'), shortcut: '/o', action: () => setDialog('modes') },
         { label: t('logOff'), shortcut: '/nend', action: requestLogoff },
@@ -722,12 +734,14 @@ function ScreenRenderer() {
         { label: t('abort'), shortcut: keyText('cancel', t), disabled: !inAdmin && !txnId, action: closeTxn },
         { label: t('save'), shortcut: keyText('save', t), disabled: !canSave, action: () => void sendOkCode('SAVE') },
         { label: t('runNow'), shortcut: keyText('execute', t), disabled: !executeCode, action: execute },
+        // Am Schreibtisch steht Drucken in der Symbolleiste
+        ...(phone ? [{ label: t('print'), disabled: !txnId || inAdmin, action: () => window.print() }] : []),
       ],
     },
     {
       label: t('goto'),
       items: [
-        { label: t('easyAccess'), action: () => setTreeOpen(true) },
+        { label: t('easyAccess'), action: () => (phone ? setListOpen : setTreeOpen)(true) },
         ...favorites.slice(0, 5).map((item) => ({ label: item.title, shortcut: item.code, action: () => void startTxn(item.code) })),
         { label: t('connections'), action: () => setShowSystems(true) },
       ],
@@ -767,6 +781,9 @@ function ScreenRenderer() {
   return (
     <div className="sap-shell">
       <div className="sap-system-strip" data-system-color={systemColor(system)} aria-hidden="true" />
+      {phone ? (
+        <PhoneBar system={system} menus={menus} listOpen={listOpen} onToggleList={toggleTree} onSearch={() => setPaletteOpen(true)} />
+      ) : (<>
       {/* Titelleiste */}
       <div className="sap-titlebar">
         <TalvixLogo size={16} />
@@ -829,16 +846,22 @@ function ScreenRenderer() {
           <Icon name="settings" /><span>{t('administration')}</span>
         </button>
         <span className="sap-spacer" />
-        <button type="button" className="sap-tbtn" title={t('toggleEasyAccess')} onClick={() => setTreeOpen((v) => !v)}>
+        <button type="button" className="sap-tbtn" title={t('toggleEasyAccess')} onClick={toggleTree}>
           <Icon name="sidebar" /><span>{t('easyAccess')}</span>
         </button>
       </div>
 
-      {/* Befehlsfeld-Zeile */}
+      </>)}
+
+      {/* Befehlsfeld-Zeile, auf dem Smartphone mit Zurück und Hilfe zum Feld */}
       <div className="sap-commandrow">
-        <span className="sap-command-label">{t('command')}</span>
+        {phone
+          ? <button type="button" className="sap-tbtn" aria-label={t('back')} disabled={!inAdmin && !txnId} onClick={() => handleFunctionPress('BACK')}><Icon name="back" size={20} /></button>
+          : <span className="sap-command-label">{t('command')}</span>}
         <CommandField onCommand={handleCommand} />
-        <span className="sap-spacer" />
+        {phone
+          ? <button type="button" className="sap-tbtn" aria-label={t('help')} onMouseDown={(e) => e.preventDefault()} onClick={openHelp}><Icon name="help" size={20} /></button>
+          : <span className="sap-spacer" />}
         {(isLoading || isStarting) && <span role="status" className="sap-busy">{t('busy')}</span>}
       </div>
 
@@ -879,7 +902,7 @@ function ScreenRenderer() {
 
       {/* Arbeitsbereich */}
       <div className="sap-body">
-        {treeOpen && <EasyAccess activeCode={actionCode} onStart={(code) => void startTxn(code)} />}
+        {treeShown && <EasyAccess activeCode={actionCode} onStart={(code) => void startTxn(code)} />}
 
         <section className="sap-workarea">
           {view === 'admin' ? (

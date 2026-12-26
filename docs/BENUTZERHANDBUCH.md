@@ -1,6 +1,6 @@
 # Benutzerhandbuch TALVIX ERP
 
-**Stand:** 2026-12-25, Version 0.5.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
+**Stand:** 2026-12-26, Version 0.6.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
 
 **Wichtig:** TALVIX ist keine geprüfte Buchhaltung. Was fehlt, steht unter [Grenzen](#10-grenzen).
 
@@ -136,6 +136,23 @@ Jede offene Transaktion ist ein **Modus** und hat einen Tab mit Nummer. Höchste
 Transaktion mehrfach. Ein Klick oder `Alt` und die Nummer wechselt, das Kreuz schließt. Ein Stift im Tab heißt: Hier sind Eingaben noch
 nicht gesichert. Neu laden und Abmelden schließen alle Modi.
 
+### Auf dem Smartphone
+
+Öffnen Sie die Adresse des Servers im Browser des Smartphones. Die Oberfläche erkennt die Größe des Fensters und stellt sich um, auch
+beim Drehen; Eingaben bleiben erhalten. Aufgeklappte Foldables und Tablets ab 700 px Breite zeigen den gewohnten Aufbau.
+
+| Sie möchten | So geht es |
+|---|---|
+| eine Transaktion starten | Knopf oben links öffnet Easy Access, die Lupe sucht nach Name oder Code |
+| ein Menü öffnen | die drei Punkte oben rechts, dort stehen alle Menüs untereinander, auch „Drucken“ und „Abmelden“ |
+| eine Maske zurück | Pfeil links neben dem Befehlsfeld |
+| Hilfe zu einem Feld | Feld antippen, dann das Fragezeichen neben dem Befehlsfeld |
+| eine Zeile öffnen | einmal antippen |
+| alle Spalten sehen | Tabelle seitlich wischen, unnötige Spalten über das Spaltensymbol ausblenden |
+| den Modus wechseln | Tabs erscheinen, sobald mehr als ein Modus offen ist |
+
+Mandant und Benutzer zeigt „Benutzerinformationen“ im Menü.
+
 ### Tastatur
 
 | Taste | Wirkung |
@@ -177,7 +194,7 @@ von einem anderen Benutzer bearbeitet“. Zurück oder Beenden gibt ihn frei.
 
 ### Listen und Tabellen
 
-Ein Doppelklick oder `Enter` öffnet eine Zeile, wenn es dazu einen Beleg gibt. Über jeder Tabelle stehen ihre Werkzeuge, dieselben
+Ein Doppelklick oder `Enter`, mit dem Finger ein einfaches Tippen, öffnet eine Zeile, wenn es dazu einen Beleg gibt. Über jeder Tabelle stehen ihre Werkzeuge, dieselben
 Funktionen bietet ein Rechtsklick. Zeigen Sie auf ein Symbol, erscheint sein Name.
 
 ![Materialbewegungen, gruppiert nach Vorgang mit Zwischensummen](images/alv-grid.png)

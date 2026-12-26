@@ -84,7 +84,7 @@ textarea.sap-field.sap-mono { min-height: 112px; }
 .sap-calendar-grid > button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
 /* ---------- Rahmen: Titel, Menü, Symbole, Befehl ---------- */
-.sap-shell { display: flex; flex-direction: column; height: 100vh; background: var(--bg); }
+.sap-shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--bg); }
 
 /* Systemkennung: schmaler Streifen am oberen Rand und Marke neben dem Namen */
 .sap-system-strip { height: 3px; flex: none; background: var(--system); }
@@ -437,7 +437,7 @@ textarea.sap-field.sap-mono { min-height: 112px; }
 
 /* ---------- Anmeldung und Sperre ---------- */
 .sap-logon-bg, .sap-lock-overlay { display: flex; align-items: center; justify-content: center; padding: var(--space-3); background: var(--bg); }
-.sap-logon-bg { min-height: 100vh; }
+.sap-logon-bg { min-height: 100vh; min-height: 100dvh; }
 .sap-lock-overlay { position: fixed; inset: 0; z-index: var(--z-lock); }
 .sap-logon-window { width: 360px; max-width: 100%; }
 .sap-logon-titlebar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
@@ -558,6 +558,8 @@ textarea.sap-field.sap-mono { min-height: 112px; }
   background: var(--line-strong);
 }
 .sap-flow-mark { display: flex; justify-content: center; padding-top: 11px; }
+/* Hülle nur für schmale Fenster (phone.css), sonst ohne Wirkung */
+.sap-flow-body { display: contents; }
 .sap-flow-main { flex: 1; min-width: 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); }
 .sap-flow-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-2); }
 .sap-flow-here { font-size: var(--text-sm); font-weight: 600; color: var(--accent); }
@@ -567,9 +569,9 @@ textarea.sap-field.sap-mono { min-height: 112px; }
 .sap-flow-status { width: 176px; }
 .sap-flow-amount { width: 128px; font-family: var(--mono); font-size: var(--text-sm); line-height: 1.625; text-align: right; }
 [aria-current="true"] > .sap-flow-mark { color: var(--accent); }
-[data-tone="W"]:not([aria-current]) > :is(.sap-flow-mark, .sap-flow-status), [data-tone="none"]:not([aria-current]) > .sap-flow-mark { color: var(--ink-muted); }
-[data-tone="E"] > :is(.sap-flow-mark, .sap-flow-main, .sap-flow-date, .sap-flow-status, .sap-flow-amount) { color: var(--ink-muted); }
-[data-tone="E"] > .sap-flow-amount { text-decoration: line-through; }
+[data-tone="W"]:not([aria-current]) :is(.sap-flow-mark, .sap-flow-status), [data-tone="none"]:not([aria-current]) > .sap-flow-mark { color: var(--ink-muted); }
+[data-tone="E"] :is(.sap-flow-mark, .sap-flow-main, .sap-flow-date, .sap-flow-status, .sap-flow-amount) { color: var(--ink-muted); }
+[data-tone="E"] .sap-flow-amount { text-decoration: line-through; }
 @container (max-width: 640px) {
   .sap-flow-date { display: none; }
   .sap-flow-status { width: 128px; }
@@ -594,6 +596,7 @@ textarea.sap-field.sap-mono { min-height: 112px; }
 .sap-admin-form .sap-field, .sap-form-grid .sap-field { display: block; font-size: var(--text-md); }
 .sap-admin-form .sap-field { width: auto; min-width: 152px; }
 .sap-admin-form .sap-check { min-height: var(--control); }
+.sap-admin-scroll { overflow-x: auto; }
 .sap-admin-table { width: 100%; border-collapse: collapse; }
 .sap-admin-table th, .sap-admin-table td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line); text-align: left; }
 .sap-admin-table th { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }

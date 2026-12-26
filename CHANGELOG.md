@@ -3,6 +3,33 @@
 Alle wichtigen Änderungen an TALVIX. Aufbau nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Setup-Dateien und
 Prüfsummen stehen beim jeweiligen [Release](https://github.com/Seven64/talvix/releases).
 
+## [0.6.0] - 2026-12-26
+
+**Update:** Server neu bauen, dann bringt er die neue Weboberfläche mit. Keine Migration, keine neuen Rechte.
+
+### Hinzugefügt
+
+**TALVIX auf dem Smartphone**
+
+- Die Weboberfläche erkennt die Fenstergröße von selbst und passt sich laufend an, auch beim Drehen und beim Aufklappen eines
+  Foldables. Offene Eingaben bleiben dabei erhalten.
+- Unter 700 px Breite, und im Querformat unter 480 px Höhe, gibt es eine eigene Kopfzeile mit Easy Access, Suche und einem Menü für alles.
+  Masken stehen einspaltig, Easy Access füllt den Schirm, Dialoge scrollen.
+- Mit dem Finger sind Knöpfe, Felder und Listenzeilen größer. **Einmal tippen** öffnet eine Zeile, mit der Maus bleibt es beim Doppelklick.
+- Belegfluss und Verwaltung sind auf schmalen Schirmen lesbar.
+
+### Geändert
+
+- Bis 900 px Breite zeigt die Symbolleiste nur Symbole, die Beschriftung steht im Tooltip.
+- Die Desktop-App sieht aus wie bisher.
+
+### Geprüft
+
+Im Browser simuliert (Chromium mit Touch und passender Pixeldichte): 320, 360, 384, 390, 402, 412, 414, 430 und 440 px Breite, 700 und
+768 px als Foldable und Tablet, dazu 780 × 360 und 844 × 390 im Querformat. Auf echten Geräten und in Safari ist es noch nicht erprobt.
+
+Bedienung: [Auf dem Smartphone](docs/BENUTZERHANDBUCH.md#auf-dem-smartphone).
+
 ## [0.5.0] - 2026-12-25
 
 **Update:** Vorher ein Backup erstellen. Beim ersten Start passt der Server die Datenbank an (Migrationen 00012 bis 00019), zurück geht es
@@ -167,6 +194,7 @@ Datenbank an (Migrationen bis 00011).
 - Neue Oberfläche mit Menüs, Befehlsfeld und Tabs, Listen zum Filtern und Gruppieren, Deutsch und Englisch, Optionen.
 - UI-Scripting (ab Werk aus) und Diagnosepaket.
 
+[0.6.0]: https://github.com/Seven64/talvix/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Seven64/talvix/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Seven64/talvix/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Seven64/talvix/compare/v0.3.0...v0.4.0

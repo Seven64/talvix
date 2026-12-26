@@ -1,0 +1,140 @@
+/* Kleine Fenster und Bedienung mit dem Finger. Wird zuletzt geladen und passt die übrigen Stylesheets an.
+   Die Bedingungen stehen auch in viewport.ts (PHONE, TOUCH); beide immer zusammen ändern.
+   „screen“: Eine Druckseite ist schmal, soll aber nicht wie ein Smartphone aussehen. */
+
+/* ---------- Tablet und aufgeklapptes Foldable: Beschriftung der Symbolleiste steht im Tooltip ---------- */
+@media screen and (max-width: 900px) {
+  .sap-tbtn { position: relative; }
+  .sap-tbtn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sap-menubar .sap-menu-key { display: none; }
+}
+
+/* ---------- TOUCH: große Bedienflächen ---------- */
+@media screen and (max-width: 699.98px), screen and (max-height: 479.98px), screen and (pointer: coarse) {
+  :root, :root[data-text] { --control: 40px; }
+
+  /* Unter 16 px vergrößert iOS die Seite, sobald ein Feld den Fokus bekommt */
+  .sap-field, .sap-palette input { font-size: max(16px, var(--text-md)) !important; }
+
+  .sap-btn, .sap-tbtn, .sap-menu-item, .sap-f4-btn { min-width: var(--control); }
+  .sap-tbtn { justify-content: center; }
+  .sap-f4-btn, .sap-admin-table .sap-btn, .sap-tab, .sap-list-row, .sap-palette-item, .sap-fav-tile,
+  .sap-tree-node-btn, .sap-command-entry, .sap-help-item, .sap-start-search { min-height: var(--control); }
+  .sap-command-entry, .sap-help-item { align-items: center; }
+  .sap-tab-close { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: var(--control); }
+  .sap-logon-row .sap-field, .sap-logon-row .sap-btn, .sap-logon-buttons .sap-btn, .sap-lock-card .sap-field, .sap-lock-card .sap-btn,
+  .sap-table-filter .sap-field, .sap-grid-columns .sap-field { height: var(--control); }
+  .sap-check { min-height: var(--control); }
+  .sap-status-msg { min-height: 32px; }
+  .sap-tab-select { min-height: var(--control); }
+  input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+
+  /* Ohne Mauszeiger gibt es kein Darüberfahren */
+  .sap-tree-star { width: var(--control); opacity: 1; }
+
+  /* Zeilenhöhe: GRID_ROW_TOUCH in TableControl.tsx */
+  .sap-table.sap-grid-list tbody td { height: 40px; }
+  .sap-table.sap-grid-list tbody .sap-table-empty, .sap-table.sap-grid tbody .sap-grid-gap td { height: auto; }
+  .sap-grid .sap-table-sort, .sap-grid-group button { min-height: 32px; }
+
+  .sap-calendar-grid { grid-template-columns: repeat(7, 40px); }
+  .sap-calendar-grid > button { height: 40px; }
+}
+
+/* Tastenkürzel helfen ohne Tastatur nicht */
+@media screen and (pointer: coarse) {
+  .sap-start-search kbd, .sap-start-hint, #flow-hint { display: none; }
+  .sap-start-search { margin-bottom: var(--space-5); }
+  /* Gewischt wird auf dem Inhalt; der Balken zeigt nur die Stelle */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { border-width: 1px; }
+}
+
+/* ---------- PHONE: Aufbau für das Smartphone ---------- */
+@media screen and (max-width: 699.98px), screen and (max-height: 479.98px) {
+  :root { --text-sm: 13px; --text-md: 15px; --text-lg: 18px; --text-xl: 24px; }
+  :root[data-text="small"] { --text-sm: 12px; --text-md: 14px; --text-lg: 16px; --text-xl: 22px; }
+  :root[data-text="large"] { --text-sm: 14px; --text-md: 16px; --text-lg: 19px; --text-xl: 26px; }
+  :root[data-text="xlarge"] { --text-sm: 16px; --text-md: 18px; --text-lg: 21px; --text-xl: 28px; }
+
+  /* Kopf */
+  .sap-phonebar { gap: var(--space-1); padding: var(--space-1) var(--space-2); }
+  .sap-phonebar .sap-tbtn, .sap-commandrow .sap-tbtn { flex: none; }
+  .sap-phonebar .sap-tbtn[aria-expanded="true"] { background: var(--sunken); }
+  .sap-phonebar .sap-system { min-width: 0; }
+  .sap-phonebar .sap-system-name { overflow: hidden; text-overflow: ellipsis; }
+  .sap-commandrow { gap: var(--space-1); padding: 0 var(--space-2) var(--space-1); }
+  .sap-command { max-width: none; flex: 1; min-width: 0; }
+  .sap-command-input { min-width: 0; text-overflow: ellipsis; }
+  /* Bei nur einem Modus sagt die Reiterleiste nichts, was nicht im Titel steht */
+  .sap-tabs { padding: 0 var(--space-2); }
+  .sap-tabs:not(:has(> :nth-child(2))) { display: none; }
+  .sap-tab { max-width: 80vw; }
+
+  /* Easy Access füllt den Arbeitsbereich; eine am Schreibtisch gezogene Breite gilt hier nicht */
+  .sap-easyaccess { width: 100% !important; max-width: none; border-right: none; }
+  .sap-ea-resize, .sap-easyaccess ~ .sap-workarea { display: none; }
+
+  /* Maske */
+  .sap-screen-title { flex-wrap: wrap; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3) 0; }
+  .sap-screen-scroll { padding: var(--space-2) var(--space-3) var(--space-3); }
+  .sap-fields-grid { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+  .sap-table-scroll { max-height: 60vh; max-height: 60dvh; }
+  .sap-grid-head { flex-wrap: wrap; gap: 0 var(--space-3); }
+  .sap-grid-tools { flex-wrap: wrap; margin-left: 0; }
+  .sap-welcome { margin-top: var(--space-3); }
+  .sap-fkeybar { padding: var(--space-2) var(--space-3); }
+  .sap-fkey-btn { flex: 1 1 auto; justify-content: center; }
+  /* „Zurück“ steht immer oben neben dem Befehlsfeld */
+  .sap-fkey-btn[data-code="BACK"], .sap-fkeybar:not(:has(> :not([data-code="BACK"]))) { display: none; }
+  .sap-statusbar { padding: 0 var(--space-3); }
+  /* Das System steht im Kopf, Mandant und Benutzer unter Menü → Benutzerinformationen */
+  .sap-status-info { display: none; }
+  .sap-toasts { left: var(--space-3); right: var(--space-3); max-width: none; }
+
+  /* Dialoge: nie höher als der Schirm, der Inhalt scrollt */
+  .sap-modal, .sap-palette {
+    display: flex;
+    flex-direction: column;
+    max-width: calc(100vw - 2 * var(--space-2));
+    max-height: calc(100vh - 2 * var(--space-2));
+    max-height: calc(100dvh - 2 * var(--space-2));
+  }
+  .sap-modal > .sap-titlebar, .sap-modal > .sap-screen-title { flex: none; padding: var(--space-2) var(--space-3) 0; }
+  .sap-modal-body, .sap-modal-wide .sap-modal-body { max-height: none; overflow: auto; padding: var(--space-2) var(--space-3) var(--space-3); }
+  .sap-modal-buttons { flex-wrap: wrap; }
+  .sap-palette-backdrop { padding-top: var(--space-2); }
+  .sap-palette-list { max-height: none; }
+  .sap-palette-group { display: none; }
+  .sap-options { grid-template-columns: 1fr; gap: var(--space-1); }
+
+  /* Verwaltung: Bereiche als Leiste zum Wischen über dem Inhalt */
+  .sap-admin { flex-direction: column; align-items: stretch; gap: var(--space-3); }
+  .sap-admin-nav { flex-direction: row; width: auto; overflow-x: auto; }
+  .sap-admin-nav .sap-btn { flex: none; }
+  .sap-admin-content { flex: none; }
+  .sap-admin-form > label:not(.sap-check) { flex: 1 1 200px; }
+  .sap-admin-form .sap-field { width: 100%; min-width: 0; }
+}
+
+/* Im Kopf ist der Name des Systems wichtiger als das Logo */
+@media screen and (max-width: 399.98px) {
+  .sap-phonebar > :not(button, .sap-spacer, .sap-system) { display: none !important; } /* das Logo setzt display selbst */
+}
+
+/* Wenig Höhe, etwa im Querformat: Funktionen in einer Zeile zum Wischen */
+@media screen and (max-width: 699.98px) and (max-height: 599.98px), screen and (max-height: 479.98px) {
+  .sap-fkeybar { flex-wrap: nowrap; overflow-x: auto; padding: var(--space-1) var(--space-3); }
+  .sap-fkey-btn { flex: none; }
+}
+@media screen and (max-height: 479.98px) {
+  .sap-screen-title { flex-wrap: nowrap; }
+}
+
+/* Belegfluss auf dem Smartphone: Status und Betrag unter der Bezeichnung, die Linien links laufen durch */
+@container (max-width: 440px) {
+  .sap-flow-body { display: flex; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .sap-flow-main { flex: 1 0 100%; padding: var(--space-2) 0 0 var(--space-2); }
+  .sap-flow-status { flex: 1; width: auto; padding: 0 var(--space-2) var(--space-2); }
+  .sap-flow-amount { width: auto; padding: 0 0 var(--space-2); }
+}

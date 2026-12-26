@@ -1,6 +1,6 @@
 # Installationshandbuch
 
-**Stand:** 2026-12-25, Version 0.5.0. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
+**Stand:** 2026-12-26, Version 0.6.0. Für Administratoren, auch ohne Vorkenntnisse in Docker oder PostgreSQL.
 Betrieb und Fehlersuche: [RUNBOOK.md](RUNBOOK.md) · [Bekannte Grenzen](#bekannte-grenzen)
 
 TALVIX besteht aus zwei Teilen:
@@ -249,14 +249,14 @@ beendet das Setup sie nach Rückfrage. Vorher offene Eingaben sichern.
 ### Stille Installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.5.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.6.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installiert ohne Fenster, eine laufende App im Zielordner wird ohne Rückfrage beendet.
 - `/currentuser` installiert für den eigenen, `/allusers` für alle Benutzer (als Administrator ausführen).
 - `/D=` legt den Zielordner fest: letzter Schalter, ohne Anführungszeichen. Einen eigenen, leeren Ordner angeben, in dem
   der Benutzer schreiben darf, denn die Deinstallation löscht den ganzen Ordner. Ohne `/D=` gilt der Standardordner.
-- MSI: `msiexec /i TALVIX-0.5.0.msi /qn` als Administrator.
+- MSI: `msiexec /i TALVIX-0.6.0.msi /qn` als Administrator.
 
 Automatisch getestet sind die stille Installation der EXE für den eigenen Benutzer und die der MSI. Die EXE mit `/allusers` ist nicht
 erprobt.
@@ -413,6 +413,11 @@ Im Einzelnen:
 4. Weg B: den Prozess `talvix-server` beenden, dann `server\scripts\install.ps1 -NoDocker` bzw.
    `bash server/scripts/install.sh --no-docker` erneut ausführen. Wirkung wie bei Weg A.
 
+### Von 0.5.0 auf 0.6.0
+
+Nur die Oberfläche ändert sich: keine Migration, keine neuen Rechte, die Desktop-App 0.5.0 funktioniert weiter. Weg A baut die Weboberfläche
+neu. Bei Weg B mit `TALVIX_WEB_DIR` die [Oberfläche neu bauen](#im-browser-öffnen).
+
 ### Von 0.4.1 auf 0.5.0
 
 Beim ersten Start laufen die Migrationen 00012 bis 00019 von selbst. Zurück geht es danach nur mit dem Backup von vor dem Update:
@@ -453,7 +458,7 @@ eingerichtet. Offene Eingaben vorher sichern: `/S` beendet eine laufende App ohn
 aus dem [aktuellen Release](https://github.com/Seven64/talvix/releases/latest):
 
 ```powershell
-$v = '0.5.0'
+$v = '0.6.0'
 $setup = "$env:TEMP\TALVIX-Setup-$v.exe"
 Invoke-WebRequest "https://github.com/Seven64/talvix/releases/download/v$v/TALVIX-Setup-$v.exe" -OutFile $setup -UseBasicParsing
 Start-Process $setup -Wait -ArgumentList '/S /currentuser'

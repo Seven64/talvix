@@ -2,7 +2,7 @@
 
 [Deutsch](../BENUTZERHANDBUCH.md) · **English**
 
-**As of:** 2026-12-25, version 0.5.0. For users without prior knowledge. To try it out: [quick start](GUIDE.md).
+**As of:** 2026-12-26, version 0.6.0. For users without prior knowledge. To try it out: [quick start](GUIDE.md).
 
 **Important:** TALVIX is not audited accounting software. What is missing is listed under [Limits](#10-limits).
 
@@ -140,6 +140,23 @@ Every open transaction is a **session** and has a tab with a number. At most six
 transaction several times. A click or `Alt` and the number switches, the cross closes. A pencil in the tab means that entries there have
 not been saved yet. Reloading and logging off close all sessions.
 
+### On a smartphone
+
+Open the address of the server in the browser of the smartphone. The interface detects the size of the window and rearranges itself, also
+when you rotate the device; entries are kept. Unfolded foldables and tablets from 700 px in width show the usual layout.
+
+| You want to | How |
+|---|---|
+| start a transaction | the button at the top left opens Easy Access, the magnifying glass searches by name or code |
+| open a menu | the three dots at the top right list all menus one below the other, including “Print” and “Log off” |
+| go back one screen | arrow to the left of the command field |
+| get help on a field | tap the field, then the question mark next to the command field |
+| open a row | tap it once |
+| see all columns | swipe the table sideways, hide columns you do not need with the column icon |
+| switch sessions | tabs appear as soon as more than one session is open |
+
+“User information” in the menu shows client and user.
+
 ### Keyboard
 
 | Key | Effect |
@@ -181,7 +198,7 @@ being edited by another user”. Back or Exit releases it.
 
 ### Lists and tables
 
-A double-click or `Enter` opens a row if there is a document for it. The tools of a table are above it; a right-click offers the
+A double-click or `Enter`, or a single tap with the finger, opens a row if there is a document for it. The tools of a table are above it; a right-click offers the
 same functions. Point at a symbol to see its name.
 
 ![Material movements, grouped by transaction with subtotals](../images/alv-grid.png)

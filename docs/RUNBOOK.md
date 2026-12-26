@@ -80,7 +80,7 @@ Tabellen übertragen, DSN umstellen und mit `TALVIX_REQUIRE_RLS=true` starten.
 3. Migrationen laufen beim Start. Mehrere Instanzen dürfen gleichzeitig starten, ein Advisory Lock
    reiht sie auf.
 4. Kontrolle: `/readyz`, Log auf `WARNUNG`, `server audit-verify`.
-5. Schritte je Version: [Von 0.4.1 auf 0.5.0](INSTALLATION.md#von-041-auf-050).
+5. Schritte je Version: [Von 0.5.0 auf 0.6.0](INSTALLATION.md#von-050-auf-060), [Von 0.4.1 auf 0.5.0](INSTALLATION.md#von-041-auf-050).
 
 Docker Compose immer mit `--env-file server/.env` aufrufen, sonst gelten Standardpasswort und ein
 zufälliges MFA-Secret. Standardmäßig lauschen die Ports 8080, 5432 und 6379 nur auf `127.0.0.1`. `TALVIX_BIND` ändert das allein für
@@ -99,6 +99,8 @@ Connector-Läufe. Nach einem harten Abbruch bleiben Sitzungen gültig, Sperren l
 - `admin.lock_user` ohne `lock` sperrt; Entsperren braucht `"lock": false`.
 
 ## 5. Rollback
+
+**Von 0.6.0 auf 0.5.0** genügt der alte Programmstand, die Datenbank ist dieselbe.
 
 **Von 0.5.0 auf 0.4.1** führt nur das Backup von vor dem Update zurück, denn 0.5.0 bringt die Migrationen 00012 bis 00019 mit. Alles, was
 danach gebucht wurde, geht verloren. Das alte Backup lässt sich **nicht** über die aktualisierte Datenbank einspielen: `restore.*` bricht mit

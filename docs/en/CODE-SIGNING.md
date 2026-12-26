@@ -11,8 +11,8 @@ packages are unsigned.** The release text states which applies for every version
 For everyone who has downloaded a package. In PowerShell in the download folder:
 
 ```powershell
-Get-FileHash .\TALVIX-Setup-0.5.0.exe -Algorithm SHA256
-Get-AuthenticodeSignature .\TALVIX-Setup-0.5.0.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+Get-FileHash .\TALVIX-Setup-0.6.0.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\TALVIX-Setup-0.6.0.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
 - The hash must match the entry in `SHA256SUMS` in the [release](https://github.com/Seven64/talvix/releases).
