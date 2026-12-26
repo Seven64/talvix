@@ -37,6 +37,7 @@ export const GuiStatus: React.FC<GuiStatusProps> = ({
         key={fn.code + fn.text}
         type="button"
         className={`sap-fkey-btn${variant}`}
+        data-code={fn.code}
         onClick={() => !isDisabled && onFunctionPress(fn.code)}
         disabled={isDisabled}
         title={`${fn.text}${key ? ` · ${keyText(key, t)}` : ''} (${fn.code})`}

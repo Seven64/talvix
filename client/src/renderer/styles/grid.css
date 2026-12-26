@@ -13,7 +13,8 @@
 .sap-table.sap-grid tfoot { position: sticky; bottom: 0; z-index: 2; }
 .sap-table.sap-grid tfoot td { position: static; border-top: none; }
 .sap-table.sap-grid tfoot tr:first-child td { border-top: 1px solid var(--line); }
-/* Feste Zeilenhöhe für Listen: Die Fensterung rechnet mit GRID_ROW (28 px) aus TableControl.tsx. */
+/* Feste Zeilenhöhe für Listen: Die Fensterung rechnet mit GRID_ROW (28 px) aus TableControl.tsx,
+   bei Bedienung mit dem Finger mit GRID_ROW_TOUCH (styles/phone.css). */
 .sap-table.sap-grid-list tbody td { height: 28px; padding-top: 0; padding-bottom: 0; line-height: 19px; }
 .sap-table.sap-grid-list tbody .sap-table-empty { height: auto; padding: var(--space-5); }
 .sap-table.sap-grid tbody .sap-grid-gap td { height: auto; padding: 0; border: none; background: none; }

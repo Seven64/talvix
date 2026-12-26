@@ -134,16 +134,18 @@ export const DocFlowView: React.FC<{
               <span className="sap-flow-mark" data-open={d.hasChildren || undefined} aria-hidden="true">
                 <Icon name={d.reverses !== null ? 'undo' : TONE_ICON[d.tone] ?? 'circle'} size={14} />
               </span>
-              <span className="sap-flow-main">
-                <span className="sap-flow-name">
-                  <span>{d.kind}</span> <span className="sap-mono">{d.number}</span>
-                  {isCurrent && <span className="sap-flow-here">{t('flowCurrent')}</span>}
+              <span className="sap-flow-body">
+                <span className="sap-flow-main">
+                  <span className="sap-flow-name">
+                    <span>{d.kind}</span> <span className="sap-mono">{d.number}</span>
+                    {isCurrent && <span className="sap-flow-here">{t('flowCurrent')}</span>}
+                  </span>
+                  {notes.length > 0 && <span className="sap-flow-note">{notes.join(' · ')}</span>}
                 </span>
-                {notes.length > 0 && <span className="sap-flow-note">{notes.join(' · ')}</span>}
+                <span className="sap-flow-date">{d.date}</span>
+                <span className="sap-flow-status">{d.status}</span>
+                <span className="sap-flow-amount">{d.amount}</span>
               </span>
-              <span className="sap-flow-date">{d.date}</span>
-              <span className="sap-flow-status">{d.status}</span>
-              <span className="sap-flow-amount">{d.amount}</span>
             </li>
           )
         })}

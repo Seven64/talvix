@@ -5,6 +5,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { TableColumn, TableControl } from '@shared/types'
 import { useT } from '../i18n'
+import { PHONE, TOUCH, useMedia } from '../viewport'
 import { useAuthStore } from '../stores/authStore'
 import { layoutKey, standardLayout } from '../stores/layoutStore'
 import { useTransactionStore } from '../stores/transactionStore'
@@ -25,14 +26,17 @@ import { ValueInput } from './ValueInput'
 
 const MAX_ROWS = 500 // Obergrenze des Servers je Tabelle
 
-// Fensterung langer Listen: Zeilenhöhe wie in styles/grid.css, Vorrat ober- und unterhalb in Zeilen
+// Fensterung langer Listen: Zeilenhöhe wie in styles/grid.css und styles/phone.css, Vorrat ober- und unterhalb in Zeilen
 export const GRID_ROW = 28
+export const GRID_ROW_TOUCH = 40
 const WINDOW_FROM = 200
 const STEP = 10
 const VIEW_HEIGHT = 440
 const WIDTH_STEP = 10
 const PAGE = 10
 const ACTION_WIDTH = 52
+/** Mehr feste Breite ließe auf dem Smartphone keinen Platz für die übrigen Spalten. */
+const MAX_FIXED_PHONE = 160
 
 export interface CellHelp {
   row: number
@@ -66,6 +70,8 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
 }) => {
   const t = useT()
   const hintId = useId()
+  const phone = useMedia(PHONE)
+  const rowHeight = useMedia(TOUCH) ? GRID_ROW_TOUCH : GRID_ROW
   const { columns } = control
   const title = control.title || control.name
 
@@ -106,6 +112,7 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLTableSectionElement>(null)
   const addRef = useRef<HTMLButtonElement>(null)
+  const tapped = useRef(false)
   const pendingFocus = useRef<'item' | 'cell' | 'input' | null>(null)
 
   const { filters, sort, group, sums } = layout
@@ -120,7 +127,8 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
   const filtered = !isEditable && columns.some((c) => isActiveFilter(c, filters[c.field]))
   const width = (col: number) => layout.widths[columns[col].field] ?? defaultWidth(columns[col])
   const totalWidth = cols.reduce((sum, col) => sum + width(col), canEditRows ? ACTION_WIDTH : 0)
-  const fixedCount = cols.filter((col) => layout.fixed.includes(columns[col].field)).length
+  const fixedCols = cols.filter((col) => layout.fixed.includes(columns[col].field))
+  const fixedCount = phone && fixedCols.reduce((sum, col) => sum + width(col), 0) > MAX_FIXED_PHONE ? 0 : fixedCols.length
   const groupColumn = columns.find((c) => c.field === group)
 
   /** Nächste Zeile in Schrittrichtung, die den Fokus nehmen kann (nur im Block: nur Datenzeilen). */
@@ -520,6 +528,10 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
   const headRows = !isEditable && rows.length > 0 ? 2 : 1
   const colSpan = cols.length + (canEditRows ? 1 : 0)
 
+  const pickRow = (e: React.MouseEvent, index: number) => {
+    if (!(e.target as HTMLElement).closest('input, select, textarea, button')) onPick?.(index)
+  }
+
   const renderItem = (item: Item, position: number) => {
     const rowIndex = { 'aria-rowindex': headRows + position + 1 }
     if (item.kind === 'sum') {
@@ -552,9 +564,9 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
         {...rowIndex}
         {...focusable}
         className={canPick ? 'sap-table-pickable' : undefined}
-        onDoubleClick={canPick && !block ? (e) => {
-          if (!(e.target as HTMLElement).closest('input, select, textarea, button')) onPick?.(index)
-        } : undefined}
+        // Maus: Doppelklick. Finger: einmal tippen, denn Doppeltippen vergrößert auf manchen Geräten die Seite.
+        onClick={canPick && !block ? (e) => { if (tapped.current) pickRow(e, index) } : undefined}
+        onDoubleClick={canPick && !block ? (e) => { if (!tapped.current) pickRow(e, index) } : undefined}
       >
         {cols.map((col, at) => (
           <td
@@ -591,7 +603,7 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
   // Lange Listen: nur der sichtbare Ausschnitt samt Vorrat. Die Zeile mit Fokus bleibt immer im Dokument.
   const renderBody = () => {
     if (isEditable || items.length <= WINDOW_FROM || printing === 'page') return items.map(renderItem)
-    const visible = Math.ceil((scrollRef.current?.clientHeight || VIEW_HEIGHT) / GRID_ROW)
+    const visible = Math.ceil((scrollRef.current?.clientHeight || VIEW_HEIGHT) / rowHeight)
     const from = Math.max(0, Math.min(scrollStep, items.length - visible) - STEP)
     const to = Math.min(items.length, from + visible + 3 * STEP)
     const keep = blockHead?.item ?? current
@@ -600,7 +612,7 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
     else if (keep >= to) shown.push(keep)
     const out: React.ReactNode[] = []
     const gap = (count: number, before: number) => {
-      if (count > 0) out.push(<tr key={`gap-${before}`} className="sap-grid-gap" aria-hidden="true"><td colSpan={colSpan} style={{ height: count * GRID_ROW }} /></tr>)
+      if (count > 0) out.push(<tr key={`gap-${before}`} className="sap-grid-gap" aria-hidden="true"><td colSpan={colSpan} style={{ height: count * rowHeight }} /></tr>)
     }
     let next = 0
     for (const position of shown) {
@@ -626,7 +638,7 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
         ref={scrollRef}
         className="sap-table-scroll"
         onScroll={(e) => {
-          const step = Math.floor(e.currentTarget.scrollTop / GRID_ROW / STEP) * STEP
+          const step = Math.floor(e.currentTarget.scrollTop / rowHeight / STEP) * STEP
           if (step !== scrollStep) setScrollStep(step)
         }}
         onContextMenu={onContextMenu}
@@ -739,6 +751,7 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
           </thead>
           <tbody
             ref={bodyRef}
+            onPointerDown={(e) => { tapped.current = e.pointerType === 'touch' || e.pointerType === 'pen' }}
             onMouseDown={block ? (e) => {
               const at = spotOf(e.target)
               if (!at || e.button !== 0) return

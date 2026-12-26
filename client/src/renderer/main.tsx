@@ -3,6 +3,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import './styles/grid.css' // nach App: ergänzt die Tabellenregeln aus sap.css
+import './styles/phone.css' // zuletzt: passt alle anderen an kleine Fenster an
 
 // Electron API type declaration
 declare global {

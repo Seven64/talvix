@@ -67,7 +67,7 @@ function UsersSection() {
           } catch (e) { toast(errorText(e, 'errGeneric'), 'E') }
         }}>{t('create')}</button>
       </div>
-      <table className="sap-admin-table">
+      <div className="sap-admin-scroll"><table className="sap-admin-table">
         <thead><tr><th>{t('user')}</th><th>{t('status')}</th><th>{t('roles')}</th><th>{t('created')}</th><th>{t('lastLogin')}</th><th>{t('action')}</th></tr></thead>
         <tbody data-empty={t('noEntries')}>{users.map((u) => (
           <tr key={u.id}>
@@ -81,7 +81,7 @@ function UsersSection() {
             </td>
           </tr>
         ))}</tbody>
-      </table>
+      </table></div>
     </div>
   )
 }
@@ -108,10 +108,10 @@ function RolesSection() {
         <label>{t('roleNew')}<input className="sap-field" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('roleNamePlaceholder')} /></label>
         <button type="button" className="sap-btn sap-btn-primary" onClick={() => void run(async () => { await api('/api/v1/admin/roles', { method: 'POST', body: JSON.stringify({ name }) }); setName('') }, 'roleCreated')}>{t('roleCreate')}</button>
       </div>
-      <table className="sap-admin-table">
+      <div className="sap-admin-scroll"><table className="sap-admin-table">
         <thead><tr><th>{t('role')}</th><th>{t('permissions')}</th><th>{t('users')}</th></tr></thead>
         <tbody data-empty={t('noEntries')}>{roles.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.perms}</td><td>{r.users}</td></tr>)}</tbody>
-      </table>
+      </table></div>
       <div className="sap-admin-form">
         <label>{t('role')}
           <select className="sap-field" value={permForm.roleId} onChange={(e) => setPermForm({ ...permForm, roleId: e.target.value })}>
@@ -156,8 +156,8 @@ function TenantsSection() {
           catch (e) { toast(errorText(e, 'errGeneric'), 'E') }
         }}>{t('create')}</button>
       </div>
-      <table className="sap-admin-table"><thead><tr><th>{t('name')}</th><th>{t('status')}</th><th>{t('created')}</th></tr></thead>
-        <tbody data-empty={t('noEntries')}>{tenants.map((c) => <tr key={c.id}><td>{c.name}</td><td>{stateText(c.status)}</td><td>{formatDateTime(c.created_at)}</td></tr>)}</tbody></table>
+      <div className="sap-admin-scroll"><table className="sap-admin-table"><thead><tr><th>{t('name')}</th><th>{t('status')}</th><th>{t('created')}</th></tr></thead>
+        <tbody data-empty={t('noEntries')}>{tenants.map((c) => <tr key={c.id}><td>{c.name}</td><td>{stateText(c.status)}</td><td>{formatDateTime(c.created_at)}</td></tr>)}</tbody></table></div>
     </div>
   )
 }
@@ -175,7 +175,7 @@ function SessionsSection() {
     <div>
       <SectionTitle>{t('sessions')}</SectionTitle>
       <button type="button" className="sap-btn" onClick={() => void load()}>{t('refresh')}</button>
-      <table className="sap-admin-table"><thead><tr><th>{t('user')}</th><th>{t('created')}</th><th>{t('lastActivity')}</th><th>{t('validUntil')}</th><th>{t('action')}</th></tr></thead>
+      <div className="sap-admin-scroll"><table className="sap-admin-table"><thead><tr><th>{t('user')}</th><th>{t('created')}</th><th>{t('lastActivity')}</th><th>{t('validUntil')}</th><th>{t('action')}</th></tr></thead>
         <tbody data-empty={t('noEntries')}>{sessions.map((s) => (
           <tr key={s.id}><td>{s.username}</td><td>{formatDateTime(s.created_at)}</td>
             <td>{formatDateTime(s.last_activity)}</td><td>{formatDateTime(s.expires_at)}</td>
@@ -183,7 +183,7 @@ function SessionsSection() {
               try { await api(`/api/v1/admin/sessions/${s.id}`, { method: 'DELETE' }); await load(); toast({ key: 'sessionEnded' }, 'S') }
               catch (e) { toast(errorText(e, 'errGeneric'), 'E') }
             }}>{t('endSession')}</button></td></tr>
-        ))}</tbody></table>
+        ))}</tbody></table></div>
     </div>
   )
 }
@@ -230,11 +230,11 @@ function AuditSection() {
         <button type="button" className="sap-btn" onClick={() => void exportAs('json')}>{t('exportAs', { format: 'JSON' })}</button>
         <button type="button" className="sap-btn" onClick={() => void exportAs('csv')}>{t('exportAs', { format: 'CSV' })}</button>
       </div>
-      <table className="sap-admin-table"><thead><tr><th>{t('time')}</th><th>{t('actor')}</th><th>{t('action')}</th><th>{t('object')}</th><th>{t('hash')}</th></tr></thead>
+      <div className="sap-admin-scroll"><table className="sap-admin-table"><thead><tr><th>{t('time')}</th><th>{t('actor')}</th><th>{t('action')}</th><th>{t('object')}</th><th>{t('hash')}</th></tr></thead>
         <tbody data-empty={t('noEntries')}>{entries.map((e) => (
           <tr key={e.id}><td>{formatDateTime(e.created_at)}</td><td title={e.actor}>{e.actor_name || e.actor}</td><td>{e.action}</td>
             <td>{e.obj_type}:{e.obj_id}</td><td className="sap-mono">{String(e.hash).slice(0, 12)}…</td></tr>
-        ))}</tbody></table>
+        ))}</tbody></table></div>
       {entries.length >= AUDIT_ROWS && <p className="sap-help-info">{t('auditLimited', { n: AUDIT_ROWS })}</p>}
     </div>
   )
@@ -269,8 +269,8 @@ function MessagesSection() {
           catch (e) { toast(errorText(e, 'errGeneric'), 'E') }
         }}>{t('createItem')}</button>
       </div>
-      <table className="sap-admin-table"><thead><tr><th>{t('title')}</th><th>{t('text')}</th><th>{t('severity')}</th><th>{t('scope')}</th><th>{t('from')}</th></tr></thead>
-        <tbody data-empty={t('noEntries')}>{msgs.map((m) => <tr key={m.id}><td>{m.title}</td><td>{m.body}</td><td>{stateText(m.severity)}</td><td>{m.global ? t('scopeGlobal') : t('client')}</td><td>{m.created_by}</td></tr>)}</tbody></table>
+      <div className="sap-admin-scroll"><table className="sap-admin-table"><thead><tr><th>{t('title')}</th><th>{t('text')}</th><th>{t('severity')}</th><th>{t('scope')}</th><th>{t('from')}</th></tr></thead>
+        <tbody data-empty={t('noEntries')}>{msgs.map((m) => <tr key={m.id}><td>{m.title}</td><td>{m.body}</td><td>{stateText(m.severity)}</td><td>{m.global ? t('scopeGlobal') : t('client')}</td><td>{m.created_by}</td></tr>)}</tbody></table></div>
     </div>
   )
 }
@@ -308,7 +308,7 @@ function ApiKeysSection() {
           <button type="button" className="sap-btn" onClick={() => void copyText(createdKey).then((ok) => { if (!ok) toast({ key: 'gridCopyFailed' }, 'E') })}>{t('copy')}</button>
         </div>
       )}
-      <table className="sap-admin-table"><thead><tr><th>{t('name')}</th><th>{t('scopes')}</th><th>{t('lastUsedAt')}</th><th>{t('expires')}</th><th>{t('status')}</th><th>{t('action')}</th></tr></thead>
+      <div className="sap-admin-scroll"><table className="sap-admin-table"><thead><tr><th>{t('name')}</th><th>{t('scopes')}</th><th>{t('lastUsedAt')}</th><th>{t('expires')}</th><th>{t('status')}</th><th>{t('action')}</th></tr></thead>
         <tbody data-empty={t('noEntries')}>{keys.map((k) => (
           <tr key={k.id}><td>{k.name}</td><td>{(k.scopes ?? []).join(', ')}</td>
             <td>{k.last_used_at ? formatDateTime(k.last_used_at) : '—'}</td>
@@ -318,7 +318,7 @@ function ApiKeysSection() {
               try { await api(`/api/v1/admin/api-keys/${k.id}`, { method: 'DELETE' }); await load(); toast({ key: 'keyRevoked' }, 'S') }
               catch (e) { toast(errorText(e, 'errGeneric'), 'E') }
             }}>{t('revoke')}</button>}</td></tr>
-        ))}</tbody></table>
+        ))}</tbody></table></div>
     </div>
   )
 }
@@ -346,7 +346,7 @@ function WebhooksSection() {
           catch (e) { toast(errorText(e, 'errGeneric'), 'E') }
         }}>{t('create')}</button>
       </div>
-      <table className="sap-admin-table"><thead><tr><th>{t('name')}</th><th>URL</th><th>{t('events')}</th><th>{t('enabled')}</th><th>{t('actions')}</th></tr></thead>
+      <div className="sap-admin-scroll"><table className="sap-admin-table"><thead><tr><th>{t('name')}</th><th>URL</th><th>{t('events')}</th><th>{t('enabled')}</th><th>{t('actions')}</th></tr></thead>
         <tbody data-empty={t('noEntries')}>{hooks.map((h) => (
           <tr key={h.id}><td>{h.name}</td><td className="sap-mono">{h.url}</td>
             <td>{(h.events ?? []).join(', ') || t('allEvents')}</td><td>{h.enabled ? t('yes') : t('no')}</td>
@@ -360,7 +360,7 @@ function WebhooksSection() {
                 catch (e) { toast(errorText(e, 'errGeneric'), 'E') }
               }}>{t('delete')}</button>
             </div></td></tr>
-        ))}</tbody></table>
+        ))}</tbody></table></div>
     </div>
   )
 }
@@ -423,7 +423,7 @@ function ConnectorsSection() {
         await load()
       }, 'connectorCreated')}>{t('connectorCreate')}</button>
 
-      <table className="sap-admin-table">
+      <div className="sap-admin-scroll"><table className="sap-admin-table">
         <thead><tr><th>{t('name')}</th><th>{t('type')}</th><th>{t('interval')}</th><th>{t('lastUsed')}</th><th>{t('actions')}</th></tr></thead>
         <tbody data-empty={t('noEntries')}>{list.map((c) => (
           <tr key={c.id}><td>{c.name}</td><td>{c.connector_id}</td><td>{c.schedule_interval_minutes || '—'}</td>
@@ -453,13 +453,13 @@ function ConnectorsSection() {
               }, 'connectorDeleted')}>{t('delete')}</button>
             </div></td></tr>
         ))}</tbody>
-      </table>
+      </table></div>
 
       {runs.length > 0 && (
-        <table className="sap-admin-table">
+        <div className="sap-admin-scroll"><table className="sap-admin-table">
           <thead><tr><th>{t('run')}</th><th>{t('status')}</th><th>{t('rowsRead')}</th><th>{t('rowsWritten')}</th><th>{t('dry')}</th><th>{t('error')}</th></tr></thead>
           <tbody data-empty={t('noEntries')}>{runs.map((r) => <tr key={r.id}><td>#{r.id}</td><td>{stateText(r.status)}</td><td>{r.rows_seen}</td><td>{r.rows_written}</td><td>{r.dry_run ? t('yes') : t('no')}</td><td>{r.error ?? '—'}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       )}
     </div>
   )
