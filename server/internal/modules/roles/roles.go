@@ -20,17 +20,19 @@ type Template struct {
 	Codes             []string
 }
 
-var accounting = []string{"FB50", "FBL3N", "FC10", "MIRO", "F-28", "F-53", "FBL5N", "FBL1N", "F150", "FF_5", "BP", "ME23N", "VA03", "MB51"}
+var accounting = []string{"FB50", "FBL3N", "FC10", "MIRO", "F-28", "F-53", "FBL5N", "FBL1N", "F150", "FF_5", "BP", "ME23N", "VA03", "MB51", "ZKASSE"}
+
+var warehouse = []string{"MIGO", "VL01N", "MMBE", "MB51", "MM03", "ME23N", "VA03", "ZRET", "ZSCAN", "ZLABEL"}
 
 // Templates in der Reihenfolge der Anlage. Rechte auf Benutzer, Rollen und
 // Mandanten (SU01, Verwaltung) enthält bewusst keine davon.
 var Templates = []Template{
 	{"PURCHASING", "Einkauf: Bestellungen und Material pflegen", []string{"ME21N", "ME22N", "ME23N", "MM01", "MM02", "MM03", "MMBE", "MB51",
-		"ME11", "ME13"}},
+		"ME11", "ME13", "ZLABEL"}},
 	{"SALES", "Verkauf: Aufträge und Fakturen", []string{"VA01", "VA02", "VA03", "VF01", "MM03", "MMBE",
 		"VK11", "VK13"}},
-	{"WAREHOUSE", "Lager: Wareneingang, Warenausgang und Bestand", []string{"MIGO", "VL01N", "MMBE", "MB51", "MM03", "ME23N", "VA03",
-		"ZRET"}},
+	{"WAREHOUSE", "Lager: Wareneingang, Warenausgang und Bestand", warehouse},
+	{"WAREHOUSE_LEAD", "Lagerleitung: zusätzlich Buchungen ohne Auftrag", append(slices.Clone(warehouse), "MB1A", "MB1C")},
 	{"ACCOUNTING", "Buchhaltung: Belege, Rechnungen und Zahlungen", accounting},
 	{"ACCOUNTING_LEAD", "Buchhaltungsleitung: zusätzlich Perioden und Jahresabschluss", append(slices.Clone(accounting), "OB52", "FAGLGVTR",
 		"OBY6", "FTXP", "ZDATEV", "ZGOBD", "FOTV", "ZIMPORT")},

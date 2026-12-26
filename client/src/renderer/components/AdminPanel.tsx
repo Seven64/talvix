@@ -291,7 +291,7 @@ function ApiKeysSection() {
       <SectionTitle>{t('apiKeys')}</SectionTitle>
       <div className="sap-admin-form">
         <label>{t('name')}<input className="sap-field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>{t('scopesComma')}<input className="sap-field" value={form.scopes} onChange={(e) => setForm({ ...form, scopes: e.target.value })} placeholder="admin, scim" /></label>
+        <label>{t('scopesComma')}<input className="sap-field" value={form.scopes} onChange={(e) => setForm({ ...form, scopes: e.target.value })} placeholder="admin, scim, pos" /></label>
         <label>{t('validDays')}<NumberInput className="sap-field" length={5} value={form.expires_days} onChange={(expires_days) => setForm({ ...form, expires_days })} /></label>
         <button type="button" className="sap-btn sap-btn-primary" onClick={async () => {
           try {

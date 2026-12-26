@@ -95,6 +95,8 @@ export interface ScreenField {
   secret?: boolean // Eingabe verdeckt, der Server liefert den Wert nie zurück
   value_help?: string // Name der Wertehilfe für valuehelp.query
   options?: ValueOption[]
+  /** Kamera anbieten: Feld füllen, zusätzlich ENTER senden, oder nach jedem Code ENTER senden und weiterlesen */
+  scan?: 'fill' | 'enter' | 'series'
 }
 
 export interface TableColumn {

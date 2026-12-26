@@ -3,6 +3,62 @@
 Alle wichtigen Änderungen an TALVIX. Aufbau nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Setup-Dateien und
 Prüfsummen stehen beim jeweiligen [Release](https://github.com/Seven64/talvix/releases).
 
+## [0.7.0] - 2026-12-26
+
+**Update:** Vorher ein Backup erstellen. Beim ersten Start passt der Server die Datenbank an (Migrationen 00020 und 00021), zurück geht es dann nur mit
+dem Backup. Bestehende Rollen erhalten die neuen Rechte **nicht** von selbst:
+[Rechte nach dem Update](docs/INSTALLATION.md#rechte-nach-dem-update).
+
+**Lizenz ab dieser Version:** Privat selbst betreiben, lernen und Homelab bleiben kostenlos. Unternehmen und andere Organisationen nutzen
+TALVIX auf Anfrage gegen Bezahlung, auch für Tests: [LICENSING.md](LICENSING.md).
+
+### Hinzugefügt
+
+**Barcode-Scanner**
+
+- `ZSCAN` zählt Ware per Barcode und bucht sie: Eingang zur Bestellung, Ausgang zum Kundenauftrag, beides auch ohne.
+- **Produkt nachschlagen:** Ein Scan im Menü von `ZSCAN` zeigt Stammdaten, Preis und Bestand.
+- **Neue Produkte per Scan anlegen:** Ist ein Code unbekannt, öffnet sich die Maske zum Anlegen mit dem Barcode, auch mitten im Wareneingang.
+- Gelesen wird mit der Kamera im Browser, von einem Foto, mit einem Hand-Scanner oder von Hand. Die Erkennung läuft auf dem Gerät.
+  Die Kamera braucht HTTPS.
+- **USB-, Funk- und Bluetooth-Scanner** funktionieren ohne Treiber und ohne ins Feld zu klicken. Ohne offene Transaktion zeigt ein Scan das Produkt.
+- Materialstamm und Datenübernahme haben ein Feld `Barcode`. Die Suche in `MM02`, `MM03` und `MMBE` findet es auch.
+
+**Etiketten**
+
+- `ZLABEL` druckt Aufkleber mit Barcode in sieben DYMO-Größen als PDF, auch direkt aus `MM01`, `MM03` und `ZSCAN`. Beim Scannen führen sie
+  zurück zum Produkt. Ohne eigenen Barcode steht die Materialnummer darauf.
+- PDF-Dateien lassen sich am Computer mit „Drucken“ direkt drucken.
+
+**Kassensystem**
+
+- Schnittstelle `/api/v1/pos` für Umsätze und Artikel, mit eigenem Scope `pos` für API-Keys: [KASSE.md](docs/KASSE.md). TALVIX ist selbst keine Kasse.
+- `ZKASSE` zeigt, bucht und storniert Kassenumsätze und liest sie aus CSV oder XLSX ein. Gebucht werden Geld, Erlös, Umsatzsteuer und Bestand.
+- DATEV-Export und Prüferexport enthalten die Kassenumsätze. Neues Standardkonto 1030 „Kartenzahlungen unterwegs“.
+
+**Buchungen ohne Bestellung oder Auftrag**
+
+- `MB1C` bucht Eingänge, `MB1A` Ausgänge, mit Pflichtangabe eines Grundes, Bewertung, Gegenkonto und Storno.
+- Neue Vorlagenrolle `WAREHOUSE_LEAD`. Die Rolle `WAREHOUSE` darf weiter nur zu Bestellung und Auftrag buchen.
+
+**Smartphone und HTTPS**
+
+- Mit HTTPS per IP zeigt der Server unter `http://<Adresse>` eine Seite, die das Zertifikat ausgibt und je Gerät erklärt, wie es eingerichtet wird.
+- Tabellen zum Ausfüllen, etwa in `MIGO`, `VL01N`, `MIRO` und `CO11N`, stehen als Karten untereinander.
+- Eigene Anleitung für das Handy: [TALVIX auf dem Smartphone](docs/SMARTPHONE.md).
+
+### Geändert
+
+- Der Prüferexport (`ZGOBD`) enthält in `warenbewegungen.csv` zusätzlich die Spalte „Notiz“.
+- Die Sicherheitsrichtlinie der Weboberfläche erlaubt WebAssembly (`wasm-unsafe-eval`), das die Erkennung braucht, und eigene Dateien im
+  Druckrahmen (`frame-src blob:`).
+
+### Geprüft
+
+Automatische Tests und Bedienung im Browser (Chromium), auch über HTTPS mit selbst ausgestelltem Zertifikat. Kamera und Hand-Scanner sind dabei
+simuliert, die Etiketten aller sieben Größen als Bild mit einem Barcode-Leser gelesen, die Kasse mit nachgestellten Aufrufen geprüft. **Noch nicht erprobt:** echte
+Smartphones, Safari, echte Hand-Scanner, ein DYMO-Drucker und ein echtes Kassensystem.
+
 ## [0.6.0] - 2026-12-26
 
 **Update:** Server neu bauen, dann bringt er die neue Weboberfläche mit. Keine Migration, keine neuen Rechte.
@@ -112,12 +168,7 @@ Schritt für Schritt: [Von 0.4.1 auf 0.5.0](docs/INSTALLATION.md#von-041-auf-050
 
 ## [0.4.1] - 2026-12-25
 
-**Update:** Nur die Lizenz ändert sich. Funktionen und Datenbank sind gleich wie in 0.4.0.
-
-### Geändert
-
-- Lizenz: TALVIX steht jetzt unter der [GNU AGPL 3.0](LICENSE). Auch Unternehmen und andere Organisationen dürfen es kostenlos und
-  ohne Anfrage nutzen, siehe [LICENSING.md](LICENSING.md). Für Version 0.4.0 gilt weiter die beiliegende Lizenz.
+Funktionen und Datenbank sind gleich wie in 0.4.0.
 
 ## [0.4.0] - 2026-12-25
 
@@ -133,8 +184,6 @@ zu öffnen, setzt die Datei zurück und nimmt `--lan`:
 - Installationsskripte: `--lan` und `--bind ADRESSE` (Windows: `-Lan`, `-Bind`) legen fest, auf welcher Adresse der Server lauscht. Die
   Wahl bleibt in `server/.env` als `TALVIX_BIND` gespeichert.
 - Schalter „Stornierte Belege“ in `FBL3N`, `MIRO` und `VF01`.
-- Lizenz: private Nutzung, Lernen und Homelab frei, Unternehmen und andere Organisationen nur nach Freigabe, siehe [LICENSING.md](LICENSING.md). Der Text ist
-  ein juristisch ungeprüfter Entwurf.
 - Handbuch: Zugriff im eigenen Netz, SSH-Tunnel, Sicherung von `server/.env`, Update-Befehle und weitere Fehlerhilfe.
 
 ### Geändert

@@ -82,7 +82,7 @@ const WITHOUT_HISTORY = ['SELECT', 'DATS', 'LCHR', 'RAW', 'XSTRING', 'FILE']
 
 /** Felder, deren Eingaben gemerkt und vorgeschlagen werden dürfen. */
 export const hasHistory = (f: ScreenModel['fields'][number]): boolean =>
-  !f.readonly && !f.secret && !f.options?.length && !WITHOUT_HISTORY.includes(f.type) && !SECRET_NAME.test(f.name)
+  !f.readonly && !f.secret && f.scan !== 'series' && !f.options?.length && !WITHOUT_HISTORY.includes(f.type) && !SECRET_NAME.test(f.name)
 
 /** Merkt nach einer erfolgreichen Aktion, was der Benutzer in der Maske geändert hat. */
 export function rememberFields(screen: ScreenModel, sent: Record<string, unknown>) {

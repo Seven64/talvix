@@ -120,6 +120,7 @@ services:
       - "443:443/udp"
     volumes:
       - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infra/zertifikat:/etc/caddy/zertifikat:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

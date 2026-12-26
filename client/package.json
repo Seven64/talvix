@@ -1,8 +1,8 @@
 {
   "name": "talvix-client",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "SEE LICENSE IN ../LICENSE",
   "description": "TALVIX Client — Electron + React + TypeScript, Web + Desktop aus einer Codebasis",
   "author": "TALVIX",
   "main": "dist/main/main.js",
@@ -23,12 +23,13 @@
     "electron-updater": "^6.8.11",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "zustand": "^5.0.0"
+    "zustand": "^5.0.0",
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@typescript-eslint/eslint-plugin": "^8.15.0",

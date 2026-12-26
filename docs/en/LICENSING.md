@@ -1,60 +1,73 @@
-# Understanding the license
+# Understanding and requesting a license
 
 [Deutsch](../../LICENSING.md) · **English**
 
-TALVIX is free software (open source) under the **GNU Affero General Public License, version 3** (SPDX: `AGPL-3.0-only`).
-Individuals, companies, the self-employed, public authorities, associations and educational institutions may use TALVIX free of
-charge, including commercially. No request or approval is needed.
+> [!WARNING]
+> Draft. [LICENSE](../../LICENSE) and this page have not been reviewed by a lawyer and are not legal advice.
 
-Copyright (C) 2026 the owner of the GitHub account [Seven64](https://github.com/Seven64) and contributors.
+This page explains the [LICENSE](../../LICENSE). Only its German text is binding.
 
-This page explains the license in short form and is not legal advice. Only the English text in [LICENSE](../../LICENSE) is binding.
+| Who | Terms |
+|---|---|
+| Individuals: self-hosting, learning, homelab | free of charge, no request needed |
+| Companies, self-employed, public authorities, associations and other organizations | on request, against payment, also for tests |
+
+The source code can be read by anyone (“source-available”). TALVIX is not open source software because the license restricts how it may
+be used.
 
 ## May I …?
 
 | Case | Allowed? |
 |---|---|
-| Use TALVIX privately, in a homelab or for learning | Yes |
-| Test TALVIX in a company and use it in production | Yes |
-| Use TALVIX in a public authority, association, school or university | Yes |
-| Modify the source code and run the modified version internally only | Yes. Anyone who uses it over the network must be able to get its source code |
-| Set up, adapt or operate TALVIX for customers, including for payment | Yes, with the obligations below |
-| Offer TALVIX as a service on the internet (hosting, SaaS) | Yes, with the obligations below |
-| Redistribute or sell TALVIX, modified or not | Yes, under the AGPL and with source code |
-| Build TALVIX into a product whose source code stays closed, and distribute that product | No, the combined work must be under the AGPL |
+| Install TALVIX at home and try it out | Yes |
+| Run TALVIX in a homelab, also on a server I rent myself, only for me and my household | Yes |
+| Learn accounting or ERP processes privately with TALVIX | Yes |
+| Use TALVIX as a student for my own learning or a term paper | Yes |
+| Read the source code and change it for myself | Yes |
+| Pass an unmodified copy including the LICENSE to friends free of charge | Yes, for their private use |
+| Fork it on GitHub and open a pull request | Yes, the LICENSE stays in the fork |
+| Publish a modified version outside GitHub | No, only with approval |
+| Provide TALVIX at a school or university for teaching or in a lab | On request, for the institution |
+| Test TALVIX in a company, even briefly and with test data | On request, against payment |
+| Use TALVIX only internally in a company | On request, against payment |
+| Manage my business, practice or side job with it | On request, against payment |
+| Use TALVIX in an association, also a non-profit one | On request, against payment |
+| Use TALVIX in a public authority | On request, against payment |
+| Set up, adapt or operate TALVIX for customers | On request, against payment |
+| Offer TALVIX as a service on the internet (hosting, SaaS) | On request, against payment |
+| Sell TALVIX or build it into a product | On request, against payment |
 
-## Obligations
+Your case is missing or unclear? Then ask before using it.
 
-Anyone who only runs an **unmodified** version themselves has no special obligations. Otherwise, the main points are:
+## Requesting a license
 
-- **Redistribution:** the license text and copyright notices are kept. Recipients get the complete corresponding source code
-  under the AGPL (sections 4 to 6).
-- **Modifications:** modified versions must be marked as modified and are also under the AGPL when distributed (section 5).
-- **Network operation:** anyone running a modified version prominently offers the source code of that version, free of charge, to
-  everyone who uses it over a network (section 13).
+1. Open a [license request on GitHub](https://github.com/Seven64/talvix/issues/new?template=lizenzanfrage.yml). You need a GitHub account.
+   The form is in German; you may answer in English.
+2. **The issue is public.** Do not enter anything confidential: no private contact details, prices, contracts, credentials or business
+   data. A general description is enough.
+3. The rights holder (the owner of the GitHub account Seven64) replies and, if needed, agrees scope, price, terms and a confidential
+   channel for details. There is no fixed response time.
+4. **Use TALVIX only after explicit approval in text form.** No reply, a confirmation of receipt or a closed issue is not an approval.
+5. Keep the approval. It applies only to the organization and the scope it names.
 
-Your own business data, documents and reports are not covered by the license.
+```text
+We would like to use TALVIX.
 
-## Older versions
+Organization and type:       (e.g. trading company, association, university)
+Purpose:                     (e.g. test, internal use, operation for customers)
+Scope:                       (number of users, locations, installations)
+Period:                      (from, to, or unlimited)
+Changes to the source code:  (yes or no, which)
+Passing on to third parties: (yes or no, to whom)
 
-The AGPL applies from version 0.4.1. Nothing changes for versions published earlier:
-
-- **0.4.0** comes with its own license, which companies and other organizations may use only after approval.
-- **0.2.0 to 0.3.0** were published without a license.
-
-Companies should therefore use version 0.4.1 or later.
+We are aware that use is subject to payment and that we may use TALVIX only after written approval.
+```
 
 ## Your own responsibility in operation
 
-- **Warranty and liability:** TALVIX is provided without warranty to the extent permitted by law (sections 15 to 17). There is no
-  entitlement to maintenance, updates or support.
 - **Data protection:** whoever operates TALVIX is responsible for GDPR compliance, for example legal basis, access rights,
-  deletion and information requests.
+  deletion and information requests. License and approval say nothing about whether a particular use is lawful.
 - **Accounting:** it is neither audited nor certified and does not replace a tax advisor.
-
-## Name and logo
-
-The license concerns the copyright in the code. It does not grant any trademark rights.
 
 ## Third-party components
 
@@ -65,10 +78,5 @@ either RSALv2 or SSPLv1.
 
 ## Contributions
 
-Contributions are published under the AGPL like the rest of TALVIX. As before, the following also applies: with a pull request you grant
-the rights holder (the owner of the GitHub account Seven64) the non-exclusive, royalty-free right, unlimited in time and territory,
-to use, modify, distribute and make publicly available the contribution as part of TALVIX, and also to license it under other
-terms, including commercially. You remain the author.
-
-You confirm that you are entitled to make the contribution, and you name third-party parts and their licenses. If you do not want
-this, please do not submit a contribution.
+With a pull request you grant the rights holder the rights in section 7 of the LICENSE. This allows the contribution to be used in
+commercially licensed versions as well. You remain the author. If you do not want this, please do not submit a contribution.

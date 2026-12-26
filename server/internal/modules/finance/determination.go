@@ -32,6 +32,12 @@ const (
 
 	Opening Purpose = "OPENING" // Gegenkonto übernommener Anfangsbestände
 	WIP     Purpose = "WIP"     // Fertigung: entnommene Komponenten bis zum Zugang des Erzeugnisses
+
+	FreeReceipt Purpose = "FREE_RECEIPT" // Gegenkonto für Zugänge ohne Bestellung
+	FreeIssue   Purpose = "FREE_ISSUE"   // Gegenkonto für Abgänge ohne Auftrag
+
+	POSCash Purpose = "POS_CASH" // Bareinnahmen des Kassensystems
+	POSCard Purpose = "POS_CARD" // Kartenzahlungen, bis die Bank sie gutschreibt
 )
 
 type purposeRule struct {
@@ -62,6 +68,12 @@ var (
 
 		Opening: {"Eröffnungskonto", "3090", []string{"EQUITY"}},
 		WIP:     {"Fertigung in Arbeit", "1320", []string{"ASSET"}},
+
+		FreeReceipt: {"Wareneingang ohne Bestellung", "4510", profitLoss},
+		FreeIssue:   {"Warenausgang ohne Auftrag", "5910", profitLoss},
+
+		POSCash: {"Bareinnahmen der Kasse", "1010", []string{"ASSET"}},
+		POSCard: {"Kartenzahlungen der Kasse", "1030", []string{"ASSET"}},
 	}
 )
 

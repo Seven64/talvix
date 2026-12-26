@@ -2,12 +2,12 @@
 
 [Deutsch](../PROTOCOL.md) · **English**
 
-**As of:** 2026-12-25, version 0.5.0. For integrators: how your own client talks to the TALVIX server.
+**As of:** 2026-12-26, version 0.7.0. For integrators: how your own client talks to the TALVIX server.
 
 | Interface | Address | Purpose |
 |---|---|---|
 | WebSocket | `/ws` | dialogs: start transactions, fill in screens, post documents |
-| REST | `/api/v1`, `/scim/v2/Users` | logon, administration, audit log, connectors, files |
+| REST | `/api/v1`, `/scim/v2/Users` | logon, administration, audit log, connectors, files, POS |
 
 The server is authoritative: it checks permissions, locks and entries itself on every action. For remote access always use `wss` and `https`
 ([TLS](INSTALLATION.md#tls-and-domain)).
@@ -62,6 +62,8 @@ Every message is a JSON object of at most 1 MiB. The client assigns `req_id`; th
   `"navigate": { "action": "back" }`. `BACK` and `F3` go back one screen and only end the transaction on the first one.
 - `screen.input` carries `field_values`, for editable tables `table_control_data: { "name": [["cell", …], …] }`
   (all rows, column order) and for `PICK` `pick: { "table": "…", "row": 0 }` (index according to the server).
+- A screen field with `scan` offers the camera: `fill` only fills the field, `enter` then sends `ENTER`, `series` sends `ENTER` after
+  every code and keeps reading. At most one field per screen has `series`. A hand-held scanner does not need this, it types.
 - Operating errors are not protocol errors: the response is the same screen with the entries and a message of type `E`.
 - `valuehelp.query` with `{ "txn_id", "name", "query" }` returns `{ "values": [{ "value", "text" }] }`, at most 100.
   Only helps of the current screen are allowed, otherwise `TXN_REJECTED`.
@@ -98,7 +100,7 @@ and `AUTHZ_SESSION_REQUIRED` (MFA administration and password change not by API 
   The filter `actor` accepts a user name or ID. The export has no upper limit; if it fails on the way, the
   server aborts the connection instead of delivering a shortened file.
 
-`server/proto/openapi.yaml` so far only describes health, logon, user creation and files. There is no OData.
+`server/proto/openapi.yaml` so far only describes health, logon, user creation, files and POS. There is no OData.
 
 ### Files
 
@@ -125,6 +127,12 @@ Files go through REST, not through the WebSocket. The upload returns an `id`; it
 | 404 | `NOT_FOUND` | file is missing, has expired, belongs to another client or the permission is missing; the download does not distinguish these |
 | 413 | `FILE_TOO_LARGE` | more than 20 MiB |
 
+### POS
+
+`POST /pos/sales`, `GET /pos/sales` and `GET /pos/products` connect a point-of-sale system: [POS.md](POS.md#interface). They need
+`transaction/ZKASSE` `execute`, and API keys also the scope `pos`. A key that only has `pos` receives 403 `AUTHZ_API_KEY_SCOPE` on all other
+paths. Errors of their own: `POS_RECEIPT_CONFLICT` (409) and `POS_INVALID_SALE` (422).
+
 ## Error codes
 
 | Prefix | Meaning |
@@ -133,6 +141,7 @@ Files go through REST, not through the WebSocket. The upload returns an `id`; it
 | `AUTHZ_*` | no authorization |
 | `VALIDATION_*` | entry rejected |
 | `FILE_*` | file empty or too large |
+| `POS_*` | POS sale rejected |
 | `NOT_FOUND` | does not exist or is not visible |
 | `CONFLICT_*` | record exists or has been deleted |
 | `LOCK_CONFLICT` | someone else is editing the object |

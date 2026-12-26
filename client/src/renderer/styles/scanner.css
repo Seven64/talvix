@@ -1,0 +1,23 @@
+/* Kamera über der Maske */
+.sap-scanner { flex: none; padding: var(--space-2) var(--space-3) 0; }
+.sap-scanner-view { position: relative; height: 30vh; height: 30dvh; max-height: 360px; overflow: hidden; border-radius: var(--radius); background: #000; }
+.sap-scanner-view video { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--time); }
+.sap-scanner-view[data-running] video { opacity: 1; }
+/* Zielrahmen: heller Rand mit dunklem Saum, damit er auf jedem Bild zu sehen ist */
+.sap-scanner-aim {
+  position: absolute;
+  inset: 18% 10%;
+  border: 2px solid #fff;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+.sap-scanner-problem { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3); border-radius: var(--radius); background: var(--warn-soft); }
+.sap-scanner-problem p { flex: 1 1 240px; margin: 0; }
+.sap-scanner-bar { display: flex; align-items: center; gap: var(--space-2); padding-top: var(--space-2); }
+.sap-scanner-result { flex: 1; min-width: 0; margin: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius); overflow-wrap: anywhere; }
+.sap-scanner-result[data-result="ok"] { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.sap-scanner-result[data-result="error"] { background: var(--error-soft); color: var(--error); font-weight: 600; }
+
+/* Unsichtbar, aber vorhanden: Aus einem Rahmen mit display: none druckt kein Browser. */
+.sap-print-frame { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }

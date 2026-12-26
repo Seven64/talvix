@@ -22,6 +22,7 @@ var accountNumber = regexp.MustCompile(`^[0-9]{4,10}$`)
 var starterAccounts = []struct{ number, name, kind string }{
 	{"1010", "Kasse", "ASSET"},
 	{"1020", "Bank", "ASSET"},
+	{"1030", "Kartenzahlungen unterwegs", "ASSET"},
 	{"1110", "Forderungen an Kunden", "ASSET"},
 	{"1150", "Vorsteuer", "ASSET"},
 	{"1160", "Geleistete Anzahlungen", "ASSET"},

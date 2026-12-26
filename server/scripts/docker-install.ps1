@@ -163,6 +163,7 @@ ACHTUNG: Der Server ist damit im Netz erreichbar (${Bind}:$Port), und zwar unver
     if ($LASTEXITCODE -ne 0) { throw 'Anlegen des ersten Benutzers fehlgeschlagen (Meldung oben).' }
 
     Write-Summary $(if ($Domain) { "https://$Domain" } else { $url }) $cfg $netUrl
+    if ($Domain) { Write-Host "Geräte:     http://$Domain/zertifikat/ (nur nötig ohne öffentliche Domain: Zertifikat einmal installieren)" }
     exit 0
 } catch {
     Write-Host "FEHLER: $($_.Exception.Message)" -ForegroundColor Red

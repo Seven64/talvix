@@ -14,12 +14,12 @@ import (
 )
 
 // Movement ist eine Bewegung ohne Bestellung und Kundenauftrag: Entnahme und Zugang der
-// Fertigung sowie Anfangsbestände. Andere Module buchen sie über Post und Reverse, damit
-// Bestandssperre, Bewertung und Buchung an einer Stelle bleiben.
+// Fertigung, Anfangsbestände, Ein- und Ausgänge ohne Auftrag sowie Kassenumsätze. Andere Module buchen sie
+// über PostMovement und ReverseMovement, damit Bestandssperre, Bewertung und Buchung an einer Stelle bleiben.
 type Movement struct {
-	Kind            flow.Kind // ComponentIssue, ProductReceipt oder StockOpening
+	Kind            flow.Kind // siehe internalKinds
 	Date            time.Time
-	Reference, Note string
+	Reference, Note string     // ohne Auftrag ist Note Pflicht: der Grund
 	Currency        string     // Zugänge; Entnahmen übernehmen die Bewertungswährung
 	OrderID         *uuid.UUID // Fertigungsauftrag
 	Order           string     // dessen Nummer
@@ -53,6 +53,10 @@ var internalKinds = map[flow.Kind]internalKind{
 	flow.ComponentIssue: {"CONSUME", 4700000001, finance.WIP, true},
 	flow.ProductReceipt: {"PRODUCE", 5300000001, finance.WIP, false},
 	flow.StockOpening:   {"OPENING", 5600000001, finance.Opening, false},
+	flow.FreeReceipt:    {"FREE_IN", 5700000001, finance.FreeReceipt, false},
+	flow.FreeIssue:      {"FREE_OUT", 4600000001, finance.FreeIssue, true},
+	flow.POSSale:        {"POS_OUT", 4400000001, finance.COGS, true},
+	flow.POSReturn:      {"POS_IN", 5800000001, finance.COGS, false},
 }
 
 func (m *Movement) text() string {
@@ -242,12 +246,12 @@ func ReverseMovement(c *txn.Ctx, id uuid.UUID, date time.Time) (*Movement, error
 	return r, c.Audit("reverse", "goods_movement", original, map[string]any{"reversed_by": nil}, map[string]any{"reversed_by": r.Number})
 }
 
-// internalScreen zeigt eine Bewegung der Fertigung oder einen Anfangsbestand.
+// internalScreen zeigt eine Bewegung ohne Bestellung und Kundenauftrag.
 func internalScreen(c *txn.Ctx, k flow.Kind, number string) (*txn.Screen, error) {
 	var id uuid.UUID
-	var order, reference, currency, gl, of, by string
+	var order, reference, note, currency, gl, of, by string
 	var posted time.Time
-	err := c.Tx.QueryRow(c, `SELECT m.id, coalesce(o.number, ''), m.reference, m.currency, m.posting_date, coalesce(g.number || '/' || g.fiscal_year, ''),
+	err := c.Tx.QueryRow(c, `SELECT m.id, coalesce(o.number, ''), m.reference, m.note, m.currency, m.posting_date, coalesce(g.number || '/' || g.fiscal_year, ''),
 			coalesce(orig.number, ''), coalesce(rev.number, '')
 		FROM goods_movement m
 		LEFT JOIN production_order o ON o.tenant_id = m.tenant_id AND o.id = m.production_order_id
@@ -255,7 +259,7 @@ func internalScreen(c *txn.Ctx, k flow.Kind, number string) (*txn.Screen, error)
 		LEFT JOIN goods_movement orig ON orig.tenant_id = m.tenant_id AND orig.id = m.reversal_of
 		LEFT JOIN goods_movement rev ON rev.tenant_id = m.tenant_id AND rev.reversal_of = m.id
 		WHERE m.tenant_id = $1 AND m.kind = $2 AND m.number = $3`, c.TenantID, internalKinds[k].db, number).
-		Scan(&id, &order, &reference, &currency, &posted, &gl, &of, &by)
+		Scan(&id, &order, &reference, &note, &currency, &posted, &gl, &of, &by)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, txn.Errorf("%s %s ist nicht vorhanden", k.Text(), number)
 	}
@@ -270,6 +274,9 @@ func internalScreen(c *txn.Ctx, k flow.Kind, number string) (*txn.Screen, error)
 	}
 	s.Add(show("posting_date", "Buchungsdatum", txn.Date, txn.FormatDate(posted)), show("reference", "Referenz", txn.Char, reference),
 		show("gl_document", "Buchungsbeleg", txn.Char, gl), show("currency", "Währung", txn.Char, currency))
+	if note != "" {
+		s.Add(show("note", "Notiz", txn.Char, note))
+	}
 	if of != "" {
 		s.Add(show("reversal_of", "Storno zu", txn.Char, of))
 	}

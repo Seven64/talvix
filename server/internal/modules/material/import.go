@@ -13,6 +13,7 @@ type Import struct{ d data }
 
 func (m Import) Number() string      { return m.d.Number }
 func (m Import) Description() string { return m.d.Description }
+func (m Import) Barcode() string     { return m.d.Barcode }
 
 // ImportFields sind die Felder der Anlagemaske mit deren Vorbelegung.
 func ImportFields() []txn.Field {
@@ -43,20 +44,21 @@ func checkNumber(number string) error {
 }
 
 const insertSQL = `INSERT INTO material (tenant_id, number, description, type, material_group, base_unit, price, currency,
-		net_weight, weight_unit, note, created_by, changed_by)
-	VALUES ($1,$2,$3,$4,$5,$6,$7::text::numeric,$8,$9::text::numeric,$10,$11,$12,$12) ON CONFLICT (tenant_id, number) DO NOTHING`
+		net_weight, weight_unit, note, created_by, changed_by, barcode)
+	VALUES ($1,$2,$3,$4,$5,$6,$7::text::numeric,$8,$9::text::numeric,$10,$11,$12,$12,$13) ON CONFLICT (tenant_id, number) DO NOTHING`
 
 func (d data) insertArgs(c *txn.Ctx) []any {
 	return []any{c.TenantID, d.Number, d.Description, d.Type, d.Group, d.Unit, txn.SQLDecimal(d.Price, 2), d.Currency,
-		txn.SQLDecimal(d.Weight, 3), d.WeightUnit, d.Note, c.UserID.String()}
+		txn.SQLDecimal(d.Weight, 3), d.WeightUnit, d.Note, c.UserID.String(), d.Barcode}
 }
 
 // InsertImport legt alle Materialien an oder keines.
 func InsertImport(c *txn.Ctx, list []Import) error {
-	b, audits := &pgx.Batch{}, make([]txn.AuditEntry, len(list))
+	b, audits, saved := &pgx.Batch{}, make([]txn.AuditEntry, len(list)), make([]data, len(list))
 	for i, m := range list {
 		b.Queue(insertSQL, m.d.insertArgs(c)...)
 		audits[i] = txn.AuditEntry{Action: "create", Type: "material", ID: m.d.Number, New: m.d.audit()}
+		saved[i] = m.d
 	}
 	r := c.Tx.SendBatch(c, b)
 	for _, m := range list {
@@ -70,6 +72,9 @@ func InsertImport(c *txn.Ctx, list []Import) error {
 		}
 	}
 	if err := r.Close(); err != nil {
+		return err
+	}
+	if err := checkBarcodes(c, saved...); err != nil {
 		return err
 	}
 	return c.AuditAll(audits)

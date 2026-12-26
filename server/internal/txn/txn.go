@@ -110,6 +110,15 @@ func (c *Ctx) Check(objType, objName, activity string) error {
 	return err
 }
 
+// Allowed meldet, ob der Benutzer eine Transaktion ausführen darf, ohne daraus einen Fehler zu machen.
+func (c *Ctx) Allowed(code string) (bool, error) {
+	err := authz.Check(c, c.Tx, c.TenantID, c.UserID, "transaction", code, "execute")
+	if errors.Is(err, authz.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // Audit schreibt in das unveränderliche Protokoll. Keine Passwörter übergeben.
 func (c *Ctx) Audit(action, objType, objID string, oldValue, newValue any) error {
 	return audit.Append(c, c.Tx, audit.Entry{TenantID: c.TenantID, Actor: c.UserID.String(),

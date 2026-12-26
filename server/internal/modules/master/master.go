@@ -156,6 +156,41 @@ func FindMaterial(c *txn.Ctx, number string) (Material, error) {
 	return m, err
 }
 
+// Barcode vereinheitlicht einen gelesenen Code: Scanner liefern einen UPC-A je nach
+// Einstellung mit 12 Ziffern oder als EAN-13 mit führender Null.
+func Barcode(code string) string {
+	code = strings.TrimSpace(code)
+	if len(code) == 12 && strings.Trim(code, "0123456789") == "" {
+		return "0" + code
+	}
+	return code
+}
+
+// LookupScanned liefert die Nummer des Materials zu einem Barcode, sonst zu einer
+// Materialnummer; leer, wenn es keines gibt.
+func LookupScanned(c *txn.Ctx, code string) (number string, err error) {
+	err = c.Tx.QueryRow(c, `SELECT number FROM material WHERE tenant_id = $1 AND (barcode = $2 OR number = $3)
+		ORDER BY barcode = $2 DESC LIMIT 1`, c.TenantID, Barcode(code), strings.ToUpper(strings.TrimSpace(code))).Scan(&number)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return number, err
+}
+
+// UnknownCode ist die Meldung zu einem Code ohne Material; field ist das Eingabefeld.
+func UnknownCode(field, code string) error {
+	return txn.FieldErrorf(field, "Zu „%s“ gibt es kein Material", strings.TrimSpace(code))
+}
+
+// FindScanned ist LookupScanned, bei dem ein unbekannter Code ein Bedienfehler ist.
+func FindScanned(c *txn.Ctx, field, code string) (string, error) {
+	number, err := LookupScanned(c, code)
+	if err == nil && number == "" {
+		err = UnknownCode(field, code)
+	}
+	return number, err
+}
+
 // partnerData sind die pflegbaren Angaben eines Partners.
 type partnerData struct {
 	Name, Street, PostalCode, City, Country, Email, Currency string

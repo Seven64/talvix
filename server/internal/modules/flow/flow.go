@@ -53,6 +53,10 @@ const (
 	ComponentIssue  Kind = "Komponentenentnahme"
 	ProductReceipt  Kind = "Fertigungszugang"
 	StockOpening    Kind = "Anfangsbestand"
+	FreeReceipt     Kind = "Wareneingang ohne Bestellung"
+	FreeIssue       Kind = "Warenausgang ohne Auftrag"
+	POSSale         Kind = "Kassenverkauf"
+	POSReturn       Kind = "Kassenrückgabe"
 )
 
 // OrderKind ist die Belegart eines Kundenauftrags nach seiner Auftragsart.
@@ -75,7 +79,7 @@ const (
 
 // movements ordnet goods_movement.kind die Belegart zu.
 var movements = map[string]Kind{"RECEIPT": GoodsReceipt, "ISSUE": GoodsIssue, "RETURN": GoodsReturn,
-	"CONSUME": ComponentIssue, "PRODUCE": ProductReceipt, "OPENING": StockOpening}
+	"CONSUME": ComponentIssue, "PRODUCE": ProductReceipt, "OPENING": StockOpening, "FREE_IN": FreeReceipt, "FREE_OUT": FreeIssue, "POS_OUT": POSSale, "POS_IN": POSReturn}
 
 // MovementKind ist die Belegart einer Warenbewegung nach goods_movement.kind.
 func MovementKind(db string) Kind { return movements[db] }
@@ -98,6 +102,10 @@ var codes = map[Kind][]string{
 	ComponentIssue:  {"CO11N", "MB51"},
 	ProductReceipt:  {"CO11N", "MB51"},
 	StockOpening:    {"MB51", "ZIMPORT"},
+	FreeReceipt:     {"MB1C", "MB51"},
+	FreeIssue:       {"MB1A", "MB51"},
+	POSSale:         {"ZKASSE", "MB51"},
+	POSReturn:       {"ZKASSE", "MB51"},
 }
 
 // Ref bezeichnet einen Beleg. Number ist bei Buchungsbelegen „Nummer/Jahr".
@@ -334,7 +342,7 @@ var (
 
 func load(c *txn.Ctx, ref Ref) (*graph, error) {
 	g := &graph{ids: map[uuid.UUID]int{}}
-	var po, so, prod, opening *uuid.UUID
+	var po, so, prod, single *uuid.UUID // single: Bewegung ohne Auftrag
 	var err error
 	switch ref.Kind {
 	case PurchaseOrder:
@@ -343,9 +351,9 @@ func load(c *txn.Ctx, ref Ref) (*graph, error) {
 		err = c.Tx.QueryRow(c, `SELECT NULL::uuid, id FROM sales_order WHERE tenant_id = $1 AND number = $2`, c.TenantID, ref.Number).Scan(&po, &so)
 	case ProductionOrder:
 		err = c.Tx.QueryRow(c, `SELECT id FROM production_order WHERE tenant_id = $1 AND number = $2`, c.TenantID, ref.Number).Scan(&prod)
-	case GoodsReceipt, GoodsIssue, GoodsReturn, ComponentIssue, ProductReceipt, StockOpening:
+	case GoodsReceipt, GoodsIssue, GoodsReturn, ComponentIssue, ProductReceipt, StockOpening, FreeReceipt, FreeIssue, POSSale, POSReturn:
 		err = c.Tx.QueryRow(c, `SELECT purchase_order_id, sales_order_id, production_order_id, id FROM goods_movement WHERE tenant_id = $1 AND number = $2`,
-			c.TenantID, ref.Number).Scan(&po, &so, &prod, &opening)
+			c.TenantID, ref.Number).Scan(&po, &so, &prod, &single)
 	case SupplierInvoice, CustomerInvoice, CreditNote:
 		err = c.Tx.QueryRow(c, `SELECT purchase_order_id, sales_order_id FROM invoice WHERE tenant_id = $1 AND number = $2`, c.TenantID, ref.Number).Scan(&po, &so)
 	case Posting:
@@ -360,7 +368,7 @@ func load(c *txn.Ctx, ref Ref) (*graph, error) {
 		}
 		err = c.Tx.QueryRow(c, `SELECT purchase_order_id, sales_order_id, production_order_id, id FROM goods_movement WHERE tenant_id = $1 AND gl_document_id = $2
 			UNION ALL SELECT purchase_order_id, sales_order_id, NULL, NULL FROM invoice WHERE tenant_id = $1 AND gl_document_id = $2`, c.TenantID, id).
-			Scan(&po, &so, &prod, &opening)
+			Scan(&po, &so, &prod, &single)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return g, g.manualPosting(c, id)
 		}
@@ -378,8 +386,8 @@ func load(c *txn.Ctx, ref Ref) (*graph, error) {
 		err = g.salesChain(c, *so)
 	case prod != nil:
 		err = g.production(c, *prod)
-	case opening != nil:
-		err = g.movements(c, `m.id = $2 OR m.reversal_of = $2 OR m.id = (SELECT reversal_of FROM goods_movement WHERE tenant_id = $1 AND id = $2)`, *opening, "")
+	case single != nil:
+		err = g.movements(c, `m.id = $2 OR m.reversal_of = $2 OR m.id = (SELECT reversal_of FROM goods_movement WHERE tenant_id = $1 AND id = $2)`, *single, "")
 	default:
 		return nil, fmt.Errorf("flow: %s %s ohne Auftrag", ref.Kind, ref.Number)
 	}
@@ -512,7 +520,7 @@ var (
 	paymentText   = regexp.MustCompile(`^(Zahlungseingang von Kunde|Zahlungsausgang an Lieferant|Anzahlung von Kunde|Anzahlung an Lieferant|Verrechnung Kunde|Verrechnung Lieferant|Verrechnung Anzahlung|Erstattung an Kunde) (\S+)$`)
 	clearingText  = regexp.MustCompile(`^(Ausgleich|Skonto) (Faktura|Eingangsrechnung|Rechnungskorrektur) ([0-9]+)( \(.*\))?$`)
 	closingText   = regexp.MustCompile(`^Jahresabschluss ([0-9]{4})$`)
-	openingText   = regexp.MustCompile(`^Anfangsbestand ([0-9]+)$`)
+	singleText    = regexp.MustCompile(`^(Anfangsbestand|Wareneingang ohne Bestellung|Warenausgang ohne Auftrag) ([0-9]+)$`)
 	reversalText  = regexp.MustCompile(`^Storno zu Beleg ([0-9]+/[0-9]{4})$`)
 )
 
@@ -525,8 +533,8 @@ func HeaderText(s string) string {
 	if m := reversalText.FindStringSubmatch(s); m != nil {
 		return txn.T("Storno zu Beleg %s", m[1])
 	}
-	if m := openingText.FindStringSubmatch(s); m != nil {
-		return txn.T("Anfangsbestand %s", m[1])
+	if m := singleText.FindStringSubmatch(s); m != nil {
+		return txn.T("%s %s", txn.Label(m[1]), m[2])
 	}
 	if m := closingText.FindStringSubmatch(s); m != nil {
 		return txn.T("Jahresabschluss %s", m[1])

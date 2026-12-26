@@ -2,7 +2,7 @@
 
 [Deutsch](../BENUTZERHANDBUCH.md) · **English**
 
-**As of:** 2026-12-26, version 0.6.0. For users without prior knowledge. To try it out: [quick start](GUIDE.md).
+**As of:** 2026-12-26, version 0.7.0. For users without prior knowledge. To try it out: [quick start](GUIDE.md).
 
 **Important:** TALVIX is not audited accounting software. What is missing is listed under [Limits](#10-limits).
 
@@ -157,6 +157,12 @@ when you rotate the device; entries are kept. Unfolded foldables and tablets fro
 
 “User information” in the menu shows client and user.
 
+Tables in which you only enter quantities or prices, for example in `MIGO`, `VL01N`, `MIRO` and `CO11N`, appear as cards one below the
+other: one card per item, no sideways swiping. The same applies in landscape below 480 px in height.
+
+**Barcodes:** the barcode symbol next to a field opens the camera. To post goods in and out: [`ZSCAN`](#scan-goods-zscan).
+Everything about working with the phone, short and made for the small screen: **[TALVIX on a smartphone](SMARTPHONE.md)**.
+
 ### Keyboard
 
 | Key | Effect |
@@ -295,6 +301,7 @@ All codes at a glance: [TRANSACTIONS.md](TRANSACTIONS.md).
 | Important field | Note |
 |---|---|
 | Material type | “Service” has no stock |
+| Barcode | optional, needed for scanning; the symbol next to it reads it with the camera |
 | Base unit of measure | fixed after the first goods movement, and also while a bill of material, production order or price list uses it |
 | Price | proposal for purchase orders **and** sales orders as long as no [price list](#prices-and-discounts-me11-vk11) matches |
 
@@ -303,6 +310,17 @@ All codes at a glance: [TRANSACTIONS.md](TRANSACTIONS.md).
 | Material … already exists | choose another number |
 | Material … does not exist | check the number or search |
 | Material … has goods movements: the base unit of measure … can no longer be changed | create a new material |
+
+### Print labels: `ZLABEL`
+
+**Purpose:** your own barcode stickers for the products you created, in the sizes of common DYMO rolls.
+Sizes and details: [material.md](transactions/material.md#print-labels-zlabel).
+
+1. “Print label” in `MM01`, `MM03` or `ZSCAN`, or start `ZLABEL` and scan materials.
+2. Choose the size of the roll in the printer, enter the count, “Create labels”.
+3. “Print”. In the print dialog, choose the same size and **100 %**.
+
+When scanned, the label leads back to the product. Without a barcode of its own, TALVIX prints the material number as a bar code.
 
 ### Prices and discounts: `ME11`, `VK11`
 
@@ -368,6 +386,43 @@ This does not exist for suppliers yet.
 | Overdelivery is not allowed; open: … | reduce the quantity or first increase the order quantity in `ME22N` |
 | Purchase order … is fully delivered | nothing to do |
 | Account … is missing | choose “Add standard accounts” in `FB50` |
+
+### Scan goods: `ZSCAN`
+
+**Purpose:** count and post incoming and outgoing goods by barcode, with the phone or a hand-held scanner.
+Details: [logistics.md](transactions/logistics.md#scan-goods-zscan). With the phone: [SMARTPHONE.md](SMARTPHONE.md).
+
+![Choose the activity, count, posted document](../images/scannen.png)
+
+1. Choose the activity: receipt or issue, with or without a purchase or sales order.
+2. Open the order. The symbol next to the number reads it from the delivery note.
+3. Tap “Scan” and hold the codes inside the frame one after the other. Each code counts once; for another piece of the same item, take it away
+   briefly and hold it up again. A high tone means counted, a low tone rejected.
+4. “Post”. Nothing is saved until then.
+
+**Look up:** a code scanned right in the menu of `ZSCAN` shows the product with price and stock.
+**Create:** if the code is unknown, the screen for creating it opens with the barcode filled in. This requires the permission for `MM01`.
+
+**Hand-held scanners (USB, radio, Bluetooth):** plug in and scan; the cursor does not have to be in the field. If no transaction is open, a scan shows
+the product. Requirements and help: [hand-held scanners](transactions/logistics.md#hand-held-scanners).
+
+The barcode must be in the material master (`MM01`, `MM02` or [data import](#data-import-zimport)). For boxes, adjust “Quantity per scan”;
+the value stays until you change it.
+
+| Message | Remedy |
+|---|---|
+| The camera only works over HTTPS | “Take photo” or type the code; the [administration](INSTALLATION.md#camera-for-the-barcode-scanner) can fix it permanently |
+| The browser has no access to the camera | allow it for this page in the browser settings |
+| There is no material for “…” | enter the barcode in `MM02` or create the material |
+| only … are open | check “Quantity per scan” and the quantity counted |
+
+### Goods without a purchase or sales order: `MB1C`, `MB1A`
+
+**Purpose:** post goods in (`MB1C`), for example samples or found goods, or out (`MB1A`), for example breakage or own consumption. Both are also in
+`ZSCAN`. Details: [logistics.md](transactions/logistics.md#without-a-purchase-or-sales-order-mb1c-mb1a).
+
+Scan or type the material, check the quantity and, for receipts, the price, enter a **reason**, “Post”. The reason is mandatory. To reverse:
+“Documents”, open the document, “Reverse”. By default only the role `WAREHOUSE_LEAD` may do this.
 
 ### Incoming invoice: `MIRO`
 
@@ -460,6 +515,14 @@ A double-click opens the document for reading. How to group by material or trans
 
 `CS02` and `CO02` change, `CS03` and `CO03` display. TALVIX does not include wages and machine costs. “Account 1320 … is missing”: choose
 “Add standard accounts” in `FB50`.
+
+### POS sales: `ZKASSE`
+
+**Purpose:** check and post the sales of a connected point-of-sale system, or import them from a file. TALVIX itself is not a cash register.
+Setup, interface and file: [POS.md](POS.md).
+
+When opened, it shows what has not been posted yet, with the reason. Fix the reason, then “Post all open”. “Import file” takes over an export of
+the till; the template you can download there shows the layout.
 
 ### G/L document: `FB50`
 
@@ -644,7 +707,8 @@ administrators: they allow practically everything.
 ### API keys
 
 Enter name, scopes and validity in days (0 = unlimited), “Create”. The key is shown only once: copy it immediately
-and store it safely. `admin` opens the administration interface, `scim` the user synchronization. A key acts
+and store it safely. `admin` opens the administration interface, `scim` the user synchronization,
+`pos` only the [POS interface](POS.md). A key acts
 on behalf of the person who created it. It stays valid if that person's password is reset. “Revoke” makes it invalid.
 
 ### Webhooks

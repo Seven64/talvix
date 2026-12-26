@@ -45,7 +45,7 @@ func TestVorlagenrollen(t *testing.T) {
 	rights := e.Scalar(`SELECT count(*) FROM role_perm`)
 	audits := e.Scalar(`SELECT count(*) FROM audit_log WHERE obj_type = 'role'`)
 	ensure(e)
-	if e.Scalar(`SELECT count(*) FROM role_perm`) != rights || audits != "6" || e.Scalar(`SELECT count(*) FROM audit_log WHERE obj_type = 'role'`) != audits {
+	if e.Scalar(`SELECT count(*) FROM role_perm`) != rights || audits != "7" || e.Scalar(`SELECT count(*) FROM audit_log WHERE obj_type = 'role'`) != audits {
 		t.Error("zweiter Lauf hat etwas geändert")
 	}
 	if got := e.Scalar(`SELECT r.description||count(p.id) FROM role r LEFT JOIN role_perm p ON p.role_id = r.id WHERE r.name = 'SALES' GROUP BY r.description`); got != "Unser Vertrieb0" {
@@ -57,7 +57,8 @@ func TestVorlagenrollen(t *testing.T) {
 
 	for role, tc := range map[string]struct{ yes, no []string }{
 		"PURCHASING":      {[]string{"ME21N", "MM01"}, []string{"FB50", "F-53", "MIRO", "SU01"}},
-		"WAREHOUSE":       {[]string{"MIGO", "VL01N"}, []string{"ME21N", "FBL3N", "SU01"}},
+		"WAREHOUSE":       {[]string{"MIGO", "VL01N", "ZSCAN"}, []string{"ME21N", "FBL3N", "SU01", "MB1A", "MB1C"}},
+		"WAREHOUSE_LEAD":  {[]string{"MIGO", "ZSCAN", "MB1A", "MB1C"}, []string{"ME21N", "FBL3N", "SU01"}},
 		"ACCOUNTING":      {[]string{"FB50", "F-28", "F-53", "FC10"}, []string{"OB52", "FAGLGVTR", "ME21N", "SU01"}},
 		"ACCOUNTING_LEAD": {[]string{"FB50", "OB52", "FAGLGVTR"}, []string{"ME21N", "SU01"}},
 		"PRODUCTION":      {[]string{"CS01", "CO01", "CO11N"}, []string{"FB50", "ME21N", "VA01", "ZIMPORT", "SU01"}},

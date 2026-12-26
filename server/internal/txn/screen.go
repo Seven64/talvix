@@ -40,7 +40,15 @@ type Field struct {
 	Value    string   `json:"value"`
 	Help     string   `json:"value_help,omitempty"` // Name einer registrierten Wertehilfe
 	Options  []Option `json:"options,omitempty"`
+	Scan     string   `json:"scan,omitempty"` // Der Client bietet die Kamera an: ScanFill, ScanEnter oder ScanSeries
 }
+
+// Was nach einem gelesenen Barcode geschieht. Eine Maske hat höchstens ein Feld mit ScanSeries.
+const (
+	ScanFill   = "fill"   // nur das Feld füllen
+	ScanEnter  = "enter"  // Feld füllen und ENTER senden
+	ScanSeries = "series" // wie ScanEnter, aber die Kamera bleibt für den nächsten Code an
+)
 
 type Column struct {
 	Field    string   `json:"field"`

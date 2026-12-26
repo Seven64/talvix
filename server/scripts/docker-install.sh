@@ -187,3 +187,6 @@ compose exec -T -e TALVIX_BOOTSTRAP_TENANT -e TALVIX_BOOTSTRAP_USERNAME -e TALVI
 
 if [ -n "$DOMAIN" ]; then URL="https://$DOMAIN"; fi
 summary "$URL" "$NET_URL"
+if [ -n "$DOMAIN" ]; then
+  echo "Geräte:     http://$DOMAIN/zertifikat/ (nur nötig ohne öffentliche Domain: Zertifikat einmal installieren)"
+fi

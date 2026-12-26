@@ -73,6 +73,8 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
   const phone = useMedia(PHONE)
   const rowHeight = useMedia(TOUCH) ? GRID_ROW_TOUCH : GRID_ROW
   const { columns } = control
+  // Zeilen, die man nur ausfüllt, stehen auf dem Smartphone als Karten untereinander statt quer zu wischen.
+  const cards = phone && !!control.fixed_rows
   const title = control.title || control.name
 
   const canEditRows = !!control.editable && !control.fixed_rows && !!onChange
@@ -128,8 +130,9 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
   const width = (col: number) => layout.widths[columns[col].field] ?? defaultWidth(columns[col])
   const totalWidth = cols.reduce((sum, col) => sum + width(col), canEditRows ? ACTION_WIDTH : 0)
   const fixedCols = cols.filter((col) => layout.fixed.includes(columns[col].field))
-  const fixedCount = phone && fixedCols.reduce((sum, col) => sum + width(col), 0) > MAX_FIXED_PHONE ? 0 : fixedCols.length
+  const fixedCount = cards || phone && fixedCols.reduce((sum, col) => sum + width(col), 0) > MAX_FIXED_PHONE ? 0 : fixedCols.length
   const groupColumn = columns.find((c) => c.field === group)
+  const cardTitle = cards ? cols.find((col) => !columns[col].editable && (columns[col].width ?? 0) >= 200) : undefined
 
   /** Nächste Zeile in Schrittrichtung, die den Fokus nehmen kann (nur im Block: nur Datenzeilen). */
   const nextItem = (from: number, step: number, dataOnly: boolean): number => {
@@ -563,6 +566,7 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
         key={index}
         {...rowIndex}
         {...focusable}
+        role={cards ? 'row' : undefined}
         className={canPick ? 'sap-table-pickable' : undefined}
         // Maus: Doppelklick. Finger: einmal tippen, denn Doppeltippen vergrößert auf manchen Geräten die Seite.
         onClick={canPick && !block ? (e) => { if (tapped.current) pickRow(e, index) } : undefined}
@@ -575,6 +579,10 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
             {...cellProps(at, isNumeric(columns[col].type) ? 'sap-table-num' : '')}
             aria-selected={block ? inBlock(position, at) : undefined}
             tabIndex={blockHead?.item === position && blockHead.at === at ? 0 : undefined}
+            {...(cards && {
+              role: 'gridcell', 'data-label': columns[col].header, 'data-title': col === cardTitle || undefined,
+              'data-empty': (!columns[col].editable && asText(row[col]) === '') || undefined,
+            })}
           >
             {renderCell(row, index, columns[col], col)}
           </td>
@@ -631,7 +639,7 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
         <span className="sap-grid-info" role="status">
           {block ? t('gridBlockHint') : filtered ? t('gridRowsOf', { shown: view.length, total: rows.length }) : ''}
         </span>
-        {(rows.length > 0 || isEditable) && <GridToolbar label={t('gridToolbar', { name: title })} tools={tools} />}
+        {(rows.length > 0 || isEditable) && !cards && <GridToolbar label={t('gridToolbar', { name: title })} tools={tools} />}
       </div>
       <span id={hintId} hidden>{t(isEditable ? 'gridHeadHintEdit' : 'gridHeadHint')}</span>
       <div
@@ -646,8 +654,8 @@ export const TableControlComponent: React.FC<TableControlProps> = ({
       >
         <table
           role="grid"
-          className={`sap-table sap-grid${isEditable ? '' : ' sap-grid-list'}${block ? ' sap-grid-block' : ''}`}
-          style={{ width: totalWidth }}
+          className={`sap-table sap-grid${isEditable ? '' : ' sap-grid-list'}${block ? ' sap-grid-block' : ''}${cards ? ' sap-grid-cards' : ''}`}
+          style={cards ? undefined : { width: totalWidth }}
           aria-label={title}
           aria-rowcount={headRows + items.length + totals.length}
           aria-colcount={colSpan}

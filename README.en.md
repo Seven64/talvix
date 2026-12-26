@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Seven64/talvix/ci.yml?branch=main&amp;label=CI&amp;labelColor=0A0A0A&amp;color=5A5A57" alt="CI status"></a>
   <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/github/v/release/Seven64/talvix?label=Release&amp;labelColor=0A0A0A&amp;color=5A5A57" alt="Latest release"></a>
-  <a href="docs/en/LICENSING.md"><img src="https://img.shields.io/badge/License-AGPL--3.0-5A5A57?labelColor=0A0A0A" alt="License: AGPL 3.0"></a>
+  <a href="docs/en/LICENSING.md"><img src="https://img.shields.io/badge/License-free%20for%20private%20use-5A5A57?labelColor=0A0A0A" alt="License: free for private use, companies on request"></a>
   <img src="https://img.shields.io/badge/Status-in%20development-5A5A57?labelColor=0A0A0A" alt="Status: in development">
 </p>
 
@@ -48,6 +48,9 @@ The interface is available in English and German. The screenshots show the Germa
 | **DATEV and GoBD** | DATEV export in EXTF 700 format, auditor export with `index.xml`, immutable document archive, [procedural documentation template](docs/en/GOBD-PROCEDURES.md) |
 | **VAT** | Calculates the values of the advance VAT return; out of the box, submission runs in test mode only |
 | **Command-line backup** | `backup`, `backup-verify` and `restore` with checksums, `audit-verify` checks the hash chain |
+| **Your own labels** | Print barcode stickers in DYMO sizes that lead back to the product when scanned: [`ZLABEL`](docs/en/transactions/material.md#print-labels-zlabel) |
+| **Point of sale** | Post the sales of a POS system through an interface or from a file, with VAT and stock: [how it works](docs/en/POS.md) |
+| **Warehouse by phone** | Read barcodes with the camera or a hand-held scanner, post goods in and out, create new products, with or without an order: [how it works](docs/en/SMARTPHONE.md) |
 | **Interface** | Windows app or browser, also on a smartphone, keyboard or touch operation, German and English |
 | **Integration** | REST with API keys, webhooks, connectors, data import from CSV and Excel |
 
@@ -154,7 +157,7 @@ whole chain including reversals.
 |---|---|
 | **Purchasing** | `ME21N`–`ME23N` purchase order, `MIGO` goods receipt, `MIRO` incoming invoice, `ME11` prices |
 | **Sales** | `VA01`–`VA03` sales order, `VL01N` goods issue, `VF01` billing document, `VK11` prices, `ZRET` returns |
-| **Materials** | `MM01`–`MM03` master data, `MMBE` stock, `MB51` movements |
+| **Materials** | `MM01`–`MM03` master data, `ZSCAN` scan goods, `MB1C` and `MB1A` receipt and issue without an order, `MMBE` stock, `MB51` movements |
 | **Production** | `CS01`–`CS03` bill of material, `CO01`–`CO03` order, `CO11N` confirmation |
 | **Accounting** | `FB50` document, `FBL3N` balances, `OB52` periods, `FC10` balance sheet and P&L, `FAGLGVTR` year-end closing |
 | **Payments** | `F-28` and `F-53` incoming and outgoing, `FBL5N` and `FBL1N` open items, `F150` dunning run, `FF_5` bank statement |
@@ -180,7 +183,7 @@ whole chain including reversals.
 Open items without a fixed date. What is already finished is listed in the [changelog](CHANGELOG.md) (German) and in the
 [releases](https://github.com/Seven64/talvix/releases).
 
-- **Signed Windows packages** through the SignPath Foundation
+- **Signed Windows packages** with our own certificate
 - **Really submitting the advance VAT return:** connect ERiC and check against the official schema
 - **Review by a tax advisor**, plus a real import into DATEV
 - **More tax cases:** cash-basis VAT, tax on down payments, § 13b (reverse charge)
@@ -193,10 +196,10 @@ Details: [open items for 0.5.0](docs/SESSION-ARCHIVE.md#offen) (German).
 | For | Document |
 |---|---|
 | Getting started | [Quick start](docs/en/GUIDE.md) |
-| Users | [User manual](docs/en/USER-MANUAL.md), [all transactions](docs/en/TRANSACTIONS.md), [prices, returns and production](docs/en/LOGISTICS-ADVANCED.md), [data import](docs/en/IMPORT.md) |
+| Users | [User manual](docs/en/USER-MANUAL.md), [TALVIX on a smartphone](docs/en/SMARTPHONE.md), [all transactions](docs/en/TRANSACTIONS.md), [prices, returns and production](docs/en/LOGISTICS-ADVANCED.md), [data import](docs/en/IMPORT.md) |
 | Accounting and tax | [Finance functions for Germany](docs/en/GERMAN-FINANCE.md), [procedural documentation template](docs/en/GOBD-PROCEDURES.md) |
 | Administration | [Installation manual](docs/en/INSTALLATION.md), [operation and troubleshooting](docs/en/RUNBOOK.md), [backup](docs/en/BACKUP.md) |
-| Integration | [WebSocket and REST protocol](docs/en/PROTOCOL.md), [connectors and webhooks](docs/en/CONNECTOR_API.md) |
+| Integration | [WebSocket and REST protocol](docs/en/PROTOCOL.md), [connectors and webhooks](docs/en/CONNECTOR_API.md), [connect a POS system](docs/en/POS.md) |
 | Development | [Package signing](docs/en/CODE-SIGNING.md) |
 
 If the English and German versions differ, the German one applies.
@@ -208,10 +211,8 @@ vulnerabilities publicly; follow [SECURITY.md](.github/SECURITY.md) instead.
 
 ## Code signing policy
 
-**Status: no certificate is set up, the Windows packages are not signed.** Signing through the SignPath Foundation is prepared;
-whether it will accept TALVIX is open. Once packages are signed, the following applies:
-
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+**Status: no certificate is set up, the Windows packages are not signed.** The process for it is prepared.
+Once packages are signed, the following applies:
 
 | Role | Who |
 |---|---|
@@ -227,13 +228,10 @@ Each [release](https://github.com/Seven64/talvix/releases) states whether its pa
 
 ## License
 
-TALVIX is free software under the [GNU AGPL 3.0](LICENSE).
+- **Private self-hosting, learning, homelab:** free of charge, no request needed.
+- **Companies and other organizations:** on [request](docs/en/LICENSING.md#requesting-a-license) against payment, also for tests.
 
-- **Use:** free of charge for individuals, companies and other organizations, including commercially and without asking.
-- **Redistribute, or offer a modified version over a network:** only with source code under the same license.
-- **Older versions:** the AGPL applies from 0.4.1; before that, [other terms](docs/en/LICENSING.md#older-versions) applied.
-
-[LICENSING.md](docs/en/LICENSING.md) explains what this means in practice; third-party components are listed in
+The [LICENSE](LICENSE) applies. [LICENSING.md](docs/en/LICENSING.md) has examples; third-party components are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 SAP is a trademark of SAP SE. TALVIX is an independent project with no connection to SAP.

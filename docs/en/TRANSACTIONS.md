@@ -2,7 +2,7 @@
 
 [Deutsch](../TRANSACTIONS.md) · **English**
 
-**As of:** 2026-12-25, version 0.5.0. All transactions with their instructions. Basics of operation:
+**As of:** 2026-12-26, version 0.7.0. All transactions with their instructions. Basics of operation:
 [user manual](USER-MANUAL.md).
 
 ## Overview
@@ -16,7 +16,7 @@ that contain the permission; “–” means: no template role, only `FULL_ACCES
 |---|---|---|---|---|
 | `ME21N` | `MM.PUR.010` | Create purchase order | `PURCHASING` | [purchase-order.md](transactions/purchase-order.md) |
 | `ME22N` | `MM.PUR.020` | Change or reverse purchase order, close remaining quantities | `PURCHASING` | [purchase-order.md](transactions/purchase-order.md) |
-| `ME23N` | `MM.PUR.030` | Display purchase order | `PURCHASING`, `WAREHOUSE`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY` | [purchase-order.md](transactions/purchase-order.md) |
+| `ME23N` | `MM.PUR.030` | Display purchase order | `PURCHASING`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY` | [purchase-order.md](transactions/purchase-order.md) |
 | `ME11` | `MM.PRS.010` | Maintain purchase prices | `PURCHASING` | [Prices](LOGISTICS-ADVANCED.md#pricing-and-discounts) |
 | `ME13` | `MM.PRS.030` | Display purchase prices | `PURCHASING`, `DISPLAY` | [Prices](LOGISTICS-ADVANCED.md#pricing-and-discounts) |
 
@@ -26,12 +26,13 @@ that contain the permission; “–” means: no template role, only `FULL_ACCES
 |---|---|---|---|---|
 | `VA01` | `SD.AUF.010` | Create sales order, return or credit memo request | `SALES` | [sales-order.md](transactions/sales-order.md) |
 | `VA02` | `SD.AUF.020` | Change or reverse sales order, close remaining quantities | `SALES` | [sales-order.md](transactions/sales-order.md) |
-| `VA03` | `SD.AUF.030` | Display sales order | `SALES`, `WAREHOUSE`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY` | [sales-order.md](transactions/sales-order.md) |
-| `VL01N` | `SD.LIE.010` | Goods issue for sales order | `WAREHOUSE` | [logistics.md](transactions/logistics.md) |
+| `VA03` | `SD.AUF.030` | Display sales order | `SALES`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY` | [sales-order.md](transactions/sales-order.md) |
+| `VL01N` | `SD.LIE.010` | Goods issue for sales order | `WAREHOUSE`, `WAREHOUSE_LEAD` | [logistics.md](transactions/logistics.md) |
 | `VF01` | `SD.FAK.010` | Billing document and credit note, PDF, XRechnung, ZUGFeRD | `SALES` | [logistics.md](transactions/logistics.md) |
-| `ZRET` | `SD.RET.010` | Return receipt | `WAREHOUSE` | [Returns](LOGISTICS-ADVANCED.md#returns-and-credit-memos) |
+| `ZRET` | `SD.RET.010` | Return receipt | `WAREHOUSE`, `WAREHOUSE_LEAD` | [Returns](LOGISTICS-ADVANCED.md#returns-and-credit-memos) |
 | `VK11` | `SD.PRS.010` | Maintain sales prices | `SALES` | [Prices](LOGISTICS-ADVANCED.md#pricing-and-discounts) |
 | `VK13` | `SD.PRS.030` | Display sales prices | `SALES`, `DISPLAY` | [Prices](LOGISTICS-ADVANCED.md#pricing-and-discounts) |
+| `ZKASSE` | `SD.KAS.010` | Import, check and post sales of the point-of-sale system | `ACCOUNTING`, `ACCOUNTING_LEAD` | [POS.md](POS.md) |
 
 ### Material and stock
 
@@ -39,10 +40,14 @@ that contain the permission; “–” means: no template role, only `FULL_ACCES
 |---|---|---|---|---|
 | `MM01` | `MM.MAT.010` | Create material | `PURCHASING` | [material.md](transactions/material.md) |
 | `MM02` | `MM.MAT.020` | Change or block material | `PURCHASING` | [material.md](transactions/material.md) |
-| `MM03` | `MM.MAT.030` | Display material | `PURCHASING`, `SALES`, `WAREHOUSE`, `DISPLAY`, `PRODUCTION` | [material.md](transactions/material.md) |
-| `MIGO` | `MM.BEW.010` | Goods receipt for purchase order | `WAREHOUSE` | [logistics.md](transactions/logistics.md) |
-| `MMBE` | `MM.BST.010` | Stock overview | `PURCHASING`, `SALES`, `WAREHOUSE`, `DISPLAY`, `PRODUCTION` | [logistics.md](transactions/logistics.md) |
-| `MB51` | `MM.BEW.020` | Material movements | `PURCHASING`, `WAREHOUSE`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY`, `PRODUCTION` | [logistics.md](transactions/logistics.md) |
+| `MM03` | `MM.MAT.030` | Display material | `PURCHASING`, `SALES`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `DISPLAY`, `PRODUCTION` | [material.md](transactions/material.md) |
+| `ZLABEL` | `MM.MAT.040` | Print barcode labels, DYMO sizes | `PURCHASING`, `WAREHOUSE`, `WAREHOUSE_LEAD` | [material.md](transactions/material.md#print-labels-zlabel) |
+| `MIGO` | `MM.BEW.010` | Goods receipt for purchase order | `WAREHOUSE`, `WAREHOUSE_LEAD` | [logistics.md](transactions/logistics.md) |
+| `ZSCAN` | `MM.BEW.030` | Scan goods: receipt and issue by barcode, look up and create products | `WAREHOUSE`, `WAREHOUSE_LEAD` | [logistics.md](transactions/logistics.md#scan-goods-zscan) |
+| `MB1C` | `MM.BEW.040` | Goods receipt without purchase order | `WAREHOUSE_LEAD` | [logistics.md](transactions/logistics.md#without-a-purchase-or-sales-order-mb1c-mb1a) |
+| `MB1A` | `MM.BEW.050` | Goods issue without order | `WAREHOUSE_LEAD` | [logistics.md](transactions/logistics.md#without-a-purchase-or-sales-order-mb1c-mb1a) |
+| `MMBE` | `MM.BST.010` | Stock overview | `PURCHASING`, `SALES`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `DISPLAY`, `PRODUCTION` | [logistics.md](transactions/logistics.md) |
+| `MB51` | `MM.BEW.020` | Material movements | `PURCHASING`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY`, `PRODUCTION` | [logistics.md](transactions/logistics.md) |
 
 ### Production
 

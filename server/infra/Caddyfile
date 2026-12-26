@@ -15,3 +15,41 @@
 		format console
 	}
 }
+
+# Ohne eigene Domain stellt Caddy das Zertifikat selbst aus, und jedes Gerät muss ihm einmal
+# vertrauen. Weil das vor der ersten HTTPS-Verbindung geschieht, liegt die Einrichtung auf HTTP.
+# Hier gibt es nur diese Seite und das öffentliche Stammzertifikat; alles andere geht zu HTTPS.
+http://{$TALVIX_DOMAIN} {
+	handle /zertifikat/talvix-root.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition `attachment; filename="talvix-root.crt"`
+		header Cache-Control no-store
+		file_server
+	}
+	handle /zertifikat/ {
+		root * /etc/caddy/zertifikat
+		rewrite * /index.html
+		templates {
+			root /
+		}
+		header Cache-Control no-store
+		file_server
+	}
+	redir /zertifikat /zertifikat/
+
+	# Wer die Adresse ohne https:// eintippt, landet bei der Einrichtung; sie leitet
+	# weiter, sobald das Gerät dem Zertifikat vertraut.
+	@einrichten {
+		path /
+		file {
+			root /data/caddy/pki/authorities/local
+			try_files /root.crt
+		}
+	}
+	redir @einrichten /zertifikat/
+	handle {
+		redir https://{host}{uri} permanent
+	}
+}

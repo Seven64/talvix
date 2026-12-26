@@ -1,6 +1,7 @@
 // Package logistics verbindet Bestellung und Kundenauftrag mit Bestand und
 // Buchhaltung: Wareneingang (MIGO), Eingangsrechnung (MIRO), Warenausgang (VL01N),
-// Faktura (VF01), Kundenretoure (ZRET), Bestandsübersicht (MMBE) und Materialbewegungen (MB51).
+// Faktura (VF01), Kundenretoure (ZRET), Bestandsübersicht (MMBE), Materialbewegungen (MB51)
+// sowie Scannen (ZSCAN) und Bewegungen ohne Auftrag (MB1C, MB1A).
 // Regeln zu Bewertung und Rundung: docs/transactions/logistik.md.
 package logistics
 
@@ -80,6 +81,12 @@ func init() {
 func Register(r *txn.Registry) {
 	for _, k := range kinds {
 		r.Program(k.code, func() txn.Program { return &program{k: k} })
+	}
+	r.Program("ZSCAN", func() txn.Program { return &scanProgram{code: "ZSCAN"} })
+	for _, m := range scanModes {
+		if m.free != "" {
+			r.Program(m.code, func() txn.Program { return &scanProgram{code: m.code, mode: m, direct: true} })
+		}
 	}
 	r.Program("MMBE", func() txn.Program { return stockOverview{} })
 	r.Program("MB51", func() txn.Program { return &movementList{} })

@@ -59,7 +59,7 @@ export function groupItems(items: CatalogItem[]): [string, CatalogItem[]][] {
 }
 
 // Bestellung anlegen und ändern, Kundenauftrag, Material, Benutzer
-const DEFAULT_FAVORITES = ['MM.PUR.010', 'MM.PUR.020', 'SD.AUF.010', 'MM.MAT.010', 'SY.BEN.010']
+const DEFAULT_FAVORITES = ['MM.PUR.010', 'MM.PUR.020', 'SD.AUF.010', 'MM.MAT.010', 'MM.BEW.030', 'SY.BEN.010']
 
 export function useFavorites() {
   const items = useCatalogStore((s) => s.items)

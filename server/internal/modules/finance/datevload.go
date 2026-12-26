@@ -25,6 +25,7 @@ type taxedPart struct {
 	Invoice    string // Nummer der Rechnung
 	Reference  string // Belegfeld 1
 	Discount   bool
+	POS        bool // Kassenumsatz, ohne Rechnung und Partner
 }
 
 // invoiceRef ist eine Rechnung, die ein Beleg bucht oder ausgleicht.
@@ -130,6 +131,26 @@ func loadLedger(c *txn.Ctx, from, to time.Time, currency string) ([]*ledgerDoc, 
 	if _, err = pgx.ForEachRow(rows, []any{&id, &t.Code, &t.Rate, &t.Base, &t.Tax, &t.TaxAccount, &t.Invoice, &t.Reference, &kind}, func() error {
 		x := t
 		if x.Reference = (invoiceRef{Number: x.Invoice, Reference: x.Reference, Kind: kind}).field1(); kind == "CUSTOMER" {
+			x.Base, x.Tax = -x.Base, -x.Tax
+		}
+		byID[id].taxes = append(byID[id].taxes, x)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	// Kassenumsätze: Der Stornobeleg verweist nur auf das Original.
+	var reversed bool
+	t = taxedPart{POS: true}
+	if rows, err = c.Tx.Query(c, `SELECT d.id, x.tax_code, (x.rate*100)::bigint, (x.base*100)::bigint, (x.tax*100)::bigint, t.account_number, s.receipt, s.gl_document_id <> d.id
+		FROM gl_document d JOIN pos_sale s ON s.tenant_id = d.tenant_id AND s.gl_document_id IN (d.id, d.reversal_of)
+		JOIN pos_sale_tax x ON x.tenant_id = s.tenant_id AND x.sale_id = s.id
+		JOIN tax_code t ON t.tenant_id = x.tenant_id AND t.code = x.tax_code WHERE `+scope+` ORDER BY d.id, x.tax_code`, args...); err != nil {
+		return nil, err
+	}
+	if _, err = pgx.ForEachRow(rows, []any{&id, &t.Code, &t.Rate, &t.Base, &t.Tax, &t.TaxAccount, &t.Reference, &reversed}, func() error {
+		x := t
+		if !reversed { // Erlöse stehen im Haben
 			x.Base, x.Tax = -x.Base, -x.Tax
 		}
 		byID[id].taxes = append(byID[id].taxes, x)
@@ -244,6 +265,8 @@ func (m *datevMap) document(d *ledgerDoc) datev.Document {
 	for _, r := range d.invoices {
 		partners[r.Number] = m.partner(r)
 	}
+	var register string // Kassenumsatz: Geldkonto statt Personenkonto
+	pos := slices.ContainsFunc(d.taxes, func(t taxedPart) bool { return t.POS })
 	var base string // Konto der Entgelte: größte Gegenposition ohne Steuer
 	var baseAmount int64
 	for _, l := range d.lines {
@@ -255,7 +278,10 @@ func (m *datevMap) document(d *ledgerDoc) datev.Document {
 			}
 		} else {
 			x.Account = m.account(l.Number)
-			candidate := !taxAccounts[l.Number] && (len(d.invoices) > 0 && !d.invoices[0].payment || strings.HasPrefix(l.Text, "Skonto "))
+			if pos && l.Kind == "ASSET" && register == "" {
+				register = x.Account
+			}
+			candidate := !taxAccounts[l.Number] && (len(d.invoices) > 0 && !d.invoices[0].payment || strings.HasPrefix(l.Text, "Skonto ") || pos && l.Kind == "REVENUE")
 			if size := max(l.Amount, -l.Amount); candidate && size > baseAmount {
 				base, baseAmount = x.Account, size
 			}
@@ -267,14 +293,18 @@ func (m *datevMap) document(d *ledgerDoc) datev.Document {
 		if s.Key == "" && (t.Base != 0 || t.Tax != 0) {
 			m.missing[missing{txn.T("Steuerkennzeichen"), t.Code, s.text()}] = true
 		}
-		if base == "" || partners[t.Invoice] == "" {
+		partner := partners[t.Invoice]
+		if t.POS {
+			partner = register
+		}
+		if base == "" || partner == "" {
 			continue
 		}
 		text := d.Text
 		if t.Discount {
 			text = "Skonto " + t.Invoice
 		}
-		out.Taxes = append(out.Taxes, datev.TaxPart{Partner: partners[t.Invoice], Base: base, Tax: m.accounts[t.TaxAccount], BaseAmount: t.Base, TaxAmount: t.Tax,
+		out.Taxes = append(out.Taxes, datev.TaxPart{Partner: partner, Base: base, Tax: m.accounts[t.TaxAccount], BaseAmount: t.Base, TaxAmount: t.Tax,
 			Rate: t.Rate, Key: strings.TrimPrefix(s.Key, none), Text: text, Reference: t.Reference})
 	}
 	return out

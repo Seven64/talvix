@@ -51,6 +51,20 @@ describe('Dateien', () => {
     expect(onChange).toHaveBeenCalledWith('')
   })
 
+  it('druckt nur PDF-Dateien und lädt sie herunter, wenn der Browser keine anzeigen kann', async () => {
+    const pdf = { ...ref, name: 'Etiketten.pdf', mime: 'application/pdf' }
+    await render(<FileList files={[ref, pdf]} />)
+    const print = [...host.querySelectorAll('button')].filter((b) => b.textContent === 'Drucken')
+    expect(print).toHaveLength(1)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('%PDF')))
+    Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+    Object.defineProperty(navigator, 'pdfViewerEnabled', { value: false, configurable: true })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await act(async () => { print[0].click() })
+    await vi.waitFor(() => expect(click).toHaveBeenCalled())
+    expect(alertText()).toBeUndefined()
+  })
+
   it('meldet einen fehlgeschlagenen Download', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(404, { message: 'nicht gefunden' })))
     await render(<FileList files={[ref]} />)
