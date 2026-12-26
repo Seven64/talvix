@@ -48,7 +48,7 @@ The interface is available in English and German. The screenshots show the Germa
 | **DATEV and GoBD** | DATEV export in EXTF 700 format, auditor export with `index.xml`, immutable document archive, [procedural documentation template](docs/en/GOBD-PROCEDURES.md) |
 | **VAT** | Calculates the values of the advance VAT return; out of the box, submission runs in test mode only |
 | **Command-line backup** | `backup`, `backup-verify` and `restore` with checksums, `audit-verify` checks the hash chain |
-| **Interface** | Windows app or browser, keyboard operation, German and English |
+| **Interface** | Windows app or browser, also on a smartphone, keyboard or touch operation, German and English |
 | **Integration** | REST with API keys, webhooks, connectors, data import from CSV and Excel |
 
 The finance functions follow German rules. There is nothing specific to Austria or Switzerland yet. The DATEV, auditor and

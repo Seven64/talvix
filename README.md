@@ -46,7 +46,7 @@
 | **DATEV und GoBD** | DATEV-Export im Format EXTF 700, Prüferexport mit `index.xml`, unveränderliche Belegablage, [Vorlage der Verfahrensdokumentation](docs/GOBD-VERFAHRENSDOKUMENTATION.md) |
 | **Umsatzsteuer** | Werte der Voranmeldung ermitteln; Übermittlung ab Werk nur im Testbetrieb |
 | **Backup auf der Kommandozeile** | `backup`, `backup-verify` und `restore` mit Prüfsummen, `audit-verify` prüft die Hashkette |
-| **Oberfläche** | Windows-App oder Browser, Bedienung per Tastatur, Deutsch und Englisch |
+| **Oberfläche** | Windows-App oder Browser, auch auf dem Smartphone, Bedienung per Tastatur oder Finger, Deutsch und Englisch |
 | **Anbindung** | REST mit API-Keys, Webhooks, Connectoren, Datenübernahme aus CSV und Excel |
 
 Die Finanzfunktionen folgen deutschen Vorschriften. Für Österreich und die Schweiz gibt es noch nichts Eigenes. DATEV-, Prüfer- und

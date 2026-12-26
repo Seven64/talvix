@@ -83,7 +83,7 @@ tables, change the DSN and start with `TALVIX_REQUIRE_RLS=true`.
 3. Migrations run at start. Several instances may start at the same time; an advisory lock
    queues them.
 4. Check: `/readyz`, log for `WARNUNG`, `server audit-verify`.
-5. Steps per version: [From 0.4.1 to 0.5.0](INSTALLATION.md#from-041-to-050).
+5. Steps per version: [From 0.5.0 to 0.6.0](INSTALLATION.md#from-050-to-060), [From 0.4.1 to 0.5.0](INSTALLATION.md#from-041-to-050).
 
 Always call Docker Compose with `--env-file server/.env`, otherwise the default password and a
 random MFA secret apply. By default, ports 8080, 5432 and 6379 listen only on `127.0.0.1`. `TALVIX_BIND` changes this for
@@ -102,6 +102,8 @@ connector runs. After a hard abort, sessions stay valid and locks expire.
 - `admin.lock_user` without `lock` locks; unlocking needs `"lock": false`.
 
 ## 5. Rollback
+
+**From 0.6.0 to 0.5.0** the old program version is enough, the database is the same.
 
 **From 0.5.0 to 0.4.1** the only way back is the backup from before the update, because 0.5.0 brings migrations 00012 to 00019. Everything
 posted after that is lost. The old backup can **not** be restored over the updated database: `restore.*` aborts with
