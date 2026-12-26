@@ -82,6 +82,24 @@
   .sap-table-scroll { max-height: 60vh; max-height: 60dvh; }
   .sap-grid-head { flex-wrap: wrap; gap: 0 var(--space-3); }
   .sap-grid-tools { flex-wrap: wrap; margin-left: 0; }
+
+  /* Karten statt Tabelle (cards in TableControl.tsx): Bezeichnung als Überschrift, darunter Wert neben Wert */
+  .sap-table-scroll:has(> .sap-grid-cards) { max-height: none; overflow: visible; }
+  .sap-table.sap-grid-cards, .sap-grid-cards > tbody { display: block; }
+  .sap-grid-cards > colgroup, .sap-grid-cards > thead { display: none; }
+  .sap-grid-cards > tbody > tr { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  .sap-table.sap-grid-cards > tbody > tr > td { display: block; min-width: 0; height: auto; padding: 0; border: 0; background: none !important; text-align: left !important; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .sap-grid-cards > tbody > tr.sap-table-pickable:is(:hover, :active) { background: var(--sunken); }
+  .sap-grid-cards > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-family: var(--font); font-size: var(--text-sm); color: var(--ink-muted); }
+  .sap-grid-cards > tbody > tr > td[data-title] { grid-column: 1 / -1; order: -1; font-weight: 600; }
+  .sap-grid-cards > tbody > tr > td[data-title]::before, .sap-grid-cards > tbody > tr > td[data-empty] { display: none !important; }
+  .sap-grid-cards > tbody > tr > td.sap-table-empty { grid-column: 1 / -1; }
+
+  .sap-field-control > .sap-btn { flex: none; margin-left: var(--space-1); }
+
+  /* Kamera läuft: nur Menge je Scan (das zweite Feld), das Gezählte und Buchen. Die Meldung steht schon unter dem Bild.
+     Ohne Kamera bleibt alles stehen, denn dann wird der Code vielleicht getippt. */
+  .sap-scanning:has(.sap-scanner-view) :is(.sap-field-row:not(:nth-child(2)), .sap-group:has(.sap-msg-list), .sap-fkey-btn:not([data-code="SAVE"]), .sap-fkeybar:not(:has([data-code="SAVE"]))) { display: none; }
   .sap-welcome { margin-top: var(--space-3); }
   .sap-fkeybar { padding: var(--space-2) var(--space-3); }
   .sap-fkey-btn { flex: 1 1 auto; justify-content: center; }

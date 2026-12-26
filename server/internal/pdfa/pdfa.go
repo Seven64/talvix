@@ -45,6 +45,7 @@ type attachment struct {
 type Doc struct {
 	meta  Meta
 	fonts [2]*face
+	width, height float64
 	pages []*bytes.Buffer
 	files []attachment
 }
@@ -89,7 +90,14 @@ func (f *face) advance(g sfnt.GlyphIndex) float64 {
 }
 
 func New(m Meta) *Doc {
-	return &Doc{meta: m, fonts: [2]*face{newFace("GoRegular", goregular.TTF), newFace("GoBold", gobold.TTF)}}
+	return &Doc{meta: m, width: Width, height: Height, fonts: [2]*face{newFace("GoRegular", goregular.TTF), newFace("GoBold", gobold.TTF)}}
+}
+
+// NewSize legt ein Dokument an, dessen Seiten width × height Punkt groß sind, etwa Etiketten.
+func NewSize(m Meta, width, height float64) *Doc {
+	d := New(m)
+	d.width, d.height = width, height
+	return d
 }
 
 // Page beginnt eine neue Seite.
@@ -122,7 +130,7 @@ func (d *Doc) TextOn(n int, x, y, size float64, bold bool, s string) {
 		fmt.Fprintf(hex, "%04X", f.glyph(r))
 	}
 	if hex.Len() > 0 {
-		fmt.Fprintf(d.pages[n], "BT /F%d %.2f Tf %.2f %.2f Td <%s> Tj ET\n", i, size, x, Height-y, hex)
+		fmt.Fprintf(d.pages[n], "BT /F%d %.2f Tf %.2f %.2f Td <%s> Tj ET\n", i, size, x, d.height-y, hex)
 	}
 }
 
@@ -136,7 +144,12 @@ func (d *Doc) TextRight(x, y, size float64, bold bool, s string) {
 }
 
 func (d *Doc) Line(x1, y1, x2, y2 float64) {
-	fmt.Fprintf(d.pages[len(d.pages)-1], "0.5 w %.2f %.2f m %.2f %.2f l S\n", x1, Height-y1, x2, Height-y2)
+	fmt.Fprintf(d.pages[len(d.pages)-1], "0.5 w %.2f %.2f m %.2f %.2f l S\n", x1, d.height-y1, x2, d.height-y2)
+}
+
+// Rect füllt ein Rechteck schwarz; x und y sind seine Ecke links oben.
+func (d *Doc) Rect(x, y, width, height float64) {
+	fmt.Fprintf(d.pages[len(d.pages)-1], "%.3f %.3f %.3f %.3f re f\n", x, d.height-y-height, width, height)
 }
 
 // Wrap bricht Text auf die Breite um; zu lange Wörter werden getrennt.
@@ -249,7 +262,7 @@ func (d *Doc) Bytes() []byte {
 		page, content := w.reserve(), w.reserve()
 		kids += fmt.Sprintf("%d 0 R ", page)
 		w.object(page, "<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /Font << %s>> >> /Contents %d 0 R >>",
-			pages, Width, Height, fontRefs, content)
+			pages, d.width, d.height, fontRefs, content)
 		w.stream(content, "", p.Bytes(), true)
 	}
 	w.object(pages, "<< /Type /Pages /Count %d /Kids [ %s] >>", len(d.pages), kids)

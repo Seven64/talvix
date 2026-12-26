@@ -9,6 +9,7 @@ import (
 	"github.com/talvix/server/internal/modules/master"
 	"github.com/talvix/server/internal/modules/material"
 	"github.com/talvix/server/internal/modules/orders"
+	"github.com/talvix/server/internal/modules/pos"
 	"github.com/talvix/server/internal/modules/pricing"
 	"github.com/talvix/server/internal/modules/production"
 	"github.com/talvix/server/internal/modules/users"
@@ -27,5 +28,6 @@ func Registry(cfg config.Config) *txn.Registry {
 	pricing.Register(r)
 	production.Register(r)
 	dataimport.Register(r)
+	pos.Register(r)
 	return r
 }

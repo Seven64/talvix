@@ -117,7 +117,8 @@
         "required": { "type": "boolean", "default": false },
         "readonly": { "type": "boolean", "default": false },
         "value": { "type": ["string", "number", "boolean", "null"] },
-        "value_help": { "type": "string" }
+        "value_help": { "type": "string" },
+        "scan": { "type": "string", "enum": ["fill", "enter", "series"], "description": "Offer the camera: fill the field, also send ENTER, or send ENTER after every code and keep reading" }
       }
     },
     "TableControl": {

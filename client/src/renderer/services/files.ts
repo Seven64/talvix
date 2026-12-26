@@ -14,13 +14,48 @@ export async function uploadFile(code: string, file: File): Promise<FileRef> {
   return await res.json() as FileRef
 }
 
-export async function downloadFile(file: FileRef): Promise<void> {
+async function load(file: FileRef): Promise<Blob> {
   const res = await apiFetch(`${sessionApiBase()}/api/v1/files/${encodeURIComponent(file.id)}`, { headers: auth() })
   if (!res.ok) throw await responseError(res, 'errDownload')
-  const url = URL.createObjectURL(await res.blob())
+  return res.blob()
+}
+
+function save(content: Blob, file: FileRef) {
+  const url = URL.createObjectURL(content)
   const a = document.createElement('a')
   a.href = url
   a.download = file.name
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+export async function downloadFile(file: FileRef): Promise<void> {
+  save(await load(file), file)
+}
+
+let printFrame: HTMLIFrameElement | null = null
+
+/** Öffnet den Druckdialog für ein PDF. Kann der Browser das nicht, wird die Datei heruntergeladen. */
+export async function printFile(file: FileRef): Promise<void> {
+  const content = await load(file)
+  if (navigator.pdfViewerEnabled === false) return save(content, file)
+  if (printFrame) {
+    URL.revokeObjectURL(printFrame.src)
+    printFrame.remove()
+  }
+  const frame = document.createElement('iframe')
+  printFrame = frame // bleibt bis zum nächsten Druck: Der Dialog braucht die Datei
+  frame.className = 'sap-print-frame'
+  frame.title = file.name
+  frame.src = URL.createObjectURL(new Blob([content], { type: 'application/pdf' }))
+  await new Promise<void>((done) => {
+    frame.onload = () => done()
+    document.body.append(frame)
+  })
+  try {
+    frame.contentWindow!.focus()
+    frame.contentWindow!.print()
+  } catch {
+    save(content, file)
+  }
 }

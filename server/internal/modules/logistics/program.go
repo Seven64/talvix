@@ -167,18 +167,8 @@ func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		}
 		return s, err
 	case number != "":
-		o, err := loadOrder(c, p.k, number, false)
+		o, err := p.openOrder(c, number)
 		if err != nil {
-			return nil, err
-		}
-		if err := c.Lock(p.k.table, o.Number); err != nil {
-			return nil, err
-		}
-		// Erst der Stand nach dem Sperren ist verlässlich.
-		if o, err = loadOrder(c, p.k, number, false); err != nil {
-			return nil, err
-		}
-		if err := p.postable(o); err != nil {
 			return nil, err
 		}
 		rows := map[int]row{}
@@ -208,6 +198,22 @@ func (p *program) entryInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 		p.search, p.reversed = search, reversed
 	}
 	return s, err
+}
+
+// openOrder sperrt einen Auftrag zum Buchen und liest ihn.
+func (p *program) openOrder(c *txn.Ctx, number string) (*order, error) {
+	o, err := loadOrder(c, p.k, number, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.Lock(p.k.table, o.Number); err != nil {
+		return nil, err
+	}
+	// Erst der Stand nach dem Sperren ist verlässlich.
+	if o, err = loadOrder(c, p.k, number, false); err != nil {
+		return nil, err
+	}
+	return o, p.postable(o)
 }
 
 func (p *program) postable(o *order) error {
@@ -392,10 +398,7 @@ func (p *program) postInput(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	for _, w := range warnings {
 		s.Msg("W", "%s", w)
 	}
-	if d.GL == "" {
-		return s.Msg("S", "%s %s gebucht, ohne Buchungsbeleg, weil kein Wert anfällt", d.kind().Text(), d.Number), nil
-	}
-	return s.Msg("S", "%s %s gebucht, Buchungsbeleg %s", d.kind().Text(), d.Number, d.GL), nil
+	return postedMsg(s, d.kind(), d.Number, d.GL), nil
 }
 
 // evaluate prüft die Eingaben gegen den frisch gelesenen Auftrag. strict verlangt

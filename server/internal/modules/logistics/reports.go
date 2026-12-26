@@ -46,8 +46,8 @@ func (stockOverview) list(c *txn.Ctx, search string) (*txn.Screen, error) {
 		LEFT JOIN stock s ON s.tenant_id = m.tenant_id AND s.material_id = m.id
 		LEFT JOIN po ON po.material_id = m.id LEFT JOIN so ON so.material_id = m.id
 		LEFT JOIN pin ON pin.material_id = m.id LEFT JOIN pout ON pout.material_id = m.id
-		WHERE m.tenant_id = $1 AND m.type <> 'SERVICE' AND (m.number ILIKE $2 OR m.description ILIKE $2)
-		ORDER BY m.number LIMIT $3`, c.TenantID, pattern, maxList+1)
+		WHERE m.tenant_id = $1 AND m.type <> 'SERVICE' AND (m.number ILIKE $2 OR m.description ILIKE $2 OR (m.barcode <> '' AND m.barcode = $4))
+		ORDER BY m.number LIMIT $3`, c.TenantID, pattern, maxList+1, master.Barcode(search))
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (stockOverview) list(c *txn.Ctx, search string) (*txn.Screen, error) {
 		return nil, err
 	}
 	s := txn.NewScreen("MMBE.1", "Bestandsübersicht").Add(
-		txn.Field{Name: "search", Label: "Material (Nummer oder Bezeichnung)", Type: txn.Char, Length: 80, Value: search},
+		txn.Field{Name: "search", Label: "Material (Nummer, Bezeichnung oder Barcode)", Type: txn.Char, Length: 80, Value: search, Scan: txn.ScanEnter},
 	).Fn(okExecute, "Ausführen", "▶", "recommended")
 	if len(t.Rows) > maxList {
 		t.Rows = t.Rows[:maxList]
@@ -224,7 +224,7 @@ func (f movementFilter) list(c *txn.Ctx) (*txn.Screen, error) {
 	}
 	rows, err := c.Tx.Query(c, `SELECT to_char(g.posting_date, 'YYYYMMDD'), g.kind, g.number,
 			CASE WHEN g.reversal_of IS NOT NULL THEN 'REVERSAL' ELSE '' END, coalesce(m.number, ''), i.description,
-			replace((CASE WHEN g.kind IN ('ISSUE','CONSUME') THEN -i.quantity ELSE i.quantity END)::text, '.', ','), i.unit,
+			replace((CASE WHEN g.kind IN ('ISSUE','CONSUME','FREE_OUT','POS_OUT') THEN -i.quantity ELSE i.quantity END)::text, '.', ','), i.unit,
 			replace(i.stock_value::text, '.', ','), g.currency, coalesce(po.number, so.number, pr.number, ''), coalesce(u.username, g.created_by)
 		FROM goods_movement g
 		JOIN goods_movement_item i ON i.tenant_id = g.tenant_id AND i.movement_id = g.id

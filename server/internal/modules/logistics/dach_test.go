@@ -482,7 +482,7 @@ func TestPrueferexport(t *testing.T) {
 	if err := dec.Decode(&index); err != nil {
 		t.Fatal(err)
 	}
-	if len(index.Tables) != 18 || strings.Count(string(content["SHA256SUMS.txt"]), ".csv") != 18 {
+	if len(index.Tables) != 22 || strings.Count(string(content["SHA256SUMS.txt"]), ".csv") != 22 {
 		t.Fatalf("%d Tabellen", len(index.Tables))
 	}
 	known, columns := map[string]int{}, map[string][]string{}

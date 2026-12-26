@@ -137,6 +137,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /ws", s.wsServer.HandleWebSocket)
 	s.registerAuthExtra()
 	s.registerFiles()
+	s.registerPOS()
 	if s.cfg.WebDir != "" {
 		web, err := webHandler(s.cfg.WebDir)
 		if err != nil {
@@ -362,7 +363,8 @@ func bearer(r *http.Request) string {
 // RequireAuth ist Middleware: validiert Session-Token ODER API-Key und setzt
 // Mandant/Benutzer (ggf. Scopes) in den Kontext. API-Keys sind im Bearer-Header
 // wie Session-Token zu übergeben; Admin-Routen erfordern zusätzlich den Scope
-// "admin" (oder "*"), SCIM-Routen den Scope "scim" (Prüfung im Handler).
+// "admin" (oder "*"), SCIM-Routen den Scope "scim" (Prüfung im Handler), die
+// Kassenschnittstelle den Scope "pos" (keyMayCall).
 func RequireAuth(pool *db.Pool, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok := bearer(r)
@@ -393,6 +395,10 @@ func RequireAuth(pool *db.Pool, next http.HandlerFunc) http.HandlerFunc {
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/v1/admin/") && !containsString(scopes, "admin") && !containsString(scopes, "*") {
 			writeError(w, http.StatusForbidden, "AUTHZ_API_KEY_SCOPE", "API-Key benötigt den Scope admin")
+			return
+		}
+		if !keyMayCall(r.URL.Path, scopes) {
+			writeError(w, http.StatusForbidden, "AUTHZ_API_KEY_SCOPE", "Der Scope des API-Keys erlaubt diesen Aufruf nicht")
 			return
 		}
 		ctx := context.WithValue(r.Context(), ctxKeyTenant, kTenant)

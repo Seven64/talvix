@@ -13,6 +13,9 @@ interface ScreenFieldProps {
   value: unknown
   onChange: (name: string, value: unknown) => void
   onF4?: (name: string) => void
+  /** Kamera für dieses Feld öffnen oder schließen */
+  onScan?: (name: string) => void
+  scanning?: boolean
   onEnter?: () => void
   busy?: boolean
   /** Meldung des Servers zu diesem Feld */
@@ -77,7 +80,7 @@ function useSuggestions(field: ScreenFieldType, value: unknown, onPick: (value: 
   }
 }
 
-export const ScreenField: React.FC<ScreenFieldProps> = ({ field, value, onChange, onF4, onEnter, busy, message }) => {
+export const ScreenField: React.FC<ScreenFieldProps> = ({ field, value, onChange, onF4, onScan, scanning = false, onEnter, busy, message }) => {
   const t = useT()
   const id = fieldId(field.name)
   const label = field.label || field.name
@@ -126,6 +129,15 @@ export const ScreenField: React.FC<ScreenFieldProps> = ({ field, value, onChange
             <Icon name="chevron-down" />
           </button>
         )}
+        {field.scan && !readOnly && onScan && (field.scan === 'series' ? (
+          <button type="button" className="sap-btn sap-btn-primary" aria-pressed={scanning} onClick={() => onScan(field.name)}>
+            <Icon name="scan" />{t('scan')}
+          </button>
+        ) : (
+          <button type="button" className="sap-f4-btn" aria-pressed={scanning} onClick={() => onScan(field.name)} aria-label={t('scanFor', { name: label })} title={t('scanFor', { name: label })}>
+            <Icon name="scan" />
+          </button>
+        ))}
         {suggestions.list(t('suggestions'))}
       </div>
       {message && (

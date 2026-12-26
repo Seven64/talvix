@@ -121,7 +121,8 @@ func origin(c *txn.Ctx, id uuid.UUID) (string, error) {
 		FROM invoice WHERE tenant_id = $1 AND gl_document_id = $2
 		UNION ALL SELECT 'YC', f.fiscal_year::text FROM fiscal_closing_document x
 		JOIN fiscal_closing f ON f.tenant_id = x.tenant_id AND f.id = x.closing_id
-		WHERE x.tenant_id = $1 AND x.gl_document_id = $2 LIMIT 1`, c.TenantID, id).Scan(&kind, &number)
+		WHERE x.tenant_id = $1 AND x.gl_document_id = $2
+		UNION ALL SELECT 'POS', register || ' ' || receipt FROM pos_sale WHERE tenant_id = $1 AND gl_document_id = $2 LIMIT 1`, c.TenantID, id).Scan(&kind, &number)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -133,12 +134,14 @@ func origin(c *txn.Ctx, id uuid.UUID) (string, error) {
 		return txn.T("Wareneingang %s", number), nil
 	case "ISSUE":
 		return txn.T("Warenausgang %s", number), nil
-	case "RETURN", "OPENING", "CONSUME", "PRODUCE":
+	case "RETURN", "OPENING", "CONSUME", "PRODUCE", "FREE_IN", "FREE_OUT", "POS_IN", "POS_OUT":
 		return txn.T("%s %s", flow.MovementKind(kind).Text(), number), nil
 	case "CN":
 		return txn.T("%s %s", flow.CreditNote.Text(), number), nil
 	case "SI":
 		return txn.T("Eingangsrechnung %s", number), nil
+	case "POS":
+		return txn.T("Kassenumsatz %s", number), nil
 	case "YC":
 		return txn.T("Jahresabschluss %s", number), nil
 	}

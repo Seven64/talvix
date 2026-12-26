@@ -13,7 +13,7 @@ const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
   .filter((f) => /\.tsx?$/.test(f) && !/\.(test|d)\.tsx?$/.test(f) && !DICTIONARIES.includes(f))
 
 // Eigennamen, Codes und Eingabebeispiele, die in jeder Sprache gleich sind
-const NEUTRAL = new Set(['Talvix', 'DEV', 'QA', 'PROD', 'URL', 'DEMO', 'VIEWER', 'execute', 'admin, scim', 'https://…',
+const NEUTRAL = new Set(['Talvix', 'DEV', 'QA', 'PROD', 'URL', 'DEMO', 'VIEWER', 'execute', 'admin, scim, pos', 'https://…',
   'http://host:8080', 'TALVIX_CONN_WEBHOOK_SECRET', 'user.created'])
 const VISIBLE_ATTRIBUTES = ['aria-label', 'aria-description', 'aria-placeholder', 'title', 'placeholder', 'alt', 'label']
 const GERMAN = new RegExp(`[äöüßÄÖÜ„]|\\b(${[

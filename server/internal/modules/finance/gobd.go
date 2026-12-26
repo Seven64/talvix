@@ -239,14 +239,14 @@ var gobdTables = []gobdTable{
 		`FROM invoice_tax x JOIN invoice v ON v.tenant_id = x.tenant_id AND v.id = x.invoice_id WHERE x.tenant_id = $1 AND v.posting_date BETWEEN $2 AND $3 ORDER BY v.seq, x.tax_code`,
 		[]gobd.ForeignKey{ref("Rechnungen", "Art", "Rechnung"), ref("Steuerkennzeichen", "Kennzeichen")},
 		spec{"*Art", "v.kind", ""}, spec{"*Rechnung", "v.number", ""}, spec{"*Kennzeichen", "x.tax_code", ""}, spec{"Satz:2", "x.rate", "Prozent bei Buchung"}, spec{"Entgelt:2", "x.base", ""}, spec{"Steuer:2", "x.tax", ""}),
-	gobdDefine("warenbewegungen.csv", "Warenbewegungen", "Wareneingänge, Warenausgänge, Retouren, Fertigung und Anfangsbestände",
+	gobdDefine("warenbewegungen.csv", "Warenbewegungen", "Wareneingänge, Warenausgänge, Retouren, Fertigung, Anfangsbestände und Bewegungen ohne Auftrag",
 		`FROM goods_movement m LEFT JOIN purchase_order b ON b.tenant_id = m.tenant_id AND b.id = m.purchase_order_id LEFT JOIN sales_order s ON s.tenant_id = m.tenant_id AND s.id = m.sales_order_id
 			LEFT JOIN production_order f ON f.tenant_id = m.tenant_id AND f.id = m.production_order_id
 			LEFT JOIN gl_document g ON g.tenant_id = m.tenant_id AND g.id = m.gl_document_id LEFT JOIN goods_movement o ON o.tenant_id = m.tenant_id AND o.id = m.reversal_of
 			WHERE m.tenant_id = $1 AND m.posting_date BETWEEN $2 AND $3 ORDER BY m.seq`, []gobd.ForeignKey{ref("Belege", "Jahr", "Belegnummer")},
-		spec{"*Art", "m.kind", "RECEIPT Wareneingang, ISSUE Warenausgang, RETURN Retoure, CONSUME Entnahme und PRODUCE Zugang der Fertigung, OPENING Anfangsbestand"}, spec{"*Bewegung", "m.number", ""},
+		spec{"*Art", "m.kind", "RECEIPT Wareneingang, ISSUE Warenausgang, RETURN Retoure, CONSUME Entnahme und PRODUCE Zugang der Fertigung, OPENING Anfangsbestand, FREE_IN Eingang ohne Bestellung, FREE_OUT Ausgang ohne Auftrag, POS_OUT Kassenverkauf, POS_IN Kassenrückgabe"}, spec{"*Bewegung", "m.number", ""},
 		spec{"Auftrag", "coalesce(b.number, s.number, f.number)", "Bestellung, Kundenauftrag oder Fertigungsauftrag"}, spec{"Buchungsdatum:d", "m.posting_date", ""},
-		spec{"Referenz", "m.reference", ""}, spec{"Waehrung", "m.currency", ""}, spec{"Storno_zu", "o.number", ""}, spec{"Jahr:0", "g.fiscal_year", ""}, spec{"Belegnummer", "g.number", ""},
+		spec{"Referenz", "m.reference", ""}, spec{"Notiz", "m.note", "Ohne Auftrag der Grund der Buchung"}, spec{"Waehrung", "m.currency", ""}, spec{"Storno_zu", "o.number", ""}, spec{"Jahr:0", "g.fiscal_year", ""}, spec{"Belegnummer", "g.number", ""},
 		spec{"Erfasst_am", stamp("m.created_at"), "UTC"}, spec{"Erfasst_von", "m.created_by", ""}),
 	gobdDefine("warenbewegungspositionen.csv", "Warenbewegungspositionen", "Positionen der Warenbewegungen",
 		`FROM goods_movement_item i JOIN goods_movement m ON m.tenant_id = i.tenant_id AND m.id = i.movement_id LEFT JOIN material a ON a.tenant_id = i.tenant_id AND a.id = i.material_id
@@ -265,6 +265,27 @@ var gobdTables = []gobdTable{
 			JOIN invoice v ON v.tenant_id = i.tenant_id AND v.id = i.invoice_id WHERE i.tenant_id = $1 AND g.posting_date BETWEEN $2 AND $3 ORDER BY g.fiscal_year, g.number::bigint, v.seq`,
 		[]gobd.ForeignKey{ref("Zahlungen", "Jahr", "Belegnummer"), ref("Rechnungen", "Art", "Rechnung")},
 		spec{"*Jahr:0", "g.fiscal_year", ""}, spec{"*Belegnummer", "g.number", ""}, spec{"*Art", "v.kind", ""}, spec{"*Rechnung", "v.number", ""}, spec{"Ausgeglichen:2", "i.amount", "einschließlich Skonto"}, spec{"Skonto:2", "i.discount", ""}),
+	gobdDefine("kassenumsaetze.csv", "Kassenumsaetze", "Vom Kassensystem gemeldete Umsätze nach Verkaufsdatum; die Einzelaufzeichnungen führt die Kasse",
+		`FROM pos_sale s LEFT JOIN gl_document g ON g.tenant_id = s.tenant_id AND g.id = s.gl_document_id LEFT JOIN goods_movement a ON a.tenant_id = s.tenant_id AND a.id = s.issue_id
+			LEFT JOIN goods_movement r ON r.tenant_id = s.tenant_id AND r.id = s.return_id WHERE s.tenant_id = $1 AND s.sold_on BETWEEN $2 AND $3 ORDER BY s.seq`,
+		[]gobd.ForeignKey{ref("Belege", "Jahr", "Belegnummer")},
+		spec{"*Kasse", "s.register", ""}, spec{"*Bon", "s.receipt", "Bon- oder Abschlussnummer der Kasse"}, spec{"Verkauft_am:d", "s.sold_on", ""}, spec{"Brutto:2", "s.gross", ""},
+		spec{"Status", "s.status", "OPEN offen, POSTED gebucht, REVERSED storniert, DISCARDED verworfen"}, spec{"Hinweis", "s.message", "Hinderungsgrund oder Grund des Verwerfens"}, spec{"Quelle", "s.source", "API oder FILE"},
+		spec{"Jahr:0", "g.fiscal_year", ""}, spec{"Belegnummer", "g.number", ""}, spec{"Warenausgang", "a.number", ""}, spec{"Ruecknahme", "r.number", ""},
+		spec{"Erfasst_am", stamp("s.created_at"), "UTC"}, spec{"Erfasst_von", "s.created_by", ""}),
+	gobdDefine("kassenpositionen.csv", "Kassenpositionen", "Positionen der Kassenumsätze",
+		`FROM pos_sale_item i JOIN pos_sale s ON s.tenant_id = i.tenant_id AND s.id = i.sale_id WHERE i.tenant_id = $1 AND s.sold_on BETWEEN $2 AND $3 ORDER BY s.seq, i.pos`,
+		[]gobd.ForeignKey{ref("Kassenumsaetze", "Kasse", "Bon")},
+		spec{"*Kasse", "s.register", ""}, spec{"*Bon", "s.receipt", ""}, spec{"*Position:0", "i.pos", ""}, spec{"Code", "i.code", "Barcode oder Materialnummer"}, spec{"Bezeichnung", "i.description", ""},
+		spec{"Menge:3", "i.quantity", "Rückgabe negativ"}, spec{"Brutto:2", "i.gross", ""}, spec{"Steuersatz:2", "i.tax_rate", "Prozent"}),
+	gobdDefine("kassenzahlungen.csv", "Kassenzahlungen", "Zahlarten der Kassenumsätze",
+		`FROM pos_sale_payment y JOIN pos_sale s ON s.tenant_id = y.tenant_id AND s.id = y.sale_id WHERE y.tenant_id = $1 AND s.sold_on BETWEEN $2 AND $3 ORDER BY s.seq, y.method`,
+		[]gobd.ForeignKey{ref("Kassenumsaetze", "Kasse", "Bon")},
+		spec{"*Kasse", "s.register", ""}, spec{"*Bon", "s.receipt", ""}, spec{"*Zahlart", "y.method", "CASH bar, CARD Karte"}, spec{"Betrag:2", "y.amount", ""}),
+	gobdDefine("kassensteuern.csv", "Kassensteuern", "Steuer je gebuchtem Kassenumsatz und Kennzeichen",
+		`FROM pos_sale_tax x JOIN pos_sale s ON s.tenant_id = x.tenant_id AND s.id = x.sale_id WHERE x.tenant_id = $1 AND s.sold_on BETWEEN $2 AND $3 ORDER BY s.seq, x.tax_code`,
+		[]gobd.ForeignKey{ref("Kassenumsaetze", "Kasse", "Bon"), ref("Steuerkennzeichen", "Kennzeichen")},
+		spec{"*Kasse", "s.register", ""}, spec{"*Bon", "s.receipt", ""}, spec{"*Kennzeichen", "x.tax_code", ""}, spec{"Satz:2", "x.rate", "Prozent bei Buchung"}, spec{"Entgelt:2", "x.base", ""}, spec{"Steuer:2", "x.tax", ""}),
 	gobdDefine("anlagen.csv", "Anlagen", "Archivierte Dateien zu Belegen; die Dateien selbst sind in TALVIX am Beleg abrufbar",
 		`FROM document_attachment a JOIN stored_file f ON f.tenant_id = a.tenant_id AND f.id = a.file_id LEFT JOIN invoice v ON v.tenant_id = a.tenant_id AND v.id = a.invoice_id
 			LEFT JOIN gl_document g ON g.tenant_id = a.tenant_id AND g.id = a.gl_document_id

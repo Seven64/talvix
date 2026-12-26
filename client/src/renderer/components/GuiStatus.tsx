@@ -10,7 +10,7 @@ const FUNCTION_ICONS: Record<string, IconName | undefined> = {
   BACK: 'back', EXIT: 'exit', CANCEL: 'cancel', SAVE: 'save', PRINT: 'print', HELP: 'help',
   SEARCH: 'search', FIND: 'search', CREATE: 'plus', NEW: 'plus', CHANGE: 'edit', DELETE: 'trash',
   COPY: 'copy', EXPORT: 'download', REVERSE: 'undo', STORNO: 'undo', LOCK: 'lock',
-  EXECUTE: 'play', FLOW: 'flow', ENTER: 'check',
+  EXECUTE: 'play', FLOW: 'flow', ENTER: 'check', DOCS: 'search',
 }
 
 interface GuiStatusProps {

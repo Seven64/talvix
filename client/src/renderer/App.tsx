@@ -2,11 +2,11 @@
 // Systemauswahl, Titelleiste, Menüs, Symbolleiste, Easy Access, Dynpro-Renderer,
 // Modi (Tabs), Auto-Lock, Command-Palette, Verwaltungsansicht, Statuszeile.
 import React, { useEffect, useCallback, useMemo, useRef, useState } from 'react'
-import type { Message, TableControl, TablePick } from '@shared/types'
+import type { Message, ScreenField as FieldModel, ScreenModel, TableControl, TablePick } from '@shared/types'
 import type { Command } from './commands'
 import { EXECUTE_CODES, keyText, modeNumber, shortcutOf, withKey } from './shortcuts'
 import { errorCode, messageCode, offersFunction, tabsWithCurrent, useTransactionStore } from './stores/transactionStore'
-import { useCatalogStore, useFavorites } from './stores/catalogStore'
+import { isCode, useCatalogStore, useFavorites } from './stores/catalogStore'
 import { credentialKey, useAuthStore, sessionApiBase } from './stores/authStore'
 import { systemColor, systemOf, useSystemsStore, type SystemEntry } from './stores/systemsStore'
 import { THEMES, nextOf, useUiStore, type UiLanguage } from './stores/uiStore'
@@ -34,6 +34,9 @@ import { AdminPanel } from './components/AdminPanel'
 import { CommandPalette, type PaletteAction } from './components/CommandPalette'
 import { TalvixLogo } from './components/Logo'
 import { Icon } from './components/Icon'
+import { ScannerPanel, type ScanResult } from './scanner/ScannerPanel'
+import { beep } from './scanner/signal'
+import { listenForScanner } from './scanner/wedge'
 import { COARSE, PHONE, matchesMedia, useMedia } from './viewport'
 import { apiFetch } from '@/services/http'
 import { getWebSocketService } from '@/services/websocket'
@@ -42,6 +45,16 @@ import './styles/globals.css'
 import './styles/sap.css'
 
 const LOCK_KEY = 'talvix-locked'
+/** Scannen ohne Berührung zählt als Bedienung, sonst sperrte sich der Schirm mitten in der Arbeit. */
+const SCAN_EVENT = 'talvix-scan'
+/** Hier landet ein Code vom Hand-Scanner, wenn keine Transaktion offen ist. */
+const SCAN_TXN = 'ZSCAN'
+
+/** Feld für einen Code vom Hand-Scanner: das zum Scannen, sonst das einzige, das ein Barcode füllen kann. */
+function scanTarget(screen: ScreenModel | null): FieldModel | undefined {
+  const fields = screen?.fields.filter((f) => f.scan && !f.readonly) ?? []
+  return fields.find((f) => f.scan !== 'fill') ?? (fields.length === 1 ? fields[0] : undefined)
+}
 
 /* ---------------- Logon-Fenster (SAP-Logon-Stil, modern) ---------------- */
 function LoginView() {
@@ -367,6 +380,8 @@ function ScreenRenderer() {
   const canSave = !inAdmin && !lost && offersFunction(screen, 'SAVE')
   const [confirmLoss, setConfirmLoss] = useState<{ run: () => void; text?: UiText; action?: UiKey } | null>(null)
   const [help, setHelp] = useState<HelpRequest | null>(null)
+  /** Feld, für das die Kamera offen ist, und seine Maske */
+  const [scan, setScan] = useState<{ field: string; screen: string } | null>(null)
 
   /** true, wenn die Transaktion läuft */
   const startTxn = useCallback(async (code: string): Promise<boolean> => {
@@ -410,6 +425,7 @@ function ScreenRenderer() {
   }, [inAdmin, leaveTab])
 
   const sendOkCode = useCallback(async (okCode: string, pick?: TablePick) => {
+    if (okCode !== 'ENTER') setScan(null) // die Kamera verdeckte sonst ein Feld, das der Server bemängelt
     if (okCode !== 'BACK' && okCode !== 'PICK') {
       // Unvollständiges Datum: Der Server bekäme sonst einen halben Wert.
       const partial = [...document.querySelectorAll<HTMLInputElement>('.sap-screen-scroll input[data-date]')]
@@ -452,6 +468,85 @@ function ScreenRenderer() {
         (rows) => setCell(rows, cell.row, cell.col, control.columns.length, value)),
     })
   }, [])
+
+  /* ----- Barcode-Scanner ----- */
+  const screenKey = txnId && screen ? `${txnId}/${screen.screen_id}` : ''
+  // Gilt nur für die Maske, in der er geöffnet wurde. Die Windows-App gibt Seiten bewusst keine Kamera.
+  const canScan = !inAdmin && !locked && !lost && !window.electronAPI
+  const scanField = scan?.screen === screenKey && canScan ? screen?.fields.find((f) => f.name === scan.field && f.scan && !f.readonly) : undefined
+  useEffect(() => { if (scan && !scanField) setScan(null) }, [scan, scanField])
+
+  const toggleScan = useCallback((name: string) => {
+    setScan((cur) => (cur?.field === name && cur.screen === screenKey ? null : { field: name, screen: screenKey }))
+  }, [screenKey])
+
+  const submitCode = useCallback(async (field: Pick<FieldModel, 'name' | 'scan'>, code: string): Promise<ScanResult | null> => {
+    const before = useTransactionStore.getState()
+    if (before.isLoading || before.pending !== null) return null
+    window.dispatchEvent(new Event(SCAN_EVENT))
+    before.setFieldValue(field.name, code)
+    if (field.scan === 'fill') {
+      setScan(null)
+      return null
+    }
+    await sendOkCode('ENTER')
+    const after = useTransactionStore.getState()
+    const failure = after.messages.find((m) => 'EAX'.includes(m.type))
+    const ok = !failure && !after.error && after.answer !== before.answer
+    if (field.scan === 'enter') {
+      if (ok) setScan(null)
+    } else if (!ok) {
+      after.setFieldValue(field.name, '') // ein abgelehnter Code stünde sonst dem Buchen im Weg
+    }
+    const shown = failure ?? after.messages.find((m) => m.type === 'S')
+    const text = after.error ? tx(after.error) : ok || failure ? (shown ? (shown.ui ? tx(shown.ui) : shown.text) : code) : tx({ key: 'scanNotSent' })
+    return { ok, text }
+  }, [sendOkCode])
+
+  const scanMode = scanField?.scan
+  const scanName = scanField?.name ?? ''
+  const handleCode = useCallback((code: string) => submitCode({ name: scanName, scan: scanMode }, code), [submitCode, scanMode, scanName])
+
+  // Hand-Scanner: Codes kommen in ihrer Reihenfolge an die Reihe, auch wenn der Server noch am vorigen arbeitet.
+  const scanQueue = useRef(Promise.resolve())
+  const scanCalls = useRef({ startTxn, submitCode })
+  scanCalls.current = { startTxn, submitCode }
+  useEffect(() => {
+    if (!isAuthenticated || locked || inAdmin || lost) return
+    let stopped = false
+    const idle = async () => {
+      for (let waited = 0; waited < 10_000 && !stopped; waited += 25) {
+        const st = useTransactionStore.getState()
+        if (!st.isLoading && !st.isStarting && st.pending === null) return true
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      return false
+    }
+    const take = async (code: string) => {
+      if (!(await idle())) return beep(false)
+      if (!useTransactionStore.getState().txnId && !(await scanCalls.current.startTxn(SCAN_TXN))) return beep(false)
+      const field = scanTarget(useTransactionStore.getState().screen)
+      if (!field) return beep(false)
+      const result = await scanCalls.current.submitCode(field, code)
+      if (result) beep(result.ok)
+    }
+    const stop = listenForScanner((code, target) => {
+      if (document.querySelector('[aria-modal="true"]')) return false
+      if (target instanceof HTMLInputElement && target.type === 'password') return false
+      const known = useCatalogStore.getState().items
+      // Schnell getippte Befehle, etwa aus einem Textbaustein, sind kein Barcode
+      if (target?.id === 'command-field' && (code.startsWith('/') || known.some((i) => isCode(i, code.toUpperCase())))) return false
+      const st = useTransactionStore.getState()
+      const field = scanTarget(st.screen)
+      if (st.txnId ? !field && !st.isLoading : !known.some((i) => isCode(i, SCAN_TXN))) return false
+      // Wer ein Feld wie „Lieferschein“ gewählt hat, will den Code dort haben
+      const chosen = st.screen?.fields.find((f) => target?.id === fieldId(f.name))
+      if (chosen?.scan === 'fill') return false
+      scanQueue.current = scanQueue.current.then(() => take(code)).catch(() => beep(false))
+      return true
+    })
+    return () => { stopped = true; stop() }
+  }, [isAuthenticated, locked, inAdmin, lost])
 
   const openHelp = useCallback(() => {
     const field = inAdmin ? undefined : focusedField()
@@ -540,7 +635,6 @@ function ScreenRenderer() {
 
   // Neue Maske: erstes Eingabefeld fokussieren, sofern der Fokus nicht bewusst woanders steht.
   // Bei Bedienung mit dem Finger nicht: Die Bildschirmtastatur würde die halbe Maske verdecken.
-  const screenKey = txnId && screen ? `${txnId}/${screen.screen_id}` : ''
   useEffect(() => {
     const focused = document.activeElement
     const free = !focused || focused === document.body || focused.id === 'command-field' || !!focused.closest('.sap-easyaccess')
@@ -551,7 +645,11 @@ function ScreenRenderer() {
   // Meldung zu einem Feld: dorthin springen (je Antwort, nicht beim Umschalten der Sprache)
   useEffect(() => {
     const name = screen?.messages.find((m) => m.field)?.field
-    if (name && !locked) document.getElementById(fieldId(name))?.focus()
+    if (!name || locked || scanField) return // mit Kamera öffnete sich nur die Bildschirmtastatur
+    const input = document.getElementById(fieldId(name))
+    input?.focus()
+    // Der nächste Code eines Hand-Scanners ersetzt den abgelehnten, statt sich anzuhängen
+    if (input instanceof HTMLInputElement && screen?.fields.some((f) => f.name === name && f.scan === 'series')) input.select()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answer, txnId])
 
@@ -663,7 +761,7 @@ function ScreenRenderer() {
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => { setLocked(true); setLockPassword(''); setLockError('') }, autoLockMins * 60_000)
     }
-    const events = ['pointerdown', 'keydown', 'wheel'] as const
+    const events = ['pointerdown', 'keydown', 'wheel', SCAN_EVENT] as const
     events.forEach((ev) => window.addEventListener(ev, reset, { passive: true }))
     reset()
     return () => {
@@ -904,7 +1002,7 @@ function ScreenRenderer() {
       <div className="sap-body">
         {treeShown && <EasyAccess activeCode={actionCode} onStart={(code) => void startTxn(code)} />}
 
-        <section className="sap-workarea">
+        <section className={`sap-workarea${scanField ? ' sap-scanning' : ''}`}>
           {view === 'admin' ? (
             <>
               <div className="sap-screen-title">
@@ -921,6 +1019,9 @@ function ScreenRenderer() {
                 <span>{screen.title || t('screen')}</span>
                 <span className="sap-screen-id">{actionCode} · {screen.screen_id}</span>
               </div>
+              {scanField && (
+                <ScannerPanel key={scan?.field} label={scanField.label} busy={busy} onCode={handleCode} onClose={() => setScan(null)} />
+              )}
               <div className="sap-screen-scroll" key={screenKey} aria-busy={busy}>
                 {pending !== null && <div className="sap-txn-note sap-secret-note sap-no-print" role="status">{t('txnPending')}</div>}
                 {lost && (
@@ -942,6 +1043,8 @@ function ScreenRenderer() {
                           value={field.name in fieldValues || field.secret ? fieldValues[field.name] : field.value}
                           onChange={handleFieldChange}
                           onF4={openFieldHelp}
+                          onScan={canScan ? toggleScan : undefined}
+                          scanning={scanField?.name === field.name}
                           onEnter={sendEnter}
                           busy={busy}
                           message={messages.find((m) => m.field === field.name)}

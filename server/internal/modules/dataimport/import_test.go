@@ -183,3 +183,17 @@ func TestPersonenkontenImport(t *testing.T) {
 	check(e, "CUSTOMER", "ERROR", "Nummer;Name\nH;Eta\n").WantOK("prüfen").Do("SAVE", nil, nil).WantOK("übernehmen")
 	want(e, "fortlaufend", e.Scalar(`SELECT datev_account FROM partner WHERE number = 'H'`), "10003")
 }
+
+func TestBarcodes(t *testing.T) {
+	e := newEnv(t)
+	head := "Materialnummer;Bezeichnung;Materialart;Barcode\n"
+	check(e, "MATERIAL", "ERROR", head+"M1;a;RAW;4006381333931\nM2;b;RAW;\nM3;c;RAW;\n").WantOK("prüfen").Do("SAVE", nil, nil).WantOK("übernehmen")
+	d := check(e, "MATERIAL", "ERROR", head+"N1;a;RAW;4006381333931\nN2;b;RAW;036000291452\nN3;c;RAW;0036000291452\n")
+	for _, part := range []string{"2|Fehler|Barcode 4006381333931 gehört schon", "4|Fehler|Barcode 0036000291452 gehört schon"} {
+		if !strings.Contains(messages(d), part) {
+			t.Errorf("Protokoll ohne %q:\n%s", part, messages(d))
+		}
+	}
+	check(e, "MATERIAL", "ERROR", head+"N1;a;RAW;M1\n").WantOK("prüfen").Do("SAVE", nil, nil).WantError("zugleich die Nummer von Material M1", "Nummer als Barcode")
+	want(e, "nichts übernommen", e.Scalar(`SELECT count(*) FROM material WHERE number LIKE 'N%'`), "0")
+}

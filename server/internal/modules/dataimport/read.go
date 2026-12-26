@@ -38,6 +38,18 @@ type sheetRow struct {
 	Cells []string
 }
 
+// Row ist eine Zeile einer Tabelle, die Kopfzeile eingeschlossen.
+type Row = sheetRow
+
+// Read liest CSV oder XLSX mit denselben Grenzen wie die Datenübernahme.
+func Read(content []byte) ([]Row, error) {
+	s, err := read(content)
+	if err != nil {
+		return nil, err
+	}
+	return s.rows, nil
+}
+
 func (s *sheet) add(line int, cells []string, text *int) error {
 	empty := true
 	for i, v := range cells {

@@ -227,3 +227,29 @@ func TestFremderMandant(t *testing.T) {
 	anlegen(b, fields{"number": "GEHEIM", "description": "Mandant B"})
 	want(t, "Mandant A unberührt", a.Scalar(`SELECT description FROM material WHERE number = 'GEHEIM' AND tenant_id = $1`, a.Tenant), "Mandant A")
 }
+
+func TestBarcode(t *testing.T) {
+	e := newEnv(t)
+	anlegen(e, fields{"number": "M1", "description": "Eins", "barcode": " 036000291452 "})
+	want(t, "UPC als EAN-13", e.Scalar(`SELECT barcode FROM material`), "0036000291452")
+	anlegen(e, fields{"number": "M2", "description": "Zwei"})
+	anlegen(e, fields{"number": "M3", "description": "Drei"}) // leer darf mehrfach vorkommen
+
+	d := e.Start("MM01")
+	d.Do("SAVE", fields{"number": "M4", "description": "Vier", "barcode": "0036000291452"}, nil).WantError("gehört schon", "doppelt")
+	want(t, "Fehlerfeld", d.S.Messages[0].Field, "barcode")
+	d.Do("SAVE", fields{"barcode": "Größe"}, nil).WantError("ASCII", "Zeichen")
+	d.Do("SAVE", fields{"barcode": "m2"}, nil).WantError("zugleich die Nummer von Material M2", "Nummer eines anderen Materials")
+	d.Do("SAVE", fields{"number": "036000291452", "barcode": ""}, nil).WantError("zugleich die Nummer", "Nummer ist fremder Barcode")
+	d.Do("SAVE", fields{"number": "M4", "barcode": "M4"}, nil).WantOK("eigene Nummer als Barcode")
+
+	d = e.Start("MM02").Do("ENTER", fields{"number": "M2"}, nil)
+	d.Do("SAVE", fields{"barcode": "0036000291452"}, nil).WantError("gehört schon", "doppelt ändern")
+	d.Do("SAVE", fields{"barcode": "4006381333931"}, nil).WantOK("ändern")
+	want(t, "Audit", e.Scalar(`SELECT new_value->>'barcode' FROM audit_log WHERE action = 'update' AND obj_type = 'material'`), "4006381333931")
+
+	hits := e.Start("MM03").Do("ENTER", fields{"search": "036000291452"}, nil).Table("hits").Rows
+	if len(hits) != 1 || hits[0][0] != "M1" {
+		t.Errorf("Suche nach Barcode: %v", hits)
+	}
+}

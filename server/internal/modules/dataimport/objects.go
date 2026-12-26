@@ -18,7 +18,7 @@ type record struct {
 	line      int
 	in        txn.Input
 	key, text string // Nummer und Bezeichnung für das Protokoll
-	account   string // Personenkonto, nur Partner
+	unique    string // Personenkonto oder Barcode: je Mandant nur einmal, leer erlaubt
 	exists    bool
 	err       error
 	warnings  []string // Marken
@@ -44,7 +44,7 @@ const stockObject = "STOCK"
 var objects = []*object{
 	{name: "MATERIAL", title: txn.T("Materialien"), file: "vorlage-material.csv", fields: material.ImportFields,
 		example: map[string]string{"number": "M-1000", "description": "Schraube M8", "type": "RAW", "material_group": "NORMTEILE", "base_unit": "ST",
-			"price": "0,25", "currency": "EUR", "net_weight": "0,012", "weight_unit": "KG"},
+			"price": "0,25", "currency": "EUR", "net_weight": "0,012", "weight_unit": "KG", "barcode": "4006381333931"},
 		prepare: func(c *txn.Ctx, _ time.Time) (func([]*record) error, func() error) {
 			var out []material.Import
 			return func(list []*record) error {
@@ -54,11 +54,16 @@ var objects = []*object{
 						}
 						var m material.Import
 						if m, r.err = material.ReadImport(r.in); m.Number() != "" {
-							r.key, r.text = m.Number(), m.Description()
+							r.key, r.text, r.unique = m.Number(), m.Description(), m.Barcode()
 						}
 						r.write = func() { out = append(out, m) }
 					}
-					return markExisting(c, list, `SELECT number FROM material WHERE tenant_id = $1 AND number = ANY($2)`)
+					if err := markExisting(c, list, `SELECT number FROM material WHERE tenant_id = $1 AND number = ANY($2)`); err != nil {
+						return err
+					}
+					return checkUnique(c, list, `SELECT barcode FROM material WHERE tenant_id = $1 AND barcode = ANY($2)`, func(v string) error {
+						return txn.Errorf("Barcode %s gehört schon zu einem anderen Material", v)
+					})
 				}, func() error {
 					return material.InsertImport(c, out)
 				}
@@ -83,31 +88,34 @@ func partnerObject(name, title, file, role string) *object {
 						}
 						var p master.Import
 						p, r.err = master.ReadImport(role, r.in)
-						r.key, r.text, r.account = p.Number, p.Name(), p.Account()
+						r.key, r.text, r.unique = p.Number, p.Name(), p.Account()
 						r.write = func() { out = append(out, p) }
 					}
 					if err := markExisting(c, list, `SELECT number FROM partner WHERE tenant_id = $1 AND number = ANY($2) AND role = $3`, role); err != nil {
-					return err
-				}
-				return checkAccounts(c, list)
+						return err
+					}
+					return checkUnique(c, list, `SELECT datev_account FROM partner WHERE tenant_id = $1 AND datev_account = ANY($2)`, func(v string) error {
+						return txn.Errorf("Personenkonto %s ist schon vergeben", v)
+					})
 				}, func() error {
 					return master.InsertImport(c, role, out)
 				}
 		}}
 }
 
-// checkAccounts meldet Personenkonten, die schon vergeben sind oder in der Datei doppelt stehen.
-func checkAccounts(c *txn.Ctx, list []*record) error {
-	accounts := []string{}
+// checkUnique meldet Werte, die schon vergeben sind oder in der Datei doppelt stehen.
+// sql liefert die vergebenen Werte aus $2.
+func checkUnique(c *txn.Ctx, list []*record, sql string, duplicate func(v string) error) error {
+	values := []string{}
 	for _, r := range list {
-		if r.account != "" {
-			accounts = append(accounts, r.account)
+		if r.unique != "" {
+			values = append(values, r.unique)
 		}
 	}
-	if len(accounts) == 0 {
+	if len(values) == 0 {
 		return nil
 	}
-	rows, err := c.Tx.Query(c, `SELECT datev_account FROM partner WHERE tenant_id = $1 AND datev_account = ANY($2)`, c.TenantID, accounts)
+	rows, err := c.Tx.Query(c, sql, c.TenantID, values)
 	if err != nil {
 		return err
 	}
@@ -116,17 +124,17 @@ func checkAccounts(c *txn.Ctx, list []*record) error {
 		return err
 	}
 	taken := map[string]bool{}
-	for _, a := range found {
-		taken[a] = true
+	for _, v := range found {
+		taken[v] = true
 	}
 	for _, r := range list {
-		if r.account == "" || r.err != nil || r.exists {
+		if r.unique == "" || r.err != nil || r.exists {
 			continue
 		}
-		if taken[r.account] {
-			r.err = txn.Errorf("Personenkonto %s ist schon vergeben", r.account)
+		if taken[r.unique] {
+			r.err = duplicate(r.unique)
 		}
-		taken[r.account] = true
+		taken[r.unique] = true
 	}
 	return nil
 }
