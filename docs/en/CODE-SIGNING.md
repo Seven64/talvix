@@ -11,13 +11,12 @@ packages are unsigned.** The release text states which applies for every version
 For everyone who has downloaded a package. In PowerShell in the download folder:
 
 ```powershell
-Get-FileHash .\TALVIX-Setup-0.6.0.exe -Algorithm SHA256
-Get-AuthenticodeSignature .\TALVIX-Setup-0.6.0.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+Get-FileHash .\TALVIX-Setup-0.7.0.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\TALVIX-Setup-0.7.0.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
 - The hash must match the entry in `SHA256SUMS` in the [release](https://github.com/Seven64/talvix/releases).
-- For a signed package, `Status` is `Valid`. The publisher is the name in the certificate, so with a certificate from the
-  SignPath Foundation it is “SignPath Foundation” and not TALVIX.
+- For a signed package, `Status` is `Valid`. The publisher is the name in the certificate, not necessarily “TALVIX”.
 - `NotSigned` is only acceptable if the release text describes the package as unsigned. `HashMismatch` means it was changed: do not
   install it.
 
@@ -44,17 +43,11 @@ Files in the release: `TALVIX-Setup-x.y.z.exe`, `TALVIX-x.y.z.msi`, `SHA256SUMS`
 
 ### 1. Access to SignPath
 
-Either your own subscription with your own certificate, or free of charge through the [SignPath Foundation](https://signpath.org) for free
-software. The Foundation reviews the application; whether TALVIX will be accepted is open. Its
-[terms](https://signpath.org/terms) are decisive; as of December 2026 they include:
+You need a subscription and your own code signing certificate; both cost money. The free offer for open source projects is not
+available to TALVIX because of its [license](LICENSING.md).
 
-- An OSI-approved license without commercial dual licensing. The AGPL 3.0 is approved.
-- The project is maintained and has already been released in the form to be signed.
-- Multi-factor authentication for everyone involved, on GitHub and SignPath.
-- Every signature is approved by hand.
-- The home page and the downloads carry a “Code signing policy”: thanks to SignPath.io and the SignPath Foundation, the people in each
-  role (authors, reviewers, approvers) and a privacy note. The section is in the
-  [README](../../README.en.md#code-signing-policy); for the downloads, the release text so far only refers to this page.
+- Turn on multi-factor authentication for everyone involved, on GitHub and SignPath.
+- Approve every signature by hand.
 - Builds run only on runners provided by GitHub. The workflow meets this.
 
 ### 2. Project in SignPath
@@ -89,7 +82,7 @@ Under Settings, “Secrets and variables”, Actions:
 | Variable | `SIGNPATH_ORGANIZATION_ID` | ID of the organization |
 | Variable | `SIGNPATH_PROJECT_SLUG` | slug of the project |
 | Variable | `SIGNPATH_SIGNING_POLICY_SLUG` | slug of the signing policy |
-| Variable | `SIGNPATH_PUBLISHER` | name (CN) in the certificate, for example `SignPath Foundation`; the run compares it exactly |
+| Variable | `SIGNPATH_PUBLISHER` | name (CN) in the certificate; the run compares it exactly |
 | Variable, optional | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | only with several artifact configurations |
 
 Also add a rule (Settings, Rules) that only maintainers may create tags `v*`. Start with a trial run with “signieren”.
