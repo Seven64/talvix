@@ -2,7 +2,7 @@
 
 [Deutsch](../INSTALLATION.md) · **English**
 
-**As of:** 2026-12-26, version 0.6.0. For administrators, no prior knowledge of Docker or PostgreSQL required.
+**As of:** 2026-12-26, version 0.7.0. For administrators, no prior knowledge of Docker or PostgreSQL required.
 Operation and troubleshooting: [RUNBOOK.md](RUNBOOK.md) · [Known limits](#known-limits)
 
 TALVIX consists of two parts:
@@ -15,9 +15,8 @@ TALVIX consists of two parts:
 > Try it on a test computer before productive use. Which options have not been tried yet is listed under
 > [Known limits](#known-limits).
 
-> **License:** TALVIX is free software under the [GNU AGPL 3.0](../../LICENSE) and may be used free of charge privately and in
-> companies. Obligations for redistribution and modified versions, and notes on version 0.4.0 and older:
-> [LICENSING.md](LICENSING.md).
+> **License:** Private self-hosting is free of charge. Companies and other organizations use TALVIX on request against payment, also
+> for tests: [LICENSING.md](LICENSING.md).
 
 The scripts print their messages in German.
 
@@ -253,14 +252,14 @@ setup closes it after asking. Save open entries first.
 ### Silent installation
 
 ```powershell
-Start-Process .\TALVIX-Setup-0.6.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
+Start-Process .\TALVIX-Setup-0.7.0.exe -Wait -ArgumentList '/S /currentuser /D=D:\Apps\TALVIX ERP'
 ```
 
 - `/S` installs without a window; an app running in the target folder is closed without asking.
 - `/currentuser` installs for yourself, `/allusers` for all users (run as administrator).
 - `/D=` sets the target folder: last switch, without quotation marks. Give a separate, empty folder that
   the user may write to, because uninstalling deletes the whole folder. Without `/D=` the default folder applies.
-- MSI: `msiexec /i TALVIX-0.6.0.msi /qn` as administrator.
+- MSI: `msiexec /i TALVIX-0.7.0.msi /qn` as administrator.
 
 The silent installation of the EXE for the current user and that of the MSI are tested automatically. The EXE with `/allusers` has not
 been tried.
@@ -322,6 +321,23 @@ This additionally starts the Caddy proxy, which obtains and renews the certifica
 - Purely internal names without public DNS do not get a certificate this way. Then use the IP, or put your own proxy with your own
   certificate in front of `http://127.0.0.1:8080`; the same applies to option B. It must also forward WebSocket (`/ws`).
 
+### Camera for the barcode scanner
+
+Browsers only release the camera over HTTPS, or if the address is `localhost`. With `--lan` (the address starts with `http://`) it stays
+off; a photo of the code, a hand-held scanner and typing still work. For the camera, set up HTTPS with
+[your own domain](#tls-and-domain) or [by IP](#https-without-a-domain-directly-by-ip).
+
+With HTTPS by IP, every smartphone has to trust the server once. Open `http://<server address>` on the phone, for example
+`http://192.168.1.50`: the page provides the certificate, shows the steps for the device it recognizes and opens TALVIX as soon as everything is right.
+
+- **iPhone, iPad:** open it in Safari. After downloading, install it under “Settings → General → VPN & Device Management”, then switch it on
+  under “General → About → Certificate Trust Settings”.
+- **Android:** search the settings for “CA certificate” and install the file there. The path differs by manufacturer.
+
+The device then trusts everything this server issues: only set it up on devices of your own company, and
+[compare the fingerprint](#https-without-a-domain-directly-by-ip) first.
+Your own proxy must not switch the camera off with a `Permissions-Policy: camera=()` header.
+
 ### HTTPS without a domain, directly by IP
 
 For an internal network without its own domain, option A only. Caddy then issues the certificate itself, and every
@@ -337,14 +353,18 @@ static, because the certificate is only valid for this address.
    bash server/scripts/docker-install.sh --domain 192.168.1.50 # Linux/macOS
    ```
 
-2. On the server, copy the root certificate out of the proxy:
+2. On the workstation, open `http://192.168.1.50` and download the certificate `talvix-root.crt`. The page is not encrypted, so compare the
+   fingerprint it shows once with the one on the server (which additionally contains colons):
 
    ```sh
    docker compose -f server/docker-compose.yml --profile tls cp proxy:/data/caddy/pki/authorities/local/root.crt talvix-root.crt
+   openssl x509 -in talvix-root.crt -noout -fingerprint -sha256
    ```
 
-3. Transfer `talvix-root.crt` to the workstation, register it there from the same folder and confirm the Windows prompt
-   with “Yes”:
+   On a Windows server, use `certutil -dump talvix-root.crt` instead of `openssl` and look for the line with the SHA-256 certificate hash.
+
+3. On Windows, register it from the folder of the file and confirm the prompt with “Yes”. For Mac, iPhone, iPad and Android, the page itself
+   shows the steps.
 
    ```powershell
    certutil -user -addstore Root talvix-root.crt
@@ -359,6 +379,8 @@ static, because the certificate is only valid for this address.
 5. Close the app completely, restart it and enter `https://192.168.1.50` as server URL, without `:8080`.
 
 - The workstation then trusts all certificates issued by this server. Register it only for your own servers.
+- The page is at `/zertifikat/` and only provides the certificate, never the private key. It does not appear with your own domain.
+- Port 80 must be reachable from the workstation.
 - `uninstall-docker` with `-DeleteData` / `--delete-data` also deletes the certificate authority. After a
   reinstallation, repeat steps 2 to 4.
 - `--lan` (`TALVIX_BIND=0.0.0.0`) is not a substitute for HTTPS: it opens port 8080 unencrypted, and only for the browser. The
@@ -417,6 +439,15 @@ In detail:
 4. Option B: stop the `talvix-server` process, then run `server\scripts\install.ps1 -NoDocker` or
    `bash server/scripts/install.sh --no-docker` again. Same effect as option A.
 
+### From 0.6.0 to 0.7.0
+
+Migrations 00020 and 00021 run by themselves on the first start. After that, the only way back is the backup from before the update. For each client:
+
+1. [Add permissions](#permissions-after-the-update).
+2. If you connect a POS system: “Add standard accounts” in `FB50`, then [POS.md](POS.md#set-up).
+
+With HTTPS by IP there is now a [setup page](#https-without-a-domain-directly-by-ip) for new devices; devices already set up stay as they are.
+
 ### From 0.5.0 to 0.6.0
 
 Only the interface changes: no migration, no new permissions, and desktop app 0.5.0 keeps working. Option A rebuilds the web interface.
@@ -453,6 +484,18 @@ changes existing roles**, including those supplied. Do this by hand under “Adm
 | `DISPLAY` | `ME13`, `VK13`, `CS03`, `CO03` |
 | `PRODUCTION` (new role) | `CS01`, `CS02`, `CS03`, `CO01`, `CO02`, `CO03`, `CO11N`, `MM03`, `MMBE`, `MB51` |
 
+New in 0.7.0:
+
+| Role | New |
+|---|---|
+| `WAREHOUSE` | `ZSCAN`, `ZLABEL` |
+| `WAREHOUSE_LEAD` (new role) | everything in `WAREHOUSE`, plus `MB1C` and `MB1A` |
+| `PURCHASING` | `ZLABEL` |
+| `ACCOUNTING`, `ACCOUNTING_LEAD` | `ZKASSE` |
+
+Anyone who is to create products while scanning also needs `MM01`. For POS sales, account 1030 is missing in existing clients: use “Add standard
+accounts” in `FB50`.
+
 For each code: choose the role, object type `transaction`, the code as object name, activity `execute`, “Grant”. Then assign the role in `SU01`.
 
 ### Desktop app
@@ -462,7 +505,7 @@ Save open entries first: `/S` closes a running app without asking. In PowerShell
 from the [latest release](https://github.com/Seven64/talvix/releases/latest):
 
 ```powershell
-$v = '0.6.0'
+$v = '0.7.0'
 $setup = "$env:TEMP\TALVIX-Setup-$v.exe"
 Invoke-WebRequest "https://github.com/Seven64/talvix/releases/download/v$v/TALVIX-Setup-$v.exe" -OutFile $setup -UseBasicParsing
 Start-Process $setup -Wait -ArgumentList '/S /currentuser'

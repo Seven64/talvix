@@ -1,14 +1,15 @@
-# Material master: MM01, MM02, MM03
+# Material master and labels: MM01, MM02, MM03, ZLABEL
 
 [Deutsch](../../transactions/material.md) · **English**
 
-**As of:** 2026-12-25, version 0.5.0. General operation: [TRANSACTIONS.md](../TRANSACTIONS.md).
+**As of:** 2026-12-26, version 0.7.0. General operation: [TRANSACTIONS.md](../TRANSACTIONS.md).
 
 | Code | Purpose |
 |---|---|
 | MM01 | Create material |
 | MM02 | Change, block, unblock material |
 | MM03 | Display material |
+| ZLABEL | Print barcode labels |
 
 ## Create material (MM01)
 
@@ -18,6 +19,13 @@
 4. Save (Ctrl+S). The message names the number; an empty screen is then ready for the next material.
 
 The Enter key checks the entries but saves nothing.
+
+The symbol next to “Barcode” reads the code with the camera, see [SMARTPHONE.md](../SMARTPHONE.md).
+
+After saving, “Print label” prints the label for the new material.
+
+Scanning is even shorter: if a code is unknown, [`ZSCAN`](logistics.md#look-up-and-create-products) opens the screen for creating it with the barcode
+already filled in.
 
 [`ZIMPORT`](../IMPORT.md) imports many materials at once.
 
@@ -48,6 +56,7 @@ it, and when.
 | Description | yes | at most 80 characters |
 | Material type | yes | raw material, semi-finished product, finished product, trading goods, service (default: raw material) |
 | Material group | no | at most 20 characters, free text |
+| Barcode | no | code on the goods or packaging, at most 80 characters without umlauts; unique per client and not the number of another material. A 12-digit UPC code is stored as EAN-13 with a leading 0 |
 | Base unit of measure | yes | selection list (default: piece) |
 | Price | no | 0 or greater, at most 2 decimal places; empty results in 0. Applies if no price list matches |
 | Currency | yes | EUR, USD, CHF, GBP (default: EUR) |
@@ -67,15 +76,49 @@ Numbers: `1234,5`, `1234.5` or `1.234,50`. A single point without a comma counts
 | No changes were made | nothing written |
 | The other changes have not been saved yet | block indicator saved, other entries still open |
 | Material … already exists | choose another number or leave the field empty |
+| Barcode … already belongs to another material | find the other material by searching for the barcode |
+| Barcode … of material … is also the number of material … | use another barcode or number; otherwise scanning could not tell which one is meant |
 | Material … does not exist | check the number or search |
 | … is currently being edited by another user | try again later; MM03 is still possible |
 | Material … has been changed in the meantime | nothing saved; go back, reopen and repeat the change |
 | Material … is used in bills of material, open production orders or price lists … | as a component or in a price list, remove it there first. Its own bill of material cannot be deleted: create a new material in that case |
 | There are more than 100 results | narrow the search |
 
+## Print labels (ZLABEL)
+
+Stickers for your own products. When scanned, they lead back to the material. The picture shows the German interface.
+
+![Create and print labels, with the finished label below](../../images/etiketten.png)
+
+1. Start ZLABEL, or choose “Print label” in `MM01`, `MM03` or when looking up a product in `ZSCAN`.
+2. Scan materials or type their numbers, and enter the count per material. 0 removes a row.
+3. Under “Label”, choose the size of the roll in the printer.
+4. “Create labels”, then “Print”. On a phone and in older browsers, download the PDF file and print from there.
+5. In the print dialog, choose the label printer, **the same label size** and **100 %** (“Actual size”). “Fit to page” shrinks the bars, and not
+   every scanner can read them any more.
+
+| DYMO number | Size | Suitable for |
+|---|---|---|
+| 11354 | 57 × 32 mm | default, most products |
+| 99012 | 89 × 36 mm | long descriptions and codes |
+| 99010 | 89 × 28 mm | shelves |
+| 11352 | 54 × 25 mm | small products |
+| 11355 | 51 × 19 mm | very small products, short codes |
+| 99015 | 70 × 54 mm | crates |
+| 99014 | 101 × 54 mm | boxes |
+
+- The label shows the description, the bars, the code as text and the material number.
+- If the material has a barcode, that one is printed: 13 or 8 digits with a correct check digit as EAN, everything else as Code 128. Without a
+  barcode, the material number is printed as Code 128. Every scan in TALVIX finds both.
+- If a code does not fit the size in a readable way, TALVIX rejects it and asks for a larger label.
+- Each label is one page of the PDF file. Other printers work too if they can print one of these sizes. TALVIX does not talk to a driver or program
+  from DYMO directly.
+- At most 500 labels at a time. Print and scan one first as a test.
+
 ## Permissions
 
-Each action code needs the permission `transaction` / `MM01`, `MM02` or `MM03` / `execute`. It is checked at every
+Each action code needs the permission `transaction` / `MM01`, `MM02`, `MM03` or `ZLABEL` / `execute`. “Print label” only appears with the
+permission for `ZLABEL`. It is checked at every
 dialog step. MM02 includes blocking and unblocking.
 
 Creating, changing, blocking and unblocking are in the audit log, from the first change with the old and new state.

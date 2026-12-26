@@ -1,6 +1,6 @@
 # Benutzerhandbuch TALVIX ERP
 
-**Stand:** 2026-12-26, Version 0.6.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
+**Stand:** 2026-12-26, Version 0.7.0. Für Anwenderinnen und Anwender ohne Vorkenntnisse. Zum Ausprobieren: [Schnellstart](GUIDE.md).
 
 **Wichtig:** TALVIX ist keine geprüfte Buchhaltung. Was fehlt, steht unter [Grenzen](#10-grenzen).
 
@@ -153,6 +153,12 @@ beim Drehen; Eingaben bleiben erhalten. Aufgeklappte Foldables und Tablets ab 70
 
 Mandant und Benutzer zeigt „Benutzerinformationen“ im Menü.
 
+Tabellen, in denen Sie nur Mengen oder Preise eintragen, etwa in `MIGO`, `VL01N`, `MIRO` und `CO11N`, stehen als Karten untereinander:
+eine Karte je Position, ohne seitliches Wischen. Im Querformat unter 480 px Höhe gilt dasselbe.
+
+**Barcodes:** Das Strichcode-Symbol neben einem Feld öffnet die Kamera. Waren ein- und ausbuchen: [`ZSCAN`](#ware-scannen-zscan).
+Alles zum Arbeiten mit dem Handy, kurz und für den kleinen Schirm: **[TALVIX auf dem Smartphone](SMARTPHONE.md)**.
+
 ### Tastatur
 
 | Taste | Wirkung |
@@ -291,6 +297,7 @@ Alle Codes auf einen Blick: [TRANSACTIONS.md](TRANSACTIONS.md).
 | Wichtiges Feld | Hinweis |
 |---|---|
 | Materialart | „Dienstleistung“ hat keinen Bestand |
+| Barcode | freiwillig, nötig zum Scannen; das Symbol daneben liest ihn mit der Kamera |
 | Basismengeneinheit | nach der ersten Warenbewegung fest, ebenso solange Stückliste, Fertigungsauftrag oder Preisliste sie benutzen |
 | Preis | Vorschlag für Bestellungen **und** Kundenaufträge, solange keine [Preisliste](#preise-und-rabatte-me11-vk11) passt |
 
@@ -299,6 +306,17 @@ Alle Codes auf einen Blick: [TRANSACTIONS.md](TRANSACTIONS.md).
 | Material … ist bereits vorhanden | andere Nummer wählen |
 | Material … ist nicht vorhanden | Nummer prüfen oder suchen |
 | Material … hat Warenbewegungen: Basismengeneinheit … nicht mehr änderbar | neues Material anlegen |
+
+### Etiketten drucken: `ZLABEL`
+
+**Zweck:** eigene Aufkleber mit Barcode für die angelegten Produkte, in den Größen gängiger DYMO-Rollen.
+Größen und Einzelheiten: [material.md](transactions/material.md#etiketten-drucken-zlabel).
+
+1. „Etikett drucken“ in `MM01`, `MM03` oder `ZSCAN`, oder `ZLABEL` starten und Materialien scannen.
+2. Größe der eingelegten Rolle wählen, Anzahl eintragen, „Etiketten erzeugen“.
+3. „Drucken“. Im Druckdialog dieselbe Größe und **100 %** wählen.
+
+Beim Scannen führt das Etikett wieder zum Produkt. Ohne eigenen Barcode druckt TALVIX die Materialnummer als Strichcode.
 
 ### Preise und Rabatte: `ME11`, `VK11`
 
@@ -364,6 +382,43 @@ Für Lieferanten gibt es das noch nicht.
 | Überlieferung ist nicht erlaubt, offen sind … | Menge senken oder zuerst die Bestellmenge in `ME22N` erhöhen |
 | Bestellung … ist vollständig geliefert | nichts zu tun |
 | Konto … fehlt | in `FB50` „Standardkonten ergänzen“ wählen |
+
+### Ware scannen: `ZSCAN`
+
+**Zweck:** eingehende und ausgehende Ware mit Barcode zählen und buchen, am Handy oder mit Hand-Scanner.
+Details: [logistik.md](transactions/logistik.md#ware-scannen-zscan). Mit dem Handy: [SMARTPHONE.md](SMARTPHONE.md).
+
+![Vorgang wählen, zählen, gebuchter Beleg](images/scannen.png)
+
+1. Vorgang wählen: Eingang oder Ausgang, mit oder ohne Bestellung und Auftrag.
+2. Bestellung oder Auftrag öffnen. Das Symbol neben der Nummer liest sie vom Lieferschein.
+3. „Scannen“ antippen und die Codes nacheinander in den Rahmen halten. Jeder Code zählt einmal; für dasselbe Teil noch einmal kurz wegnehmen
+   und wieder hinhalten. Ein hoher Ton heißt gezählt, ein tiefer Ton abgelehnt.
+4. „Buchen“. Bis dahin ist nichts gespeichert.
+
+**Nachschlagen:** Ein Code, der schon im Menü von `ZSCAN` gescannt wird, zeigt das Produkt mit Preis und Bestand.
+**Neu anlegen:** Ist der Code unbekannt, öffnet sich die Maske zum Anlegen mit dem Barcode. Das braucht das Recht auf `MM01`.
+
+**Hand-Scanner (USB, Funk, Bluetooth):** anstecken und scannen, der Cursor muss nicht im Feld stehen. Ist keine Transaktion offen, zeigt ein Scan das
+Produkt. Voraussetzungen und Hilfe: [Hand-Scanner](transactions/logistik.md#hand-scanner).
+
+Der Barcode muss im Materialstamm stehen (`MM01`, `MM02` oder [Datenübernahme](#datenübernahme-zimport)). Bei Kartons „Menge je Scan“ anpassen;
+der Wert bleibt stehen, bis Sie ihn ändern.
+
+| Meldung | Abhilfe |
+|---|---|
+| Die Kamera läuft nur über HTTPS | „Foto aufnehmen“ oder eintippen; dauerhaft hilft die [Administration](INSTALLATION.md#kamera-für-den-barcode-scanner) |
+| Der Browser hat keinen Zugriff auf die Kamera | in den Einstellungen des Browsers für diese Seite erlauben |
+| Zu „…“ gibt es kein Material | Barcode in `MM02` eintragen oder das Material anlegen |
+| Offen sind nur … | „Menge je Scan“ und die gezählte Menge prüfen |
+
+### Ware ohne Bestellung oder Auftrag: `MB1C`, `MB1A`
+
+**Zweck:** Ware einbuchen (`MB1C`), etwa Muster oder Funde, oder ausbuchen (`MB1A`), etwa Bruch oder Eigenverbrauch. Beide stehen auch in `ZSCAN`.
+Details: [logistik.md](transactions/logistik.md#ohne-bestellung-oder-auftrag-mb1c-mb1a).
+
+Material scannen oder eintippen, Menge und bei Eingängen den Preis prüfen, **Grund** eintragen, „Buchen“. Der Grund ist Pflicht. Stornieren:
+„Belege“, Beleg öffnen, „Stornieren“. Ab Werk darf das nur die Rolle `WAREHOUSE_LEAD`.
 
 ### Eingangsrechnung: `MIRO`
 
@@ -456,6 +511,14 @@ Doppelklick öffnet den Beleg zum Lesen. Wie Sie nach Material oder Vorgang grup
 
 `CS02` und `CO02` ändern, `CS03` und `CO03` zeigen an. Löhne und Maschinenkosten rechnet TALVIX nicht ein. „Konto 1320 … fehlt“: in `FB50`
 „Standardkonten ergänzen“ wählen.
+
+### Kassenumsätze: `ZKASSE`
+
+**Zweck:** Umsätze eines angebundenen Kassensystems prüfen und buchen oder aus einer Datei einlesen. TALVIX selbst ist keine Kasse.
+Einrichtung, Schnittstelle und Datei: [KASSE.md](KASSE.md).
+
+Beim Öffnen steht dort, was noch nicht gebucht ist, mit dem Grund. Grund beheben, dann „Alle offenen buchen“. „Datei einlesen“ übernimmt einen
+Export der Kasse, „Vorlage herunterladen“ zeigt den Aufbau.
 
 ### Sachkontenbeleg: `FB50`
 
@@ -640,7 +703,8 @@ die Administration: Sie erlauben praktisch alles.
 ### API-Keys
 
 Name, Scopes und Gültigkeit in Tagen eintragen (0 = unbegrenzt), „Erstellen“. Der Schlüssel wird nur einmal angezeigt: sofort
-kopieren und sicher ablegen. `admin` öffnet die Verwaltungs-Schnittstelle, `scim` die Benutzersynchronisation. Ein Schlüssel handelt
+kopieren und sicher ablegen. `admin` öffnet die Verwaltungs-Schnittstelle, `scim` die Benutzersynchronisation,
+`pos` nur die [Kassenschnittstelle](KASSE.md). Ein Schlüssel handelt
 im Namen der Person, die ihn erstellt hat. Er bleibt gültig, wenn deren Passwort zurückgesetzt wird. „Widerrufen“ macht ihn ungültig.
 
 ### Webhooks

@@ -41,7 +41,9 @@ als Text formatieren.
 ## Datenarten
 
 **Materialien:** Materialnummer, Bezeichnung und Materialart sind Pflicht. Ohne Angabe
-gelten die Einheit `ST`, die Währung `EUR` und die Gewichtseinheit `KG`.
+gelten die Einheit `ST`, die Währung `EUR` und die Gewichtseinheit `KG`. Die Spalte
+`Barcode` ist freiwillig; ein Code darf nur einmal vorkommen. In Excel als Text formatieren,
+sonst fehlen führende Nullen, und lange Codes werden gerundet.
 
 **Kunden und Lieferanten:** Nummer und Name sind Pflicht. Die Nummer kommt aus der Datei;
 der Nummernkreis wird über die höchste übernommene Nummer angehoben (bis neun Stellen).

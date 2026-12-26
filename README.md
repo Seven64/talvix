@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/Seven64/talvix/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Seven64/talvix/ci.yml?branch=main&amp;label=CI&amp;labelColor=0A0A0A&amp;color=5A5A57" alt="Stand der CI"></a>
   <a href="https://github.com/Seven64/talvix/releases/latest"><img src="https://img.shields.io/github/v/release/Seven64/talvix?label=Release&amp;labelColor=0A0A0A&amp;color=5A5A57" alt="Aktuelles Release"></a>
-  <a href="LICENSING.md"><img src="https://img.shields.io/badge/Lizenz-AGPL--3.0-5A5A57?labelColor=0A0A0A" alt="Lizenz: AGPL 3.0"></a>
+  <a href="LICENSING.md"><img src="https://img.shields.io/badge/Lizenz-privat%20frei-5A5A57?labelColor=0A0A0A" alt="Lizenz: privat frei, Unternehmen auf Anfrage"></a>
   <img src="https://img.shields.io/badge/Status-in%20Entwicklung-5A5A57?labelColor=0A0A0A" alt="Status: in Entwicklung">
 </p>
 
@@ -46,6 +46,9 @@
 | **DATEV und GoBD** | DATEV-Export im Format EXTF 700, Prüferexport mit `index.xml`, unveränderliche Belegablage, [Vorlage der Verfahrensdokumentation](docs/GOBD-VERFAHRENSDOKUMENTATION.md) |
 | **Umsatzsteuer** | Werte der Voranmeldung ermitteln; Übermittlung ab Werk nur im Testbetrieb |
 | **Backup auf der Kommandozeile** | `backup`, `backup-verify` und `restore` mit Prüfsummen, `audit-verify` prüft die Hashkette |
+| **Eigene Etiketten** | Aufkleber mit Barcode in DYMO-Größen drucken, beim Scannen zurück zum Produkt: [`ZLABEL`](docs/transactions/material.md#etiketten-drucken-zlabel) |
+| **Kasse** | Umsätze eines Kassensystems über eine Schnittstelle oder als Datei buchen, mit Steuer und Bestand: [so geht es](docs/KASSE.md) |
+| **Lager mit dem Handy** | Barcodes mit der Kamera oder einem Hand-Scanner lesen, Ware ein- und ausbuchen, neue Produkte anlegen, mit oder ohne Bestellung: [so geht es](docs/SMARTPHONE.md) |
 | **Oberfläche** | Windows-App oder Browser, auch auf dem Smartphone, Bedienung per Tastatur oder Finger, Deutsch und Englisch |
 | **Anbindung** | REST mit API-Keys, Webhooks, Connectoren, Datenübernahme aus CSV und Excel |
 
@@ -152,7 +155,7 @@ samt Stornos.
 |---|---|
 | **Einkauf** | `ME21N`–`ME23N` Bestellung, `MIGO` Wareneingang, `MIRO` Eingangsrechnung, `ME11` Preise |
 | **Verkauf** | `VA01`–`VA03` Kundenauftrag, `VL01N` Warenausgang, `VF01` Faktura, `VK11` Preise, `ZRET` Retouren |
-| **Material** | `MM01`–`MM03` Stamm, `MMBE` Bestand, `MB51` Bewegungen |
+| **Material** | `MM01`–`MM03` Stamm, `ZSCAN` Ware scannen, `MB1C` und `MB1A` Ein- und Ausgang ohne Auftrag, `MMBE` Bestand, `MB51` Bewegungen |
 | **Fertigung** | `CS01`–`CS03` Stückliste, `CO01`–`CO03` Auftrag, `CO11N` Rückmeldung |
 | **Buchhaltung** | `FB50` Beleg, `FBL3N` Salden, `OB52` Perioden, `FC10` Bilanz und GuV, `FAGLGVTR` Jahresabschluss |
 | **Zahlungen** | `F-28` und `F-53` Ein- und Ausgang, `FBL5N` und `FBL1N` offene Posten, `F150` Mahnlauf, `FF_5` Kontoauszug |
@@ -178,7 +181,7 @@ samt Stornos.
 Offene Punkte ohne festen Termin. Was schon fertig ist, steht im [Changelog](CHANGELOG.md) und bei den
 [Releases](https://github.com/Seven64/talvix/releases).
 
-- **Signierte Windows-Pakete** über die SignPath Foundation
+- **Signierte Windows-Pakete** mit eigenem Zertifikat
 - **Voranmeldung wirklich übermitteln:** ERiC anbinden und gegen das amtliche Schema prüfen
 - **Abnahme durch eine Steuerberatung**, dazu ein echter Import in DATEV
 - **Mehr Steuerfälle:** Istversteuerung, Steuer auf Anzahlungen, § 13b
@@ -191,10 +194,10 @@ Einzelheiten: [offene Punkte zu 0.5.0](docs/SESSION-ARCHIVE.md#offen).
 | Für | Dokument |
 |---|---|
 | Einstieg | [Schnellstart](docs/GUIDE.md) |
-| Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [alle Transaktionen](docs/TRANSACTIONS.md), [Preise, Retouren und Fertigung](docs/LOGISTIK-ERWEITERT.md), [Datenübernahme](docs/IMPORT.md) |
+| Anwender | [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md), [TALVIX auf dem Smartphone](docs/SMARTPHONE.md), [alle Transaktionen](docs/TRANSACTIONS.md), [Preise, Retouren und Fertigung](docs/LOGISTIK-ERWEITERT.md), [Datenübernahme](docs/IMPORT.md) |
 | Buchhaltung und Steuer | [Finanzfunktionen für Deutschland](docs/DACH-FINANZEN.md), [Vorlage der Verfahrensdokumentation](docs/GOBD-VERFAHRENSDOKUMENTATION.md) |
 | Administration | [Installationshandbuch](docs/INSTALLATION.md), [Betrieb und Fehlersuche](docs/RUNBOOK.md), [Backup](docs/BACKUP.md), [Änderungen je Version](CHANGELOG.md) |
-| Integration | [WebSocket- und REST-Protokoll](docs/PROTOCOL.md), [Connectoren und Webhooks](docs/CONNECTOR_API.md) |
+| Integration | [WebSocket- und REST-Protokoll](docs/PROTOCOL.md), [Connectoren und Webhooks](docs/CONNECTOR_API.md), [Kassensystem anbinden](docs/KASSE.md) |
 | Entwicklung | [Entscheidungen und Prüfstand zu 0.5.0](docs/SESSION-ARCHIVE.md), [Signatur der Pakete](docs/CODE-SIGNING.md) |
 
 ## Hilfe und Sicherheit
@@ -204,10 +207,8 @@ Fehler und Wünsche: [Issue anlegen](https://github.com/Seven64/talvix/issues/ne
 
 ## Code signing policy
 
-**Stand: Es ist kein Zertifikat eingerichtet, die Windows-Pakete sind nicht signiert.** Vorbereitet ist die Signatur über die SignPath
-Foundation; ob sie TALVIX annimmt, ist offen. Sobald signiert wird, gilt:
-
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+**Stand: Es ist kein Zertifikat eingerichtet, die Windows-Pakete sind nicht signiert.** Der Ablauf dafür ist
+vorbereitet. Sobald signiert wird, gilt:
 
 | Rolle | Wer |
 |---|---|
@@ -223,12 +224,9 @@ Jede Version nennt im [Release](https://github.com/Seven64/talvix/releases), ob 
 
 ## Lizenz
 
-TALVIX ist freie Software unter der [GNU AGPL 3.0](LICENSE).
+- **Privat selbst betreiben, lernen, Homelab:** kostenlos, ohne Anfrage.
+- **Unternehmen und andere Organisationen:** auf [Anfrage](LICENSING.md#lizenz-anfragen) gegen Bezahlung, auch für Tests.
 
-- **Nutzen:** kostenlos für Privatpersonen, Unternehmen und andere Organisationen, auch kommerziell und ohne Anfrage.
-- **Weitergeben oder geändert im Netz bereitstellen:** nur mit Quelltext unter derselben Lizenz.
-- **Ältere Versionen:** Die AGPL gilt ab 0.4.1, davor galten [andere Bedingungen](LICENSING.md#ältere-versionen).
-
-Was das im Alltag heißt, steht in [LICENSING.md](LICENSING.md), fremde Bestandteile in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Es gilt die [LICENSE](LICENSE). Beispiele stehen in [LICENSING.md](LICENSING.md), fremde Bestandteile in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 SAP ist eine Marke der SAP SE. TALVIX ist ein eigenständiges Projekt ohne Verbindung zu SAP.

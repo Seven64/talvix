@@ -2,7 +2,7 @@
 
 [Deutsch](../../transactions/benutzer.md) · **English**
 
-**As of:** 2026-12-25, version 0.5.0. General operation of the screens: [TRANSACTIONS.md](../TRANSACTIONS.md).
+**As of:** 2026-12-26, version 0.7.0. General operation of the screens: [TRANSACTIONS.md](../TRANSACTIONS.md).
 
 ## Purpose
 
@@ -46,10 +46,11 @@ client in `TALVIX_BOOTSTRAP_TENANT`. An existing role stays unchanged, even if t
 
 | Role | Task | Transactions |
 |---|---|---|
-| `PURCHASING` | purchasing | `ME21N`–`ME23N`, `MM01`–`MM03`, `MMBE`, `MB51`, `ME11`, `ME13` |
+| `PURCHASING` | purchasing | `ME21N`–`ME23N`, `MM01`–`MM03`, `ZLABEL`, `MMBE`, `MB51`, `ME11`, `ME13` |
 | `SALES` | sales | `VA01`–`VA03`, `VF01`, `MM03`, `MMBE`, `VK11`, `VK13` |
-| `WAREHOUSE` | warehouse | `MIGO`, `VL01N`, `MMBE`, `MB51`, `MM03`, `ME23N`, `VA03`, `ZRET` |
-| `ACCOUNTING` | accounting | `FB50`, `FBL3N`, `FC10`, `MIRO`, `BP`, `F150`, `FF_5`, payments and open items, plus `ME23N`, `VA03`, `MB51` |
+| `WAREHOUSE` | warehouse | `MIGO`, `VL01N`, `MMBE`, `MB51`, `MM03`, `ME23N`, `VA03`, `ZRET`, `ZSCAN`, `ZLABEL` |
+| `WAREHOUSE_LEAD` | warehouse management | like `WAREHOUSE`, plus `MB1C` and `MB1A`: postings without a purchase or sales order |
+| `ACCOUNTING` | accounting | `FB50`, `FBL3N`, `FC10`, `MIRO`, `BP`, `F150`, `FF_5`, payments and open items, `ZKASSE`, plus `ME23N`, `VA03`, `MB51` |
 | `ACCOUNTING_LEAD` | accounting lead | like `ACCOUNTING`, plus `OB52`, `FAGLGVTR`, `OBY6`, `FTXP`, `ZDATEV`, `ZGOBD`, `FOTV` and `ZIMPORT` |
 | `DISPLAY` | display only | `ME23N`, `VA03`, `MM03`, `MMBE`, `MB51`, `FBL3N`, `FC10`, open items, `ME13`, `VK13`, `CS03`, `CO03` |
 | `PRODUCTION` | production | `CS01`–`CS03`, `CO01`–`CO03`, `CO11N`, `MM03`, `MMBE`, `MB51` |

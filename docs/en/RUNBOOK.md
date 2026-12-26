@@ -2,7 +2,7 @@
 
 [Deutsch](../RUNBOOK.md) · **English**
 
-**As of:** 2026-12-25, version 0.5.0. Operation, diagnosis, deployment and rollback of the server and the desktop app.
+**As of:** 2026-12-26, version 0.7.0. Operation, diagnosis, deployment and rollback of the server and the desktop app.
 Installation: [INSTALLATION.md](INSTALLATION.md) · Read before productive use: [Known limits](#9-known-limits)
 
 Server logs and script messages are in German; they are quoted here in the original where you need to recognize them.
@@ -83,7 +83,7 @@ tables, change the DSN and start with `TALVIX_REQUIRE_RLS=true`.
 3. Migrations run at start. Several instances may start at the same time; an advisory lock
    queues them.
 4. Check: `/readyz`, log for `WARNUNG`, `server audit-verify`.
-5. Steps per version: [From 0.5.0 to 0.6.0](INSTALLATION.md#from-050-to-060), [From 0.4.1 to 0.5.0](INSTALLATION.md#from-041-to-050).
+5. Steps per version: [From 0.6.0 to 0.7.0](INSTALLATION.md#from-060-to-070), [From 0.5.0 to 0.6.0](INSTALLATION.md#from-050-to-060), [From 0.4.1 to 0.5.0](INSTALLATION.md#from-041-to-050).
 
 Always call Docker Compose with `--env-file server/.env`, otherwise the default password and a
 random MFA secret apply. By default, ports 8080, 5432 and 6379 listen only on `127.0.0.1`. `TALVIX_BIND` changes this for
@@ -102,6 +102,9 @@ connector runs. After a hard abort, sessions stay valid and locks expire.
 - `admin.lock_user` without `lock` locks; unlocking needs `"lock": false`.
 
 ## 5. Rollback
+
+**From 0.7.0 to 0.6.0** the only way back is the backup from before the update, because 0.7.0 brings migrations 00020 and 00021. The procedure
+is the same as below from 0.5.0 to 0.4.1.
 
 **From 0.6.0 to 0.5.0** the old program version is enough, the database is the same.
 

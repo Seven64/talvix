@@ -1,6 +1,6 @@
 # Benutzer pflegen (SU01)
 
-**Stand:** 2026-12-25, Version 0.5.0. Allgemeine Bedienung der Masken: [TRANSACTIONS.md](../TRANSACTIONS.md).
+**Stand:** 2026-12-26, Version 0.7.0. Allgemeine Bedienung der Masken: [TRANSACTIONS.md](../TRANSACTIONS.md).
 
 ## Zweck
 
@@ -44,10 +44,11 @@ zu tun ist: [Rechte nach dem Update](../INSTALLATION.md#rechte-nach-dem-update).
 
 | Rolle | Aufgabe | Transaktionen |
 |---|---|---|
-| `PURCHASING` | Einkauf | `ME21N`–`ME23N`, `MM01`–`MM03`, `MMBE`, `MB51`, `ME11`, `ME13` |
+| `PURCHASING` | Einkauf | `ME21N`–`ME23N`, `MM01`–`MM03`, `ZLABEL`, `MMBE`, `MB51`, `ME11`, `ME13` |
 | `SALES` | Verkauf | `VA01`–`VA03`, `VF01`, `MM03`, `MMBE`, `VK11`, `VK13` |
-| `WAREHOUSE` | Lager | `MIGO`, `VL01N`, `MMBE`, `MB51`, `MM03`, `ME23N`, `VA03`, `ZRET` |
-| `ACCOUNTING` | Buchhaltung | `FB50`, `FBL3N`, `FC10`, `MIRO`, `BP`, `F150`, `FF_5`, Zahlungen und offene Posten, dazu `ME23N`, `VA03`, `MB51` |
+| `WAREHOUSE` | Lager | `MIGO`, `VL01N`, `MMBE`, `MB51`, `MM03`, `ME23N`, `VA03`, `ZRET`, `ZSCAN`, `ZLABEL` |
+| `WAREHOUSE_LEAD` | Lagerleitung | wie `WAREHOUSE`, dazu `MB1C` und `MB1A`: Buchungen ohne Bestellung oder Auftrag |
+| `ACCOUNTING` | Buchhaltung | `FB50`, `FBL3N`, `FC10`, `MIRO`, `BP`, `F150`, `FF_5`, Zahlungen und offene Posten, `ZKASSE`, dazu `ME23N`, `VA03`, `MB51` |
 | `ACCOUNTING_LEAD` | Buchhaltungsleitung | wie `ACCOUNTING`, dazu `OB52`, `FAGLGVTR`, `OBY6`, `FTXP`, `ZDATEV`, `ZGOBD`, `FOTV` und `ZIMPORT` |
 | `DISPLAY` | nur Anzeige | `ME23N`, `VA03`, `MM03`, `MMBE`, `MB51`, `FBL3N`, `FC10`, offene Posten, `ME13`, `VK13`, `CS03`, `CO03` |
 | `PRODUCTION` | Fertigung | `CS01`–`CS03`, `CO01`–`CO03`, `CO11N`, `MM03`, `MMBE`, `MB51` |

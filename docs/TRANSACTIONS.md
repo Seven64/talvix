@@ -1,6 +1,6 @@
 # Transaktionen
 
-**Stand:** 2026-12-25, Version 0.5.0. Alle Transaktionen mit ihren Anleitungen. Grundlagen der Bedienung:
+**Stand:** 2026-12-26, Version 0.7.0. Alle Transaktionen mit ihren Anleitungen. Grundlagen der Bedienung:
 [Benutzerhandbuch](BENUTZERHANDBUCH.md).
 
 ## Übersicht
@@ -14,7 +14,7 @@ die das Recht enthalten; „–“ heißt: keine Vorlagenrolle, nur `FULL_ACCESS
 |---|---|---|---|---|
 | `ME21N` | `MM.PUR.010` | Bestellung anlegen | `PURCHASING` | [bestellung.md](transactions/bestellung.md) |
 | `ME22N` | `MM.PUR.020` | Bestellung ändern, stornieren, Restmengen schließen | `PURCHASING` | [bestellung.md](transactions/bestellung.md) |
-| `ME23N` | `MM.PUR.030` | Bestellung anzeigen | `PURCHASING`, `WAREHOUSE`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY` | [bestellung.md](transactions/bestellung.md) |
+| `ME23N` | `MM.PUR.030` | Bestellung anzeigen | `PURCHASING`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY` | [bestellung.md](transactions/bestellung.md) |
 | `ME11` | `MM.PRS.010` | Einkaufspreise pflegen | `PURCHASING` | [Preise](LOGISTIK-ERWEITERT.md#preisfindung-und-rabatte) |
 | `ME13` | `MM.PRS.030` | Einkaufspreise anzeigen | `PURCHASING`, `DISPLAY` | [Preise](LOGISTIK-ERWEITERT.md#preisfindung-und-rabatte) |
 
@@ -24,12 +24,13 @@ die das Recht enthalten; „–“ heißt: keine Vorlagenrolle, nur `FULL_ACCESS
 |---|---|---|---|---|
 | `VA01` | `SD.AUF.010` | Kundenauftrag, Retoure oder Gutschriftsanforderung anlegen | `SALES` | [kundenauftrag.md](transactions/kundenauftrag.md) |
 | `VA02` | `SD.AUF.020` | Kundenauftrag ändern, stornieren, Restmengen schließen | `SALES` | [kundenauftrag.md](transactions/kundenauftrag.md) |
-| `VA03` | `SD.AUF.030` | Kundenauftrag anzeigen | `SALES`, `WAREHOUSE`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY` | [kundenauftrag.md](transactions/kundenauftrag.md) |
-| `VL01N` | `SD.LIE.010` | Warenausgang zum Kundenauftrag | `WAREHOUSE` | [logistik.md](transactions/logistik.md) |
+| `VA03` | `SD.AUF.030` | Kundenauftrag anzeigen | `SALES`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY` | [kundenauftrag.md](transactions/kundenauftrag.md) |
+| `VL01N` | `SD.LIE.010` | Warenausgang zum Kundenauftrag | `WAREHOUSE`, `WAREHOUSE_LEAD` | [logistik.md](transactions/logistik.md) |
 | `VF01` | `SD.FAK.010` | Faktura und Rechnungskorrektur, PDF, XRechnung, ZUGFeRD | `SALES` | [logistik.md](transactions/logistik.md) |
-| `ZRET` | `SD.RET.010` | Retoureneingang | `WAREHOUSE` | [Retouren](LOGISTIK-ERWEITERT.md#retouren-und-gutschriften) |
+| `ZRET` | `SD.RET.010` | Retoureneingang | `WAREHOUSE`, `WAREHOUSE_LEAD` | [Retouren](LOGISTIK-ERWEITERT.md#retouren-und-gutschriften) |
 | `VK11` | `SD.PRS.010` | Verkaufspreise pflegen | `SALES` | [Preise](LOGISTIK-ERWEITERT.md#preisfindung-und-rabatte) |
 | `VK13` | `SD.PRS.030` | Verkaufspreise anzeigen | `SALES`, `DISPLAY` | [Preise](LOGISTIK-ERWEITERT.md#preisfindung-und-rabatte) |
+| `ZKASSE` | `SD.KAS.010` | Umsätze des Kassensystems einlesen, prüfen, buchen | `ACCOUNTING`, `ACCOUNTING_LEAD` | [KASSE.md](KASSE.md) |
 
 ### Material und Bestand
 
@@ -37,10 +38,14 @@ die das Recht enthalten; „–“ heißt: keine Vorlagenrolle, nur `FULL_ACCESS
 |---|---|---|---|---|
 | `MM01` | `MM.MAT.010` | Material anlegen | `PURCHASING` | [material.md](transactions/material.md) |
 | `MM02` | `MM.MAT.020` | Material ändern, sperren | `PURCHASING` | [material.md](transactions/material.md) |
-| `MM03` | `MM.MAT.030` | Material anzeigen | `PURCHASING`, `SALES`, `WAREHOUSE`, `DISPLAY`, `PRODUCTION` | [material.md](transactions/material.md) |
-| `MIGO` | `MM.BEW.010` | Wareneingang zur Bestellung | `WAREHOUSE` | [logistik.md](transactions/logistik.md) |
-| `MMBE` | `MM.BST.010` | Bestandsübersicht | `PURCHASING`, `SALES`, `WAREHOUSE`, `DISPLAY`, `PRODUCTION` | [logistik.md](transactions/logistik.md) |
-| `MB51` | `MM.BEW.020` | Materialbewegungen | `PURCHASING`, `WAREHOUSE`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY`, `PRODUCTION` | [logistik.md](transactions/logistik.md) |
+| `MM03` | `MM.MAT.030` | Material anzeigen | `PURCHASING`, `SALES`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `DISPLAY`, `PRODUCTION` | [material.md](transactions/material.md) |
+| `ZLABEL` | `MM.MAT.040` | Etiketten mit Barcode drucken, DYMO-Formate | `PURCHASING`, `WAREHOUSE`, `WAREHOUSE_LEAD` | [material.md](transactions/material.md#etiketten-drucken-zlabel) |
+| `MIGO` | `MM.BEW.010` | Wareneingang zur Bestellung | `WAREHOUSE`, `WAREHOUSE_LEAD` | [logistik.md](transactions/logistik.md) |
+| `ZSCAN` | `MM.BEW.030` | Ware scannen: Ein- und Ausgang mit Barcode, Produkt nachschlagen und anlegen | `WAREHOUSE`, `WAREHOUSE_LEAD` | [logistik.md](transactions/logistik.md#ware-scannen-zscan) |
+| `MB1C` | `MM.BEW.040` | Wareneingang ohne Bestellung | `WAREHOUSE_LEAD` | [logistik.md](transactions/logistik.md#ohne-bestellung-oder-auftrag-mb1c-mb1a) |
+| `MB1A` | `MM.BEW.050` | Warenausgang ohne Auftrag | `WAREHOUSE_LEAD` | [logistik.md](transactions/logistik.md#ohne-bestellung-oder-auftrag-mb1c-mb1a) |
+| `MMBE` | `MM.BST.010` | Bestandsübersicht | `PURCHASING`, `SALES`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `DISPLAY`, `PRODUCTION` | [logistik.md](transactions/logistik.md) |
+| `MB51` | `MM.BEW.020` | Materialbewegungen | `PURCHASING`, `WAREHOUSE`, `WAREHOUSE_LEAD`, `ACCOUNTING`, `ACCOUNTING_LEAD`, `DISPLAY`, `PRODUCTION` | [logistik.md](transactions/logistik.md) |
 
 ### Fertigung
 

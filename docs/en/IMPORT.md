@@ -43,7 +43,9 @@ as text.
 ## Data types
 
 **Materials:** material number, description and material type are mandatory. Without an entry,
-the unit `ST` (piece), the currency `EUR` and the weight unit `KG` apply.
+the unit `ST` (piece), the currency `EUR` and the weight unit `KG` apply. The column
+`Barcode` is optional; a code may only appear once. Format it as text in Excel,
+otherwise leading zeros are lost and long codes are rounded.
 
 **Customers and suppliers:** number and name are mandatory. The number comes from the file;
 the number range is raised above the highest number imported (up to nine digits).

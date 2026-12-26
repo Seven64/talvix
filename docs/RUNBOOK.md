@@ -1,6 +1,6 @@
 # Runbook
 
-**Stand:** 2026-12-25, Version 0.5.0. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
+**Stand:** 2026-12-26, Version 0.7.0. Betrieb, Diagnose, Deployment und Rollback des Servers und der Desktop-App.
 Installation: [INSTALLATION.md](INSTALLATION.md) · Vor dem Produktivbetrieb lesen: [Bekannte Grenzen](#9-bekannte-grenzen)
 
 ## 1. Erste Diagnose
@@ -80,7 +80,7 @@ Tabellen übertragen, DSN umstellen und mit `TALVIX_REQUIRE_RLS=true` starten.
 3. Migrationen laufen beim Start. Mehrere Instanzen dürfen gleichzeitig starten, ein Advisory Lock
    reiht sie auf.
 4. Kontrolle: `/readyz`, Log auf `WARNUNG`, `server audit-verify`.
-5. Schritte je Version: [Von 0.5.0 auf 0.6.0](INSTALLATION.md#von-050-auf-060), [Von 0.4.1 auf 0.5.0](INSTALLATION.md#von-041-auf-050).
+5. Schritte je Version: [Von 0.6.0 auf 0.7.0](INSTALLATION.md#von-060-auf-070), [Von 0.5.0 auf 0.6.0](INSTALLATION.md#von-050-auf-060), [Von 0.4.1 auf 0.5.0](INSTALLATION.md#von-041-auf-050).
 
 Docker Compose immer mit `--env-file server/.env` aufrufen, sonst gelten Standardpasswort und ein
 zufälliges MFA-Secret. Standardmäßig lauschen die Ports 8080, 5432 und 6379 nur auf `127.0.0.1`. `TALVIX_BIND` ändert das allein für
@@ -99,6 +99,9 @@ Connector-Läufe. Nach einem harten Abbruch bleiben Sitzungen gültig, Sperren l
 - `admin.lock_user` ohne `lock` sperrt; Entsperren braucht `"lock": false`.
 
 ## 5. Rollback
+
+**Von 0.7.0 auf 0.6.0** führt nur das Backup von vor dem Update zurück, denn 0.7.0 bringt die Migrationen 00020 und 00021 mit. Der Weg ist
+derselbe wie unten von 0.5.0 auf 0.4.1.
 
 **Von 0.6.0 auf 0.5.0** genügt der alte Programmstand, die Datenbank ist dieselbe.
 

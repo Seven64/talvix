@@ -1,11 +1,11 @@
 # Protokoll
 
-**Stand:** 2026-12-25, Version 0.5.0. Für Integratoren: So spricht ein eigener Client mit dem TALVIX-Server.
+**Stand:** 2026-12-26, Version 0.7.0. Für Integratoren: So spricht ein eigener Client mit dem TALVIX-Server.
 
 | Schnittstelle | Adresse | Zweck |
 |---|---|---|
 | WebSocket | `/ws` | Dialoge: Transaktionen starten, Masken ausfüllen, Belege buchen |
-| REST | `/api/v1`, `/scim/v2/Users` | Anmeldung, Verwaltung, Audit-Log, Connectoren, Dateien |
+| REST | `/api/v1`, `/scim/v2/Users` | Anmeldung, Verwaltung, Audit-Log, Connectoren, Dateien, Kasse |
 
 Der Server ist maßgeblich: Rechte, Sperren und Eingaben prüft er bei jeder Aktion selbst. Entfernt immer `wss` und `https`
 verwenden ([TLS](INSTALLATION.md#tls-und-domain)).
@@ -60,6 +60,8 @@ Jede Nachricht ist ein JSON-Objekt, höchstens 1 MiB groß. Der Client vergibt `
   `"navigate": { "action": "back" }`. `BACK` und `F3` gehen eine Maske zurück und beenden erst auf der ersten.
 - `screen.input` trägt `field_values`, bei editierbaren Tabellen `table_control_data: { "name": [["Zelle", …], …] }`
   (alle Zeilen, Spaltenreihenfolge) und bei `PICK` `pick: { "table": "…", "row": 0 }` (Index laut Server).
+- Ein Maskenfeld mit `scan` bietet die Kamera an: `fill` füllt nur das Feld, `enter` sendet danach `ENTER`, `series` sendet nach
+  jedem Code `ENTER` und liest weiter. Je Maske höchstens ein Feld mit `series`. Ein Hand-Scanner braucht das nicht, er tippt.
 - Bedienfehler sind keine Protokollfehler: Die Antwort ist dieselbe Maske mit den Eingaben und einer Meldung vom Typ `E`.
 - `valuehelp.query` mit `{ "txn_id", "name", "query" }` liefert `{ "values": [{ "value", "text" }] }`, höchstens 100.
   Erlaubt sind nur Hilfen der aktuellen Maske, sonst `TXN_REJECTED`.
@@ -96,7 +98,7 @@ sowie `AUTHZ_SESSION_REQUIRED` (MFA-Verwaltung und Passwortwechsel nicht per API
   Der Filter `actor` nimmt Benutzername oder Kennung. Der Export hat keine Obergrenze; scheitert er unterwegs, bricht der
   Server die Verbindung ab, statt eine verkürzte Datei zu liefern.
 
-`server/proto/openapi.yaml` beschreibt bisher nur Health, Anmeldung, Benutzeranlage und Dateien. OData gibt es nicht.
+`server/proto/openapi.yaml` beschreibt bisher nur Health, Anmeldung, Benutzeranlage, Dateien und Kasse. OData gibt es nicht.
 
 ### Dateien
 
@@ -123,6 +125,12 @@ Dateien laufen über REST, nicht über den WebSocket. Der Upload liefert eine `i
 | 404 | `NOT_FOUND` | Datei fehlt, ist abgelaufen, gehört zu einem anderen Mandanten oder das Recht fehlt; der Download unterscheidet das nicht |
 | 413 | `FILE_TOO_LARGE` | mehr als 20 MiB |
 
+### Kasse
+
+`POST /pos/sales`, `GET /pos/sales` und `GET /pos/products` binden ein Kassensystem an: [KASSE.md](KASSE.md#schnittstelle). Nötig ist
+`transaction/ZKASSE` `execute`, bei API-Keys zusätzlich der Scope `pos`. Ein Key, der nur `pos` hat, erhält bei allen anderen Pfaden 403
+`AUTHZ_API_KEY_SCOPE`. Eigene Fehler: `POS_RECEIPT_CONFLICT` (409) und `POS_INVALID_SALE` (422).
+
 ## Fehlercodes
 
 | Präfix | Bedeutung |
@@ -131,6 +139,7 @@ Dateien laufen über REST, nicht über den WebSocket. Der Upload liefert eine `i
 | `AUTHZ_*` | keine Berechtigung |
 | `VALIDATION_*` | Eingabe abgelehnt |
 | `FILE_*` | Datei leer oder zu groß |
+| `POS_*` | Kassenumsatz abgelehnt |
 | `NOT_FOUND` | nicht vorhanden oder nicht sichtbar |
 | `CONFLICT_*` | Datensatz ist vorhanden oder gelöscht |
 | `LOCK_CONFLICT` | jemand anderes bearbeitet das Objekt |
