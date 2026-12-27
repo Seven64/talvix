@@ -106,7 +106,7 @@ not use it on a server with a public IP. For permanent operation set up HTTPS, w
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architektur-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/architektur-light.svg">
-  <img src="docs/assets/architektur-light.svg" alt="The Windows app and the browser talk to the Go server over WebSocket, other programs over REST. The server stores data in PostgreSQL with row-level security and an audit log and reports events to external systems by webhook." width="100%">
+  <img src="docs/assets/architektur-light.svg" alt="The Windows app and the browser, including on a smartphone, talk to the Go server over WebSocket, tills and other programs over REST. The server stores data in PostgreSQL with row-level security and an audit log and reports events to external systems by webhook." width="100%">
 </picture>
 </p>
 
@@ -149,7 +149,7 @@ whole chain including reversals.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/belegfluss-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/belegfluss-light.svg">
-  <img src="docs/assets/belegfluss-light.svg" alt="Purchasing: purchase order ME21N, goods receipt MIGO, incoming invoice MIRO, outgoing payment F-53. Sales: sales order VA01, goods issue VL01N, billing document VF01, incoming payment F-28. All steps except purchase order and sales order post to accounting automatically." width="100%">
+  <img src="docs/assets/belegfluss-light.svg" alt="Purchasing: purchase order ME21N, goods receipt MIGO, incoming invoice MIRO, outgoing payment F-53. Sales: sales order VA01, goods issue VL01N, billing document VF01, incoming payment F-28. Till: receipt from the POS system, till sales ZKASSE. All steps except purchase order, sales order and receipt post to accounting automatically." width="100%">
 </picture>
 </p>
 
