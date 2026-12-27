@@ -104,7 +104,7 @@ Server mit öffentlicher IP deshalb nicht verwenden. Für den dauerhaften Betrie
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architektur-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/architektur-light.svg">
-  <img src="docs/assets/architektur-light.svg" alt="Windows-App und Browser sprechen über WebSocket mit dem Go-Server, andere Programme über REST. Der Server speichert in PostgreSQL mit Row-Level Security und Audit-Log und meldet Ereignisse per Webhook an fremde Systeme." width="100%">
+  <img src="docs/assets/architektur-light.svg" alt="Windows-App und Browser, auch am Smartphone, sprechen über WebSocket mit dem Go-Server, Kassen und andere Programme über REST. Der Server speichert in PostgreSQL mit Row-Level Security und Audit-Log und meldet Ereignisse per Webhook an fremde Systeme." width="100%">
 </picture>
 </p>
 
@@ -147,7 +147,7 @@ samt Stornos.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/belegfluss-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/belegfluss-light.svg">
-  <img src="docs/assets/belegfluss-light.svg" alt="Einkauf: Bestellung ME21N, Wareneingang MIGO, Eingangsrechnung MIRO, Zahlungsausgang F-53. Verkauf: Kundenauftrag VA01, Warenausgang VL01N, Faktura VF01, Zahlungseingang F-28. Alle Schritte außer Bestellung und Kundenauftrag buchen automatisch in die Buchhaltung." width="100%">
+  <img src="docs/assets/belegfluss-light.svg" alt="Einkauf: Bestellung ME21N, Wareneingang MIGO, Eingangsrechnung MIRO, Zahlungsausgang F-53. Verkauf: Kundenauftrag VA01, Warenausgang VL01N, Faktura VF01, Zahlungseingang F-28. Kasse: Bon aus dem Kassensystem, Kassenumsatz ZKASSE. Alle Schritte außer Bestellung, Kundenauftrag und Bon buchen automatisch in die Buchhaltung." width="100%">
 </picture>
 </p>
 

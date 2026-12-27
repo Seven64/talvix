@@ -109,7 +109,7 @@ def architecture(theme):
         return [rect(x, y, w, h, stroke), SEMI.text(x + 18, y + 29, title, 17, ink), REGULAR.text(x + 18, y + 50, sub, 14, muted)]
 
     b = []
-    for y, title, sub in ((0, "Windows-App", "Electron"), (108, "Browser", "React"), (216, "Andere Programme", "mit API-Key")):
+    for y, title, sub in ((0, "Windows-App", "Electron"), (108, "Browser", "auch am Smartphone"), (216, "Kasse, Programme", "mit API-Key")):
         b += box(0, y, 210, 68, title, sub)
     for y, label in ((34, "WebSocket"), (142, "WebSocket"), (250, "REST")):
         b += [arrow(218, 332, y, ink, both=y < 200), REGULAR.text(275, y - 9, label, 14, muted, "middle")]
@@ -132,7 +132,8 @@ def docflow(theme):
     c = THEMES[theme]
     b = []
     rows = (("Einkauf", (("ME21N", "Bestellung"), ("MIGO", "Wareneingang"), ("MIRO", "Eingangsrechnung"), ("F-53", "Zahlungsausgang"))),
-            ("Verkauf", (("VA01", "Kundenauftrag"), ("VL01N", "Warenausgang"), ("VF01", "Faktura"), ("F-28", "Zahlungseingang"))))
+            ("Verkauf", (("VA01", "Kundenauftrag"), ("VL01N", "Warenausgang"), ("VF01", "Faktura"), ("F-28", "Zahlungseingang"))),
+            ("Kasse", ((None, "Kassensystem"), ("ZKASSE", "Kassenumsatz"))))
     for r, (name, steps) in enumerate(rows):
         y = r * 100
         b.append(SEMI.text(0, y + 42, name, 17, c["ink"]))
@@ -140,13 +141,13 @@ def docflow(theme):
             x = 120 + i * 220
             books = i > 0
             b.append(rect(x, y, 180, 72, c["ink"] if books else c["line"], c["ink"] if books else "none"))
-            b.append(CODE.text(x + 16, y + 31, code, 18, c["paper"] if books else c["ink"]))
+            b.append(CODE.text(x + 16, y + 31, code, 18, c["paper"] if books else c["ink"]) if code else SEMI.text(x + 16, y + 31, "Bon", 17, c["ink"]))
             b.append(REGULAR.text(x + 16, y + 54, label, 15, c["paper"] if books else c["muted"]))
             if i:
                 b.append(arrow(x - 34, x - 6, y + 36, c["ink"]))
-    b += [rect(120, 196, 16, 16, c["ink"], c["ink"]).replace('rx="6"', 'rx="3"'),
-          REGULAR.text(146, 209, "bucht automatisch in die Buchhaltung (FBL3N)", 14, c["muted"])]
-    svg(f"belegfluss-{theme}", 960, 214, "Belegfluss in Einkauf und Verkauf", b)
+    b += [rect(120, 296, 16, 16, c["ink"], c["ink"]).replace('rx="6"', 'rx="3"'),
+          REGULAR.text(146, 309, "bucht automatisch in die Buchhaltung (FBL3N)", 14, c["muted"])]
+    svg(f"belegfluss-{theme}", 960, 314, "Belegfluss in Einkauf, Verkauf und Kasse", b)
 
 
 def pngs():

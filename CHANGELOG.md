@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an TALVIX. Aufbau nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Setup-Dateien und
 Prüfsummen stehen beim jeweiligen [Release](https://github.com/Seven64/talvix/releases).
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- HTTPS-Proxy: Die Weiterleitung von HTTP auf HTTPS antwortet wieder mit Status 308 statt 301. So bleibt eine POST-Anfrage eine POST-Anfrage.
+
+### Geändert
+
+- Alle Bilder der Dokumentation zeigen Version 0.7.0. Die Schaubilder der README enthalten Kasse und Smartphone.
+
 ## [0.7.0] - 2026-12-26
 
 **Update:** Vorher ein Backup erstellen. Beim ersten Start passt der Server die Datenbank an (Migrationen 00020 und 00021), zurück geht es dann nur mit
