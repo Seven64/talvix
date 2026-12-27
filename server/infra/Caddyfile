@@ -50,6 +50,6 @@ http://{$TALVIX_DOMAIN} {
 	}
 	redir @einrichten /zertifikat/
 	handle {
-		redir https://{host}{uri} permanent
+		redir https://{host}{uri} 308
 	}
 }
