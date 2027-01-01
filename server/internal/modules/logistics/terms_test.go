@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -283,6 +284,57 @@ func TestOffenePostenStichtag(t *testing.T) {
 	e.Start("FBL5N").Do("EXECUTE", fields{"partner": "L1"}, nil).WantError("nicht vorhanden", "falsche Rolle")
 	if got := fmt.Sprint(len(list(day(0)).Table("items").Rows)); got != "0" {
 		t.Errorf("heute offen: %s", got)
+	}
+}
+
+// Buchung im Vorjahr, Storno heute: Gebucht wird immer über den Jahreswechsel, egal
+// wann der Test läuft. Im laufenden Jahr gibt es einen Beleg mit derselben Nummer.
+func TestStornoNachJahreswechsel(t *testing.T) {
+	e := newEnv(t)
+	year := time.Now().Year()
+	before, this := strconv.Itoa(year-1), strconv.Itoa(year)
+	first, last := before+"0101", before+"1231"
+	paid := func(date, amount string) (invoice, key string) {
+		n := so(e, pos{material: "SVC", quantity: "1", price: "100"})
+		book(e, "VL01N", n, fields{"posting_date": date})
+		invoice = book(e, "VF01", n, fields{"document_date": date, "posting_date": date})
+		d := pay(e, "F-28", "K1")
+		i := slices.IndexFunc(d.Table("items").Rows, func(r []string) bool { return r[0] == invoice })
+		d.Do("SAVE", fields{"posting_date": date}, set(d, i, "amount", amount)).WantOK("Teilzahlung")
+		return invoice, e.Scalar(lastPayment)
+	}
+	invoice, old := paid(last, "50")
+	_, current := paid(day(0), "20")
+	if old != "2/"+before || current != "2/"+this {
+		t.Fatalf("Zahlungen %s und %s", old, current)
+	}
+
+	postings := func(in fields) string {
+		in["account"] = "1020"
+		keys := []string{}
+		for _, r := range e.Start("FBL3N").Do("EXECUTE", in, nil).WantOK("Salden").Pick("balances", 0).WantOK("Einzelposten").Table("postings").Rows {
+			keys = append(keys, r[1]+"/"+r[2])
+		}
+		return strings.Join(keys, " ")
+	}
+	want(e, "beide Jahre", postings(fields{"from": first, "to": day(0)}), old+" "+current)
+	want(e, "Vorjahr", postings(fields{"from": first, "to": last}), old)
+	want(e, "Vorschlag laufendes Jahr", postings(fields{}), current)
+
+	reversePosting(e, old)
+	cancel(e, "VF01", invoice).WantOK("Storno")
+	reversal := e.Scalar(`SELECT r.number || '/' || r.fiscal_year FROM gl_document r JOIN gl_document d ON d.id = r.reversal_of
+		WHERE d.number || '/' || d.fiscal_year = $1`, old)
+	want(e, "Storno", reversal, "3/"+this)
+	want(e, "Vorjahr nach Storno", postings(fields{"from": first, "to": last}), old)
+	want(e, "laufendes Jahr nach Storno", postings(fields{}), current+" "+reversal)
+	want(e, "beide Jahre, Paar ausgeblendet", postings(fields{"from": first, "to": day(0)}), current)
+	want(e, "beide Jahre, Paar eingeblendet", postings(fields{"from": first, "to": day(0), "reversed": "SHOW"}), old+" "+current+" "+reversal)
+
+	for date, open := range map[string]string{last: "69,00", day(0): "99,00"} {
+		l := e.Start("FBL5N").Do("EXECUTE", fields{"date": date, "partner": "K1"}, nil).WantOK("Liste")
+		want(e, "offen zum "+date, l.Field("sum_open"), open)
+		reconcile(e, "FBL5N", date, "1110", "2060")
 	}
 }
 
