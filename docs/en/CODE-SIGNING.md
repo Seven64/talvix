@@ -3,8 +3,8 @@
 [Deutsch](../CODE-SIGNING.md) · **English**
 
 The setup EXE and MSI are built for every version tag in GitHub Actions ([release.yml](../../.github/workflows/release.yml)). They are signed through
-[SignPath](https://signpath.io); the private key is kept there and never in the repository. **As long as this is not set up, the
-packages are unsigned.** The release text states which applies for every version.
+[Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/); the private key is kept at Microsoft and never in the repository.
+**As long as this is not set up, the packages are unsigned.** The release text states which applies for every version.
 
 ## Verify
 
@@ -26,70 +26,59 @@ signed package, SmartScreen may warn at first until Windows knows the publisher.
 ## Release process
 
 1. Set the version in `client/package.json` and write the section `## [x.y.z] - date` in `CHANGELOG.md`. It becomes the release text.
-2. Trial run: Actions, “Release”, “Run workflow”. Builds and checks everything, publishes nothing. With “signieren” (sign) the signing also runs.
+2. Trial run: Actions, “Release”, “Run workflow”. Builds and checks everything, publishes nothing. With `test` the signing also runs, using a
+   throwaway certificate. Do not pass on such packages.
 3. Push the tag `vx.y.z`. If it does not match the version or the section is missing, the run aborts before building.
-4. With signing set up, approve the request in SignPath. The run waits up to two hours.
-5. The run checks signature, publisher and time stamp, installs, starts and removes both packages, and creates the release.
+4. With signing set up, approve the run in GitHub (environment `signatur`).
+5. The run signs the app, libraries, uninstaller, setup EXE and MSI. It then installs, starts and removes both packages, checks the signature
+   and time stamp of every program file and the publisher, and creates the release.
 
 | Situation | Result |
 |---|---|
-| Secret is missing | warning in the run, unsigned packages, note in the release text |
-| Secret is present, signing fails or is rejected | abort, no release |
+| Variable `AZURE_SIGNING_ACCOUNT` is missing | warning in the run, unsigned packages, note in the release text |
+| Variable is present, signing fails or is rejected | abort, no release |
 | Release already exists | missing files are added; a file with different content causes an abort |
 
 Files in the release: `TALVIX-Setup-x.y.z.exe`, `TALVIX-x.y.z.msi`, `SHA256SUMS`.
 
 ## Setup
 
-### 1. Access to SignPath
+### 1. Azure
 
-You need a subscription and your own code signing certificate; both cost money. The free offer for open source projects is not
-available to TALVIX because of its [license](LICENSING.md).
+You need an Azure subscription and a business in a supported country. Microsoft accepts individuals only in the USA and Canada. Cost: about
+10 US dollars per month; one account is enough for several projects. Free offers for open source projects are not available to TALVIX because
+of its [license](LICENSING.md).
 
-- Turn on multi-factor authentication for everyone involved, on GitHub and SignPath.
-- Approve every signature by hand.
-- Builds run only on runners provided by GitHub. The workflow meets this.
+1. In the [Azure portal](https://portal.azure.com), register the resource provider `Microsoft.CodeSigning` for the subscription.
+2. Create an “Artifact Signing Account”, for example in the region “West Europe”.
+3. Give yourself the role “Artifact Signing Identity Verifier” and request a public validation for the organization under “Identity
+   validations”. According to Microsoft this takes 1 to 30 business days.
+4. Then create a certificate profile of the type “Public Trust”.
 
-### 2. Project in SignPath
+### 2. Sign-in for GitHub
 
-1. Add the predefined trusted build system “GitHub.com” to the organization and link it to the project.
-2. Enter the repository `https://github.com/Seven64/talvix`.
-3. Create an artifact configuration. GitHub delivers the packages as a ZIP:
-
-   ```xml
-   <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
-     <zip-file>
-       <pe-file path="TALVIX-Setup-*.exe">
-         <authenticode-sign/>
-       </pe-file>
-       <msi-file path="TALVIX-*.msi">
-         <authenticode-sign/>
-       </msi-file>
-     </zip-file>
-   </artifact-configuration>
-   ```
-
-4. Create a signing policy, preferably with origin verification and only for tags `v*`. A signed trial run must then start on a tag.
-5. Create a CI user with only the “Submitter” permission for this policy and generate its API token.
+1. Create an app registration in Microsoft Entra ID, without a secret.
+2. Under “Certificates & secrets”, “Federated credentials”, add GitHub Actions: repository `Seven64/talvix`, entity type “Environment”, name
+   `signatur`.
+3. Give the app the role “Artifact Signing Certificate Profile Signer” on the certificate profile.
 
 ### 3. GitHub
 
-Under Settings, “Secrets and variables”, Actions:
+Under Settings, Environments, create the environment `signatur`, allow only tags `v*` and add yourself as “Required reviewer”. Also add a rule
+(Settings, Rules) that only maintainers may create tags `v*`. Under “Secrets and variables”, Actions, Variables:
 
-| Kind | Name | Content |
-|---|---|---|
-| Secret | `SIGNPATH_API_TOKEN` | token of the CI user |
-| Variable | `SIGNPATH_ORGANIZATION_ID` | ID of the organization |
-| Variable | `SIGNPATH_PROJECT_SLUG` | slug of the project |
-| Variable | `SIGNPATH_SIGNING_POLICY_SLUG` | slug of the signing policy |
-| Variable | `SIGNPATH_PUBLISHER` | name (CN) in the certificate; the run compares it exactly |
-| Variable, optional | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | only with several artifact configurations |
+| Variable | Content |
+|---|---|
+| `AZURE_CLIENT_ID` | application ID of the app registration |
+| `AZURE_TENANT_ID` | directory ID |
+| `AZURE_SIGNING_ENDPOINT` | address of the region, for West Europe `https://weu.codesigning.azure.net` |
+| `AZURE_SIGNING_ACCOUNT` | name of the signing account. This variable turns signing on |
+| `AZURE_SIGNING_PROFILE` | name of the certificate profile |
+| `SIGNATUR_HERAUSGEBER` | name (CN) in the certificate; the run compares it exactly |
 
-Also add a rule (Settings, Rules) that only maintainers may create tags `v*`. Start with a trial run with “signieren”.
-A test certificate from SignPath does not pass the check because Windows does not trust it.
+None of the values is secret. Without the sign-in from the environment `signatur`, nothing can be signed with them.
 
 ## Limits
 
-- The process with SignPath has not yet run against the real service; access is missing.
-- What is signed is the setup EXE and MSI themselves. The installed program `TALVIX ERP.exe` and the uninstaller remain unsigned.
+- The process has not yet run against the real Azure service; the account is missing.
 - The server image and source code are not signed. The image is not published but built locally.

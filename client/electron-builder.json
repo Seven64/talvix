@@ -24,7 +24,8 @@
       { "target": "msi", "arch": ["x64"] }
     ],
     "icon": "build/icon.ico",
-    "signtoolOptions": { "signingHashAlgorithms": ["sha256"] }
+    "signExts": [".dll"],
+    "signtoolOptions": { "signingHashAlgorithms": ["sha256"], "sign": "./scripts/signieren.cjs" }
   },
   "nsis": {
     "oneClick": false,
