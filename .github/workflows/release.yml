@@ -96,7 +96,7 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           allow-no-subscriptions: true
-      # Signiert über client/scripts/signieren.cjs, wenn SIGNATUR gesetzt ist
+      # Signiert über client/scripts/signieren.mjs, wenn SIGNATUR gesetzt ist
       - name: Pakete bauen
         working-directory: client
         run: pnpm exec electron-builder --win nsis msi --publish never

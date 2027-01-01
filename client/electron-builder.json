@@ -25,7 +25,7 @@
     ],
     "icon": "build/icon.ico",
     "signExts": [".dll"],
-    "signtoolOptions": { "signingHashAlgorithms": ["sha256"], "sign": "./scripts/signieren.cjs" }
+    "signtoolOptions": { "signingHashAlgorithms": ["sha256"], "sign": "./scripts/signieren.mjs" }
   },
   "nsis": {
     "oneClick": false,
