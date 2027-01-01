@@ -18,7 +18,7 @@ if ($Testzertifikat) {
     if (-not $env:GITHUB_ACTIONS) { throw 'Nur für GitHub Actions: Der Rechner vertraut danach diesem Zertifikat' }
     $zertifikat = New-SelfSignedCertificate -Type CodeSigningCert -Subject $testname -CertStoreLocation Cert:\CurrentUser\My
     $datei = Join-Path $env:RUNNER_TEMP 'test.cer'
-    Export-Certificate $zertifikat -FilePath $datei | Out-Null
+    Export-Certificate -Cert $zertifikat -FilePath $datei | Out-Null
     Import-Certificate $datei -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
     exit 0
 }
