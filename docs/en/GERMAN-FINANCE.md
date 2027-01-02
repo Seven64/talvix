@@ -21,7 +21,7 @@ German e-invoice formats.
 | Document archive | yes | backup | own tests, `audit-verify` |
 | DATEV export | create files | consultant and client number, import at the tax advisor | totals check against the general ledger; **no** import into DATEV checked |
 | Auditor export Z3 | ZIP with CSV and `index.xml` | the DTD of the tax authorities if needed | `index.xml` against CSV; **not** read with audit software |
-| Advance return: values | yes, 2026 form | – | own tests |
+| Advance return: values | yes, 2026 and 2027 forms | – | own tests |
 | Advance return: submission | test mode only | ERiC, helper program, certificate, manufacturer ID | contract test with a substitute program; **never** checked with ERiC |
 
 ## Setup
@@ -106,12 +106,18 @@ credit note and cash discount reduce the taxable amounts. Taxable amounts are cu
 - cash-basis VAT, VAT on down payments, permanent extension of the filing deadline (box 39)
 - intra-Community acquisition and reverse-charge services received under § 13b (boxes 89, 46, 47, 61, 67, 84, 85)
 - documents in foreign currency and manual postings to tax accounts; `FOTV` warns about these
-- years other than 2026: values yes, XML and submission no
+- years other than 2026 and 2027: values yes, XML and submission no
 
 ### Test mode
 
 Without setup the transmitter is `MOCK`: it checks the structure and sends nothing. Entries are called “TEST, not filed” in the list, database
-and audit log and never count as filed. **Create XML** delivers the file. It follows the structure of previous years; the 2026 schema was not available.
+and audit log and never count as filed. **Create XML** delivers the file. Its structure
+was checked on samples against the official 2026 and 2027 schemas (ERiC documentation 45.2.6.0), but not with ERiC itself. Company name, street and
+city are cut to the length the schema allows (45, 30 and 30 characters); a phone number or e-mail address that is too long is left out.
+
+The 2027 form has the same boxes as 2026
+([letter of the Federal Ministry of Finance, December 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2026-12-22-vordruckmuster-USt-voranmeldung-2027.html),
+III C 3 - S 7344/00039/008/033). The changed rule for boxes 76/80 concerns farmers and foresters; TALVIX does not use these boxes.
 
 ### ERiC
 
@@ -130,10 +136,12 @@ TALVIX does not ship ERiC. ERiC and a manufacturer ID are only available after r
 If something is missing, `FOTV` refuses the submission and names the variables. Certificate and PIN apply to the whole server, that is to **all**
 clients.
 
+For 2027 the ERiC you use must know the data type `UStVA_2027`. It is included in the documentation of ERiC 45.2.6.0.
+
 The helper program starts without arguments and reads a JSON request from standard input:
 
 ```json
-{"action": "validate|submit", "data_type": "UStVA_2026", "test": true, "payload": "<base64>", "eric_home": "…",
+{"action": "validate|submit", "data_type": "UStVA_2027", "test": true, "payload": "<base64>", "eric_home": "…",
  "certificate": "…", "pin": "…", "manufacturer_id": "12345"}
 ```
 

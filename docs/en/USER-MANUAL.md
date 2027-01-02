@@ -814,7 +814,7 @@ TALVIX covers the chain from the order to the paid invoice and does **not** repl
 GoBD compliance; there is only a [template for the procedural documentation](GOBD-PROCEDURES.md). Clarify the use with your tax advisor. Missing are:
 
 - VAT on down payments, cash-basis VAT, intra-Community acquisition and § 13b (reverse charge), several cash discount levels, dunning charges, default interest and payment files
-- submission of the advance return without your own ERiC and certificate; the form only applies to 2026
+- submission of the advance return without your own ERiC and certificate; forms exist for 2026 and 2027
 - returns to and credit memos from suppliers
 - wages, machine costs and planned costs in production
 - import of open items, balances, bills of material and prices

@@ -2,8 +2,9 @@
 // einen Übermittler: Mock (Vorgabe, sendet nichts) oder ERiC über ein vom Betreiber
 // bereitgestelltes Hilfsprogramm.
 //
-// Das XML folgt dem veröffentlichten Aufbau der Vorjahre, der Namensraum für 2026 ist
-// daraus abgeleitet. Gegen das amtliche Schema oder ERiC wurde es nicht geprüft.
+// Aufbau und Namensraum folgen den amtlichen Schemas UStVA-2026.xsd und UStVA-2027.xsd aus
+// der ERiC-Dokumentation 45.2.6.0. Beispiele beider Jahre sind dagegen geprüft, ERiC selbst
+// wurde nicht eingesetzt. Die Schemas liegen nicht bei.
 package elster
 
 import (
@@ -24,9 +25,20 @@ import (
 	"github.com/talvix/server/internal/i18n"
 )
 
-// Year ist der Veranlagungszeitraum, dessen Vordruck (USt 1 A 2026) hinterlegt ist.
-// Kennzahlen und Schema ändern sich jährlich.
-const Year = 2026
+// years sind die Jahre, deren Vordruck USt 1 A hinterlegt ist, aufsteigend. Kennzahlen und
+// Schema ändern sich jährlich; ein Jahr kommt erst dazu, wenn beides amtlich belegt ist.
+// Das Vorjahr bleibt: Dezember und 4. Quartal meldet man erst im Januar.
+//
+// 2027 (BMF III C 3 - S 7344/00039/008/033, Dezember 2026) hat dieselben Kennzahlen wie 2026.
+// Kz 09 besteht jetzt aus genau fünf Ziffern, mehr hat TALVIX nie geschrieben. Die längere
+// Wirtschafts-Identifikationsnummer betrifft TALVIX nicht.
+var years = []int{2026, 2027}
+
+// Years liefert die Jahre mit hinterlegtem Vordruck, aufsteigend.
+func Years() []int { return slices.Clone(years) }
+
+// Supported sagt, ob für das Jahr ein Vordruck hinterlegt ist.
+func Supported(year int) bool { return slices.Contains(years, year) }
 
 // Value ist eine Kennzahl in Cent. Entgelte stehen im XML in vollen Euro.
 type Value struct {
@@ -57,29 +69,40 @@ func (r Return) Payload(manufacturer string) ([]byte, error) {
 		_ = xml.EscapeText(b, []byte(value))
 		b.WriteString("</" + name + ">\n")
 	}
-	fmt.Fprintf(b, "<Anmeldungssteuern xmlns=\"http://finkonsens.de/elster/elsteranmeldung/ustva/v%d\" version=\"%d\">\n  <DatenLieferant>\n", r.Year, r.Year)
-	el("    ", "Name", r.Name)
-	el("    ", "Strasse", r.Street)
-	el("    ", "PLZ", r.PostalCode)
-	el("    ", "Ort", r.City)
-	el("    ", "Telefon", r.Phone)
-	el("    ", "Email", r.Email)
-	b.WriteString("  </DatenLieferant>\n")
+	fmt.Fprintf(b, "<Anmeldungssteuern xmlns=\"http://finkonsens.de/elster/elsteranmeldung/ustva/v%d\" version=\"%d\">\n", r.Year, r.Year)
 	el("  ", "Erstellungsdatum", r.Created.Format("20060102"))
+	b.WriteString("  <DatenLieferant>\n")
+	el("    ", "Name", cut(r.Name, 45))
+	el("    ", "Strasse", cut(r.Street, 30))
+	el("    ", "PLZ", cut(r.PostalCode, 12))
+	el("    ", "Ort", cut(r.City, 30))
+	// Gekürzt wären Telefon und E-Mail falsch. Beide sind freiwillig.
+	if r.Phone == cut(r.Phone, 20) {
+		el("    ", "Telefon", r.Phone)
+	}
+	if r.Email == cut(r.Email, 70) {
+		el("    ", "Email", r.Email)
+	}
+	b.WriteString("  </DatenLieferant>\n")
 	b.WriteString("  <Steuerfall>\n    <Umsatzsteuervoranmeldung>\n")
 	el("      ", "Jahr", strconv.Itoa(r.Year))
 	el("      ", "Zeitraum", r.Period)
 	el("      ", "Steuernummer", r.TaxNumber)
 	el("      ", "Kz09", manufacturer)
-	values := slices.Clone(r.Values)
+	values := slices.DeleteFunc(slices.Clone(r.Values), func(v Value) bool { return v.Amount == 0 && v.Box != "83" })
+	// Kz 35 und 36 sind nur gemeinsam zulässig, auch wenn eine davon 0 ist.
+	has := func(box string) bool { return slices.ContainsFunc(values, func(v Value) bool { return v.Box == box }) }
+	switch base, tax := has("35"), has("36"); {
+	case base && !tax:
+		values = append(values, Value{Box: "36"})
+	case tax && !base:
+		values = append(values, Value{Box: "35", Euro: true})
+	}
 	if r.Corrected {
 		values = append(values, Value{Box: "10", Amount: 100, Euro: true})
 	}
 	slices.SortFunc(values, func(a, b Value) int { return strings.Compare(a.Box, b.Box) })
 	for _, v := range values {
-		if v.Amount == 0 && v.Box != "83" {
-			continue
-		}
 		el("      ", "Kz"+v.Box, v.format())
 	}
 	b.WriteString("    </Umsatzsteuervoranmeldung>\n  </Steuerfall>\n</Anmeldungssteuern>\n")
@@ -96,6 +119,14 @@ func (r Return) Payload(manufacturer string) ([]byte, error) {
 	return out, nil
 }
 
+// cut kürzt auf die Höchstlänge des Schemas.
+func cut(s string, limit int) string {
+	if r := []rune(s); len(r) > limit {
+		return strings.TrimSpace(string(r[:limit]))
+	}
+	return s
+}
+
 func (v Value) format() string {
 	if v.Euro {
 		return strconv.FormatInt(v.Amount/100, 10)
@@ -104,7 +135,7 @@ func (v Value) format() string {
 	if a < 0 {
 		sign, a = "-", -a
 	}
-	return fmt.Sprintf("%s%d,%02d", sign, a/100, a%100)
+	return fmt.Sprintf("%s%d.%02d", sign, a/100, a%100)
 }
 
 // Submission ist ein zu übermittelnder Datensatz.

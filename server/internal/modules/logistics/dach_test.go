@@ -25,6 +25,7 @@ import (
 	"github.com/talvix/server/internal/datev"
 	"github.com/talvix/server/internal/db"
 	"github.com/talvix/server/internal/einvoice"
+	"github.com/talvix/server/internal/elster"
 	"github.com/talvix/server/internal/files"
 	"github.com/talvix/server/internal/txn/txntest"
 )
@@ -572,13 +573,15 @@ func box(d *txntest.Dialog, number string) string {
 	return ""
 }
 
+// thisMonth ist der Zeitraum, in den die Tests buchen. Werte ermittelt FOTV für jedes Jahr.
+func thisMonth() fields {
+	now := time.Now()
+	return fields{"year": now.Format("2006"), "period": now.Format("01")}
+}
+
 func TestVoranmeldung(t *testing.T) {
 	e := newEnv(t)
-	now := time.Now()
-	if now.Year() != 2026 {
-		t.Skip("hinterlegt ist der Vordruck 2026")
-	}
-	period := fields{"year": "2026", "period": now.Format("01")}
+	period := thisMonth()
 	business(e)
 	d := e.Start("FOTV").Do("EXECUTE", period, nil).WantOK("Werte")
 	// Erlöse 100,00 + 0,39 zu 19 % und 100,00 zu 7 %; Skonto 3,33 auf 226,00 mindert beide.
@@ -592,37 +595,6 @@ func TestVoranmeldung(t *testing.T) {
 	if w := d.Msg("W"); strings.Contains(w, "Rechnung oder Skonto") || strings.Contains(w, "weicht um") || !strings.Contains(w, "TESTBETRIEB") {
 		t.Errorf("Warnungen: %q", w)
 	}
-	d.Do("PREPARE", period, nil).WantError("OBY6", "ohne Firmenprofil")
-	profile(e)
-	d.Do("XML", period, nil).WantOK("XML")
-	if x := string(d.File(0).Content); !strings.Contains(x, "<Kz81>98<") || !strings.Contains(x, "<Steuernummer>2888012345678<") || strings.Contains(x, "Kz10") {
-		t.Errorf("XML: %s", x)
-	}
-
-	// Testversand gilt nie als abgegeben, auch nicht für die nächste Anmeldung.
-	d.Do("PREPARE", period, nil).WantOK("vorbereiten")
-	e.Start("FOTV").Do("EXECUTE", period, nil).Do("PREPARE", period, nil).WantError("offen", "zweite Übermittlung")
-	d.Do("SUBMIT", nil, nil).WantOK("Testversand")
-	if d.Msg("S") != "" || !strings.Contains(d.Msg("W"), "NICHT abgegeben") || !strings.Contains(d.Table("returns").Rows[0][4], "TEST") {
-		t.Errorf("%q %q", d.Msg("S"), d.Table("returns").Rows)
-	}
-	want(e, "Status", e.Scalar(`SELECT status || ' ' || test || ' ' || provider FROM vat_return`), "TEST true MOCK")
-	want(e, "Audit", e.Scalar(`SELECT new_value->>'test' FROM audit_log WHERE obj_type = 'vat_return' AND action = 'finish'`), "true")
-	if d.Do("EXECUTE", period, nil).WantOK("erneut"); strings.Contains(d.Msg("I"), "berichtigte") {
-		t.Error("Test zählt als abgegeben")
-	}
-	d.Do("EXECUTE", period, nil).Do("PREPARE", period, nil).WantOK("vorbereiten").Do("BACK", nil, nil).WantOK("abbrechen")
-	want(e, "abgebrochen", e.Scalar(`SELECT status FROM vat_return ORDER BY seq DESC LIMIT 1`), "REJECTED")
-
-	// Offener Ausgang wird von Hand geklärt; danach ist die nächste Anmeldung berichtigt.
-	exec(e, `INSERT INTO vat_return (tenant_id, year, period, corrected, provider, test, boxes, payload, created_by) VALUES ($1, 2026, $2, false, 'ERIC', false, '{"83":1}', 'x', 't')`, e.Tenant, period["period"])
-	d = e.Start("FOTV").Pick("returns", 0).WantOK("klären")
-	d.Do("ARRIVED", nil, nil).WantError("", "ohne Ticket")
-	d.Do("ARRIVED", fields{"ticket": "et123"}, nil).WantOK("angekommen")
-	if d.Do("EXECUTE", period, nil).WantOK("Werte"); !strings.Contains(d.Msg("I"), "berichtigte") {
-		t.Errorf("Berichtigung nicht erkannt: %q", d.Msg("I"))
-	}
-	d.Pick("returns", 0).WantError("schon festgehalten", "zweimal klären")
 
 	// Handbuchungen auf Steuerkonten fallen auf.
 	e.Start("FB50").Do("SAVE", fields{"document_date": day(0), "posting_date": day(0), "currency": "EUR", "header_text": "Hand"},
@@ -642,6 +614,77 @@ func TestVoranmeldung(t *testing.T) {
 	tax.Do("SAVE", nil, setIn(tax, "codes", i, "box", "48", i, "key", "-", i, "category", "E", i, "reason", "§ 4 UStG")).WantOK("zuordnen")
 	d.Do("EXECUTE", period, nil).WantOK("mit Kennzahl")
 	want(e, "Kz 48", box(d, "48"), "10")
+}
+
+// Jeder hinterlegte Vordruck lässt sich erzeugen und übermitteln, unabhängig vom heutigen
+// Datum: Dezember und 4. Quartal meldet man erst im Folgejahr.
+func TestVoranmeldungUebermitteln(t *testing.T) {
+	for _, year := range elster.Years() {
+		y := strconv.Itoa(year)
+		t.Run(y, func(t *testing.T) { transmit(newEnv(t), y) })
+	}
+}
+
+func transmit(e *txntest.Env, year string) {
+	t := e.T
+	period := fields{"year": year, "period": "01"}
+	posted := fields{"posting_date": year + "0101"}
+	n := so(e, pos{material: "SVC", quantity: "1", price: "98"})
+	book(e, "VL01N", n, posted)
+	book(e, "VF01", n, posted)
+	d := e.Start("FOTV").Do("EXECUTE", period, nil).WantOK("Werte")
+	if w := d.Msg("W"); strings.Contains(w, "Hinterlegt") {
+		t.Errorf("Warnungen: %q", w)
+	}
+	d.Do("PREPARE", period, nil).WantError("OBY6", "ohne Firmenprofil")
+	profile(e)
+	d.Do("XML", period, nil).WantOK("XML")
+	if x := string(d.File(0).Content); !strings.Contains(x, "<Jahr>"+year+"<") || !strings.Contains(x, "<Kz81>98<") || !strings.Contains(x, "<Steuernummer>2888012345678<") || strings.Contains(x, "Kz10") {
+		t.Errorf("XML: %s", x)
+	}
+
+	// Testversand gilt nie als abgegeben, auch nicht für die nächste Anmeldung.
+	d.Do("PREPARE", period, nil).WantOK("vorbereiten")
+	e.Start("FOTV").Do("EXECUTE", period, nil).Do("PREPARE", period, nil).WantError("offen", "zweite Übermittlung")
+	d.Do("SUBMIT", nil, nil).WantOK("Testversand")
+	if d.Msg("S") != "" || !strings.Contains(d.Msg("W"), "NICHT abgegeben") || !strings.Contains(d.Table("returns").Rows[0][4], "TEST") {
+		t.Errorf("%q %q", d.Msg("S"), d.Table("returns").Rows)
+	}
+	want(e, "Status", e.Scalar(`SELECT status || ' ' || test || ' ' || provider FROM vat_return`), "TEST true MOCK")
+	want(e, "Audit", e.Scalar(`SELECT new_value->>'test' FROM audit_log WHERE obj_type = 'vat_return' AND action = 'finish'`), "true")
+	if d.Do("EXECUTE", period, nil).WantOK("erneut"); strings.Contains(d.Msg("I"), "berichtigte") {
+		t.Error("Test zählt als abgegeben")
+	}
+	d.Do("EXECUTE", period, nil).Do("PREPARE", period, nil).WantOK("vorbereiten").Do("BACK", nil, nil).WantOK("abbrechen")
+	want(e, "abgebrochen", e.Scalar(`SELECT status FROM vat_return ORDER BY seq DESC LIMIT 1`), "REJECTED")
+
+	// Offener Ausgang wird von Hand geklärt; danach ist die nächste Anmeldung berichtigt.
+	exec(e, `INSERT INTO vat_return (tenant_id, year, period, corrected, provider, test, boxes, payload, created_by) VALUES ($1, $2::text::int, $3, false, 'ERIC', false, '{"83":1}', 'x', 't')`,
+		e.Tenant, year, period["period"])
+	d = e.Start("FOTV").Pick("returns", 0).WantOK("klären")
+	d.Do("ARRIVED", nil, nil).WantError("", "ohne Ticket")
+	d.Do("ARRIVED", fields{"ticket": "et123"}, nil).WantOK("angekommen")
+	if d.Do("EXECUTE", period, nil).WantOK("Werte"); !strings.Contains(d.Msg("I"), "berichtigte") {
+		t.Errorf("Berichtigung nicht erkannt: %q", d.Msg("I"))
+	}
+	d.Pick("returns", 0).WantError("schon festgehalten", "zweimal klären")
+}
+
+// Ohne hinterlegten Vordruck gibt es Werte, aber weder XML noch Übermittlung.
+func TestVoranmeldungOhneVordruck(t *testing.T) {
+	e := newEnv(t)
+	profile(e)
+	years := elster.Years()
+	for _, year := range []int{years[0] - 1, years[len(years)-1] + 1} {
+		period := fields{"year": strconv.Itoa(year), "period": "12"}
+		d := e.Start("FOTV").Do("EXECUTE", period, nil).WantOK("Werte")
+		if !strings.Contains(d.Msg("W"), "Hinterlegt") {
+			t.Errorf("%d: keine Warnung, %q", year, d.Msg("W"))
+		}
+		d.Do("XML", period, nil).WantError("Hinterlegt", "XML")
+		d.Do("PREPARE", period, nil).WantError("Hinterlegt", "Übermittlung")
+	}
+	want(e, "nichts vorbereitet", e.Scalar(`SELECT count(*) FROM vat_return`), "0")
 }
 
 func TestDachRechteUndMandant(t *testing.T) {

@@ -95,12 +95,8 @@ func TestRechnungskorrekturAlsERechnung(t *testing.T) {
 // Rechnungskorrekturen mindern die Bemessungsgrundlage der Voranmeldung.
 func TestVoranmeldungMitKorrektur(t *testing.T) {
 	e := newEnv(t)
-	now := time.Now()
-	if now.Year() != 2026 {
-		t.Skip("hinterlegt ist der Vordruck 2026")
-	}
 	extended(e) // 4 × 30 berechnet, 1 × 30 zurück
-	d := e.Start("FOTV").Do("EXECUTE", fields{"year": "2026", "period": now.Format("01")}, nil).WantOK("Werte")
+	d := e.Start("FOTV").Do("EXECUTE", thisMonth(), nil).WantOK("Werte")
 	want(e, "Kz 81", box(d, "81"), "90")
 	if w := d.Msg("W"); strings.Contains(w, "ohne Rechnung oder Skonto") || strings.Contains(w, "weicht um") {
 		t.Errorf("Warnungen: %q", w)

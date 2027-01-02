@@ -810,7 +810,7 @@ TALVIX bildet die Kette vom Auftrag bis zur bezahlten Rechnung ab und ersetzt **
 GoBD-Konformität gibt es nicht, nur eine [Vorlage zur Verfahrensdokumentation](GOBD-VERFAHRENSDOKUMENTATION.md). Klären Sie den Einsatz mit Ihrer Steuerberatung. Es fehlen:
 
 - Umsatzsteuer auf Anzahlungen, Istversteuerung, innergemeinschaftlicher Erwerb und § 13b, mehrere Skontostufen, Mahngebühren, Verzugszinsen und Zahlungsdateien
-- Übermittlung der Voranmeldung ohne eigenes ERiC und Zertifikat; der Vordruck gilt nur für 2026
+- Übermittlung der Voranmeldung ohne eigenes ERiC und Zertifikat; Vordrucke gibt es für 2026 und 2027
 - Retouren und Gutschriften von Lieferanten
 - Löhne, Maschinenkosten und Plankosten in der Fertigung
 - Import von offenen Posten, Salden, Stücklisten und Preisen
