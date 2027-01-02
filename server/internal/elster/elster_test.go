@@ -85,27 +85,61 @@ func example(year int) Return {
 		Values: []Value{{"83", -1234, false}, {"81", 1234599, true}, {"86", -50000, true}, {"66", 5, false}, {"87", 0, true}}}
 }
 
+// Reihenfolge, Zahlenformat und Längen folgen UStVA-2026.xsd und UStVA-2027.xsd der
+// Finanzverwaltung, die wegen ungeklärter Weitergabe nicht beiliegen.
 func TestPayload(t *testing.T) {
-	r := example(2026)
-	r.Corrected = true
-	raw, err := r.Payload("12345")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := string(raw)
-	if !strings.Contains(s, "M\xfcller &amp; S\xf6hne \xa4") {
-		t.Errorf("Zeichensatz: %q", s)
-	}
-	at := -1
-	for _, want := range []string{"<Kz09>12345<", "<Kz10>1<", "<Kz66>0,05<", "<Kz81>12345<", "<Kz83>-12,34<", "<Kz86>-500<"} {
-		i := strings.Index(s, want)
-		if i <= at {
-			t.Errorf("%s fehlt oder steht falsch:\n%s", want, s)
+	for _, year := range []int{2026, 2027} {
+		r := example(year)
+		r.Corrected = true
+		r.Street, r.Phone, r.Email = strings.Repeat("ä", 31), strings.Repeat("1", 21), "a@example.org"
+		raw, err := r.Payload("12345")
+		if err != nil {
+			t.Fatal(err)
 		}
-		at = i
+		s := string(raw)
+		if !strings.Contains(s, "M\xfcller &amp; S\xf6hne \xa4") {
+			t.Errorf("Zeichensatz: %q", s)
+		}
+		at := -1
+		for _, want := range []string{fmt.Sprintf(`<Anmeldungssteuern xmlns="http://finkonsens.de/elster/elsteranmeldung/ustva/v%d" version="%d">`, year, year),
+			"<Erstellungsdatum>20260402<", "<DatenLieferant>", "<Strasse>" + strings.Repeat("\xe4", 30) + "<", "<Email>a@example.org<", "<Steuerfall>",
+			fmt.Sprintf("<Jahr>%d<", year), "<Zeitraum>03<", "<Steuernummer>9181081508155<",
+			"<Kz09>12345<", "<Kz10>1<", "<Kz66>0.05<", "<Kz81>12345<", "<Kz83>-12.34<", "<Kz86>-500<"} {
+			i := strings.Index(s, want)
+			if i <= at {
+				t.Errorf("%s fehlt oder steht falsch:\n%s", want, s)
+			}
+			at = i
+		}
+		for _, unwanted := range []string{"Kz87", "Kz35", "Kz36", "Telefon"} {
+			if strings.Contains(s, unwanted) {
+				t.Errorf("%s ohne zulässigen Wert:\n%s", unwanted, s)
+			}
+		}
 	}
-	if strings.Contains(s, "Kz87") {
-		t.Error("Kennzahl ohne Wert")
+}
+
+// Kz 35 und 36 gehören zusammen, auch wenn nur eine einen Betrag hat.
+func TestAndereSteuersaetze(t *testing.T) {
+	for want, values := range map[string][]Value{
+		"<Kz35>0</Kz35>\n      <Kz36>0.04</Kz36>":   {{"83", 4, false}, {"36", 4, false}},
+		"<Kz35>12</Kz35>\n      <Kz36>0.00</Kz36>":  {{"35", 1200, true}, {"83", 0, false}},
+		"<Kz35>12</Kz35>\n      <Kz36>-1.00</Kz36>": {{"83", -100, false}, {"36", -100, false}, {"35", 1200, true}},
+	} {
+		r := example(2027)
+		r.Values = values
+		raw, err := r.Payload("12345")
+		if err != nil || !strings.Contains(string(raw), want) || strings.Count(string(raw), "<Kz3") != 2 {
+			t.Errorf("%s fehlt: %v\n%s", want, err, raw)
+		}
+	}
+}
+
+func TestVordrucke(t *testing.T) {
+	for year, want := range map[int]bool{2025: false, 2026: true, 2027: true, 2028: false} {
+		if Supported(year) != want {
+			t.Errorf("%d: %v", year, !want)
+		}
 	}
 }
 
@@ -133,7 +167,7 @@ func contract(t *testing.T, p Provider, year int) {
 		t.Fatalf("Submit: %+v %v", got, err)
 	}
 	var rejected *RejectedError
-	for _, bad := range []string{"", "<x/>", strings.Replace(string(raw), "<Kz83>-12,34</Kz83>", "", 1)} {
+	for _, bad := range []string{"", "<x/>", strings.Replace(string(raw), "<Kz83>-12.34</Kz83>", "", 1)} {
 		if err := p.Validate(ctx, Submission{year, []byte(bad)}); !errors.As(err, &rejected) {
 			t.Errorf("Validate nimmt %q an: %v", bad, err)
 		}
