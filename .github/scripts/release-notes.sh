@@ -18,7 +18,7 @@ fi
 echo "Windows-App **TALVIX-Setup-$version.exe** (empfohlen) oder MSI. Der Server wird separat installiert, siehe [Installationshandbuch]($base/docs/INSTALLATION.md)."
 echo
 if [ "$signed" = ja ]; then
-  echo "Setup-EXE und MSI sind signiert. So lässt sich das prüfen: [CODE-SIGNING.md]($base/docs/CODE-SIGNING.md#prüfen)."
+  echo "Setup-EXE, MSI und alle Programmdateien darin sind signiert. So lässt sich das prüfen: [CODE-SIGNING.md]($base/docs/CODE-SIGNING.md#prüfen)."
 else
   echo "**Die Pakete sind nicht signiert**, Windows zeigt beim Start eine Warnung. Vor dem Installieren die Prüfsumme vergleichen: [CODE-SIGNING.md]($base/docs/CODE-SIGNING.md#prüfen)."
 fi

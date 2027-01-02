@@ -8,10 +8,11 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      signieren:
-        description: "Probelauf auch signieren (verbraucht eine Signaturanfrage bei SignPath)"
-        type: boolean
-        default: false
+      signatur:
+        description: "Signatur im Probelauf: test nimmt ein Wegwerf-Zertifikat"
+        type: choice
+        options: [keine, test, azure]
+        default: keine
 
 permissions: {}
 
@@ -24,13 +25,23 @@ concurrency:
 jobs:
   build:
     name: Pakete bauen
-    runs-on: windows-latest # SignPath verlangt von GitHub gestellte Runner
-    timeout-minutes: 30
+    runs-on: windows-latest
+    timeout-minutes: 45
+    # Azure nimmt nur Anmeldungen aus dieser Umgebung an. Sie kann eine Freigabe von Hand verlangen.
+    environment: ${{ ((github.event_name == 'push' && vars.AZURE_SIGNING_ACCOUNT != '') || inputs.signatur == 'azure') && 'signatur' || '' }}
     permissions:
       contents: read
+      id-token: write # Anmeldung bei Azure ohne gespeichertes Passwort
+    env:
+      # Ist Azure eingerichtet, wird jeder Tag signiert. Schlägt das fehl, gibt es kein Release.
+      SIGNATUR: ${{ (github.event_name == 'push' && vars.AZURE_SIGNING_ACCOUNT != '' && 'azure') || (inputs.signatur != 'keine' && inputs.signatur) || '' }}
+      SIGNATUR_HERAUSGEBER: ${{ vars.SIGNATUR_HERAUSGEBER }}
+      AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+      AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+      AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
     outputs:
       version: ${{ steps.version.outputs.version }}
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      signatur: ${{ steps.version.outputs.signatur }}
     defaults:
       run:
         shell: bash
@@ -52,6 +63,10 @@ jobs:
           # Fehlt der Abschnitt, soll das vor dem Bauen auffallen
           bash .github/scripts/release-notes.sh "$version" nein /dev/null "$GITHUB_REPOSITORY" > /dev/null
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "signatur=$SIGNATUR" >> "$GITHUB_OUTPUT"
+          if [ "$SIGNATUR" != azure ]; then
+            echo "::warning title=Pakete sind nicht für Nutzer signiert::Signatur: ${SIGNATUR:-keine}. Einrichtung: docs/CODE-SIGNING.md"
+          fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: "12.9.1"
@@ -61,36 +76,54 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
+      - name: App bauen
+        working-directory: client
+        run: pnpm build:electron
+      - if: env.SIGNATUR == 'test'
+        name: Wegwerf-Zertifikat anlegen
+        shell: pwsh
+        run: .github/scripts/signieren.ps1 -Testzertifikat
+      - if: env.SIGNATUR == 'test'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: testzertifikat
+          path: ${{ runner.temp }}/test.cer
+          if-no-files-found: error
+          retention-days: 1
+      - if: env.SIGNATUR == 'azure'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      # Signiert über client/scripts/signieren.mjs, wenn SIGNATUR gesetzt ist
       - name: Pakete bauen
         working-directory: client
-        run: pnpm build:electron && pnpm exec electron-builder --win nsis msi --publish never
+        run: pnpm exec electron-builder --win nsis msi --publish never
       - name: Pakete einsammeln
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir pakete
           cp "client/dist/electron/TALVIX-Setup-$VERSION.exe" "client/dist/electron/TALVIX-$VERSION.msi" pakete/
-      - id: upload
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pakete-unsigniert
+          name: pakete
           path: pakete
           if-no-files-found: error
           retention-days: 7
 
-  sign:
-    name: Signieren und prüfen
+  check:
+    name: Signatur und Installation prüfen
     needs: build
     runs-on: windows-latest
-    # Die Freigabe bei SignPath erfolgt von Hand, der Job wartet darauf
-    timeout-minutes: 150
+    timeout-minutes: 30
     permissions:
       contents: read
-      actions: read # SignPath holt das Artefakt und liest die Angaben zum Lauf
-    outputs:
-      signed: ${{ steps.mode.outputs.signed }}
     env:
       VERSION: ${{ needs.build.outputs.version }}
+      SIGNATUR: ${{ needs.build.outputs.signatur }}
+      SIGNATUR_HERAUSGEBER: ${{ vars.SIGNATUR_HERAUSGEBER }}
     defaults:
       run:
         shell: pwsh
@@ -98,69 +131,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Signatur möglich?
-        id: mode
-        shell: bash
-        env:
-          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
-          SKIP: ${{ github.event_name == 'workflow_dispatch' && !inputs.signieren }}
-        run: |
-          if [ "$SKIP" = true ]; then
-            echo "::notice::Probelauf ohne Signatur"
-            echo "Probelauf ohne Signatur." >> "$GITHUB_STEP_SUMMARY"
-            echo "signed=nein" >> "$GITHUB_OUTPUT"
-          elif [ -z "$TOKEN" ]; then
-            echo "::warning title=Pakete sind nicht signiert::Das Secret SIGNPATH_API_TOKEN fehlt. Windows warnt vor diesen Paketen. Einrichtung: docs/CODE-SIGNING.md"
-            printf '%s\n' '> [!WARNING]' '> **Die Pakete sind nicht signiert.** Das Secret `SIGNPATH_API_TOKEN` fehlt, siehe docs/CODE-SIGNING.md.' >> "$GITHUB_STEP_SUMMARY"
-            echo "signed=nein" >> "$GITHUB_OUTPUT"
-          else
-            for name in ORGANIZATION PROJECT POLICY PUBLISHER; do
-              [ -n "${!name}" ] || { echo "::error::SIGNPATH_API_TOKEN ist gesetzt, aber eine Repository-Variable fehlt ($name), siehe docs/CODE-SIGNING.md"; exit 1; }
-            done
-            echo "signed=ja" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.mode.outputs.signed == 'nein'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pakete
+          path: pakete
+      - if: env.SIGNATUR == 'test'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: pakete-unsigniert
-          path: pakete
-      # Schlägt dieser Schritt fehl, endet der Lauf: kein stiller Rückfall auf unsigniert
-      - if: steps.mode.outputs.signed == 'ja'
-        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
-          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 7200
-          output-artifact-directory: pakete
-      - name: Signatur prüfen
-        env:
-          SIGNED: ${{ steps.mode.outputs.signed }}
-          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+          name: testzertifikat
+          path: testzertifikat
+      - if: env.SIGNATUR == 'test'
+        name: Wegwerf-Zertifikat vertrauen
+        run: Import-Certificate testzertifikat/test.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+      - name: Signatur der Pakete prüfen
         run: |
           $ErrorActionPreference = 'Stop'
           $erwartet = "TALVIX-Setup-$env:VERSION.exe", "TALVIX-$env:VERSION.msi" | Sort-Object
           $da = @(Get-ChildItem pakete -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath((Resolve-Path pakete), $_.FullName) } | Sort-Object)
           if (Compare-Object $erwartet $da) { throw "Erwartet: $erwartet, vorhanden: $da" }
           foreach ($name in $erwartet) {
-            $s = Get-AuthenticodeSignature (Join-Path pakete $name)
-            Write-Host "${name}: $($s.Status) $($s.SignerCertificate.Subject)"
-            if ($env:SIGNED -ne 'ja') {
-              if ($s.Status -ne 'NotSigned') { throw "${name}: unerwarteter Status $($s.Status)" }
-              continue
-            }
-            if ($s.Status -ne 'Valid') { throw "${name}: Signatur ist nicht gültig ($($s.Status)): $($s.StatusMessage)" }
-            if ($s.SignerCertificate.GetNameInfo('SimpleName', $false) -cne $env:PUBLISHER) { throw "${name}: signiert von anderem Herausgeber" }
-            # Ohne Zeitstempel würde die Signatur mit dem Zertifikat ablaufen
-            if (-not $s.TimeStamperCertificate) { throw "${name}: Zeitstempel fehlt" }
+            $datei = Join-Path pakete $name
+            if ($env:SIGNATUR) { .github/scripts/signieren.ps1 -Pfad $datei -Pruefen; continue }
+            $status = (Get-AuthenticodeSignature $datei).Status
+            if ($status -ne 'NotSigned') { throw "${name}: unerwarteter Status $status" }
           }
       - name: Setup-EXE installieren, starten, entfernen
         run: .github/scripts/paket-pruefen.ps1 -Paket (Resolve-Path "pakete/TALVIX-Setup-$env:VERSION.exe").Path
@@ -169,7 +162,7 @@ jobs:
       - name: Prüfsummen und Release-Text
         shell: bash
         env:
-          SIGNED: ${{ steps.mode.outputs.signed }}
+          SIGNED: ${{ env.SIGNATUR == 'azure' && 'ja' || 'nein' }}
         run: |
           # Git Bash markiert Binärdateien mit *, das Format soll überall gleich sein
           (cd pakete && sha256sum -- *.exe *.msi | sed 's/ \*/  /' > ../SHA256SUMS && mv ../SHA256SUMS .)
@@ -186,7 +179,7 @@ jobs:
 
   publish:
     name: Veröffentlichen
-    needs: [build, sign]
+    needs: [build, check]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -17,6 +17,8 @@ Prüfsummen stehen beim jeweiligen [Release](https://github.com/Seven64/talvix/r
 
 ### Geändert
 
+- Signatur der Windows-Pakete auf Azure Artifact Signing vorbereitet. Sie umfasst jetzt auch das installierte Programm und den Uninstaller
+  ([CODE-SIGNING.md](docs/CODE-SIGNING.md)).
 - Alle Bilder der Dokumentation zeigen Version 0.7.0. Die Schaubilder der README enthalten Kasse und Smartphone.
 
 ## [0.7.0] - 2026-12-26

@@ -22,6 +22,8 @@ $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:Prog
 if (-not $exe) { throw 'Programmdatei nicht gefunden' }
 if (-not (Get-Eintrag)) { throw 'Eintrag unter „Apps“ fehlt' }
 Write-Host "Installiert nach $($exe.DirectoryName)"
+# Jede installierte Programmdatei, beim Setup auch der Uninstaller
+if ($env:SIGNATUR) { & "$PSScriptRoot\signieren.ps1" -Pfad $exe.DirectoryName -Pruefen; & "$PSScriptRoot\signieren.ps1" -Pfad $exe.FullName -Pruefen }
 
 $profil = Join-Path $env:RUNNER_TEMP "talvix-$([guid]::NewGuid())"
 $app = Start-Process $exe.FullName -ArgumentList "--user-data-dir=$profil", '--remote-debugging-port=18099' -PassThru
