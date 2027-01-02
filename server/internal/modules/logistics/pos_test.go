@@ -159,13 +159,11 @@ func TestKassenumsatzImExport(t *testing.T) {
 			if n := len(exportiert(e, g, "kassenumsaetze.csv")); n != 4 {
 				t.Errorf("%d Kassenumsätze im Prüferexport", n)
 			}
-			if now := time.Now(); now.Year() == 2026 {
-				f := e.Start("FOTV").Do("EXECUTE", fields{"year": "2026", "period": now.Format("01")}, nil).WantOK("Voranmeldung")
-				want(e, "Kz 81", box(f, "81"), "90")
-				want(e, "Kz 86", box(f, "86"), "100")
-				if w := f.Msg("W"); strings.Contains(w, "ohne Rechnung oder Skonto") || strings.Contains(w, "weicht um") {
-					t.Errorf("Warnungen: %q", w)
-				}
+			f := e.Start("FOTV").Do("EXECUTE", thisMonth(), nil).WantOK("Voranmeldung")
+			want(e, "Kz 81", box(f, "81"), "90")
+			want(e, "Kz 86", box(f, "86"), "100")
+			if w := f.Msg("W"); strings.Contains(w, "ohne Rechnung oder Skonto") || strings.Contains(w, "weicht um") {
+				t.Errorf("Warnungen: %q", w)
 			}
 		})
 	}

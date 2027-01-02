@@ -24,9 +24,16 @@ import (
 	"github.com/talvix/server/internal/i18n"
 )
 
-// Year ist der Veranlagungszeitraum, dessen Vordruck (USt 1 A 2026) hinterlegt ist.
-// Kennzahlen und Schema ändern sich jährlich.
-const Year = 2026
+// years sind die Jahre, deren Vordruck USt 1 A hinterlegt ist, aufsteigend. Kennzahlen und
+// Schema ändern sich jährlich; ein Jahr kommt erst dazu, wenn beides amtlich belegt ist.
+// Das Vorjahr bleibt: Dezember und 4. Quartal meldet man erst im Januar.
+var years = []int{2026}
+
+// Years liefert die Jahre mit hinterlegtem Vordruck, aufsteigend.
+func Years() []int { return slices.Clone(years) }
+
+// Supported sagt, ob für das Jahr ein Vordruck hinterlegt ist.
+func Supported(year int) bool { return slices.Contains(years, year) }
 
 // Value ist eine Kennzahl in Cent. Entgelte stehen im XML in vollen Euro.
 type Value struct {

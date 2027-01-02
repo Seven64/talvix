@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,6 +50,15 @@ func (p *vatReturn) Start(c *txn.Ctx) (*txn.Screen, error) {
 	last := today().AddDate(0, 0, -today().Day()) // Ende des Vormonats
 	p.year, p.period = strconv.Itoa(last.Year()), fmt.Sprintf("%02d", last.Month())
 	return p.main(c, nil)
+}
+
+// vatYears nennt die Jahre mit hinterlegtem Vordruck.
+func vatYears() string {
+	var out []string
+	for _, y := range elster.Years() {
+		out = append(out, strconv.Itoa(y))
+	}
+	return strings.Join(out, ", ")
 }
 
 func vatPeriods() (out []txn.Option) {
@@ -316,13 +326,13 @@ func (p *vatReturn) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	}
 	if in.OK == okExecute {
 		s, err := p.main(c, f)
-		if err == nil && year != elster.Year {
-			s.Msg("W", "Hinterlegt ist der Vordruck %d. Für %d sind XML und Übermittlung nicht möglich", elster.Year, year)
+		if err == nil && !elster.Supported(year) {
+			s.Msg("W", "Hinterlegt sind die Vordrucke für %s. Für %d sind XML und Übermittlung nicht möglich", vatYears(), year)
 		}
 		return s, err
 	}
-	if year != elster.Year {
-		return nil, txn.Errorf("Hinterlegt ist der Vordruck %d. Für %d sind XML und Übermittlung nicht möglich", elster.Year, year)
+	if !elster.Supported(year) {
+		return nil, txn.Errorf("Hinterlegt sind die Vordrucke für %s. Für %d sind XML und Übermittlung nicht möglich", vatYears(), year)
 	}
 	prov, err := provider()
 	if err != nil {
