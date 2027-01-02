@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/talvix/server/internal/config"
 	"github.com/talvix/server/internal/einvoice"
@@ -197,13 +196,11 @@ func TestGesamtablauf(t *testing.T) {
 	}
 
 	// Voranmeldung: Entgelt nach Korrektur und Skonto, Vorsteuer nach Skonto.
-	if now := time.Now(); now.Year() == 2026 {
-		f := e.Start("FOTV").Do("EXECUTE", fields{"year": "2026", "period": now.Format("01")}, nil).WantOK("Voranmeldung")
-		want(e, "Kz 81", box(f, "81"), strconv.FormatInt((-balances["4010"]-balances["4020"])/100, 10))
-		want(e, "Kz 66", box(f, "66"), strings.Replace(saldo(e, "1150"), ".", ",", 1))
-		if w := f.Msg("W"); strings.Contains(w, "ohne Rechnung oder Skonto") || strings.Contains(w, "weicht um") {
-			t.Errorf("Warnungen: %q", w)
-		}
+	f := e.Start("FOTV").Do("EXECUTE", thisMonth(), nil).WantOK("Voranmeldung")
+	want(e, "Kz 81", box(f, "81"), strconv.FormatInt((-balances["4010"]-balances["4020"])/100, 10))
+	want(e, "Kz 66", box(f, "66"), strings.Replace(saldo(e, "1150"), ".", ",", 1))
+	if w := f.Msg("W"); strings.Contains(w, "ohne Rechnung oder Skonto") || strings.Contains(w, "weicht um") {
+		t.Errorf("Warnungen: %q", w)
 	}
 
 	if res := verify(e); res.Checked < 6 || len(res.Problems) != 0 {

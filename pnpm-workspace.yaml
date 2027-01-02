@@ -8,9 +8,9 @@ packages:
 # node-gyp 12 nutzt die in tar 8 entfernte Stream-API, erst 13 passt zu tar 8.
 overrides:
   'semver@>=7.0.0 <7.8.6': ^7.8.6
-  'tar@<8.0.2': ^8.0.2
+  'tar@<8.2.1': ^8.2.1
   'node-gyp@<13': ^13.2.0
-  'minimatch@>=9.0.0 <11.0.8': ^11.0.8
+  'minimatch@>=9.0.0 <11.0.25': ^11.0.25
 
 # Postinstall-Skripte: electron-winstaller gehört zum Squirrel-Ziel, das hier nicht
 # gebaut wird (NSIS/MSI). electron selbst hat seit Version 42 kein Postinstall mehr;

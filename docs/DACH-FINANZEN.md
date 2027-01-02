@@ -15,7 +15,7 @@ Ergebnisse vor dem ersten Einsatz mit dem Steuerberater abstimmen.
 | Belegablage | ja | Backup | eigene Tests, `audit-verify` |
 | DATEV-Export | Dateien erzeugen | Berater- und Mandantennummer, Import beim Steuerberater | Summenprobe gegen das Hauptbuch; **kein** Import in DATEV geprüft |
 | Prüferexport Z3 | ZIP mit CSV und `index.xml` | bei Bedarf die DTD der Finanzverwaltung | `index.xml` gegen CSV; **nicht** mit Prüfsoftware eingelesen |
-| Voranmeldung: Werte | ja, Vordruck 2026 | – | eigene Tests |
+| Voranmeldung: Werte | ja, Vordrucke 2026 und 2027 | – | eigene Tests |
 | Voranmeldung: Übermittlung | nur Testbetrieb | ERiC, Hilfsprogramm, Zertifikat, Hersteller-ID | Vertragstest mit Ersatzprogramm; **nie** mit ERiC geprüft |
 
 ## Einrichten
@@ -100,12 +100,18 @@ Rechnungskorrektur und Skonto mindern die Entgelte. Entgelte werden auf volle Eu
 - Istversteuerung, Umsatzsteuer auf Anzahlungen, Dauerfristverlängerung (Kz 39)
 - innergemeinschaftlicher Erwerb und Leistungen nach § 13b als Empfänger (Kz 89, 46, 47, 61, 67, 84, 85)
 - Belege in Fremdwährung und Handbuchungen auf Steuerkonten; `FOTV` warnt davor
-- andere Jahre als 2026: Werte ja, XML und Übermittlung nein
+- andere Jahre als 2026 und 2027: Werte ja, XML und Übermittlung nein
 
 ### Testbetrieb
 
 Ohne Einrichtung ist der Übermittler `MOCK`: Er prüft den Aufbau und sendet nichts. Einträge heißen „TEST, nicht abgegeben“ in Liste, Datenbank
-und Audit-Log und zählen nie als Abgabe. **XML erzeugen** liefert die Datei. Sie folgt dem Aufbau der Vorjahre, das Schema 2026 lag nicht vor.
+und Audit-Log und zählen nie als Abgabe. **XML erzeugen** liefert die Datei. Ihr Aufbau ist
+an Beispielen mit den amtlichen Schemas 2026 und 2027 geprüft (ERiC-Dokumentation 45.2.6.0), aber nicht mit ERiC selbst. Firma, Straße und Ort
+werden auf die Länge des Schemas gekürzt (45, 30 und 30 Zeichen), eine zu lange Telefonnummer oder E-Mail-Adresse entfällt.
+
+Der Vordruck 2027 hat dieselben Kennzahlen wie 2026
+([BMF-Schreiben vom Dezember 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2026-12-22-vordruckmuster-USt-voranmeldung-2027.html),
+III C 3 - S 7344/00039/008/033). Die geänderte Ausfüllregel zu Kz 76/80 betrifft Land- und Forstwirte, TALVIX führt diese Kennzahlen nicht.
 
 ### ERiC
 
@@ -124,10 +130,12 @@ TALVIX liefert ERiC nicht mit. ERiC und eine Hersteller-ID gibt es nur nach Regi
 Fehlt etwas, verweigert `FOTV` die Übermittlung und nennt die Variablen. Zertifikat und PIN gelten für den ganzen Server, also für **alle**
 Mandanten.
 
+Für 2027 muss das eingesetzte ERiC die Datenart `UStVA_2027` kennen. Sie ist in der Dokumentation zu ERiC 45.2.6.0 enthalten.
+
 Das Hilfsprogramm startet ohne Argumente und liest einen JSON-Auftrag von der Standardeingabe:
 
 ```json
-{"action": "validate|submit", "data_type": "UStVA_2026", "test": true, "payload": "<base64>", "eric_home": "…",
+{"action": "validate|submit", "data_type": "UStVA_2027", "test": true, "payload": "<base64>", "eric_home": "…",
  "certificate": "…", "pin": "…", "manufacturer_id": "12345"}
 ```
 

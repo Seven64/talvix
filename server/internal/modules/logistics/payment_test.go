@@ -32,12 +32,14 @@ func reversePosting(e *txntest.Env, key string) *txntest.Dialog {
 	return reverseOn(e, "1020", key)
 }
 
-// reverseOn storniert über die Einzelposten eines Kontos, das der Beleg berührt.
+// reverseOn storniert über die Einzelposten eines Kontos, das der Beleg berührt. FBL3N
+// schlägt das laufende Jahr vor, und Belegnummern beginnen jedes Jahr neu: Beides
+// richtet sich deshalb nach dem Jahr im Schlüssel.
 func reverseOn(e *txntest.Env, account, key string) *txntest.Dialog {
 	e.T.Helper()
-	number, _, _ := strings.Cut(key, "/")
-	d := e.Start("FBL3N").Do("EXECUTE", fields{"account": account}, nil).WantOK("Salden").Pick("balances", 0)
-	i := slices.IndexFunc(d.Table("postings").Rows, func(r []string) bool { return r[1] == number })
+	number, year, _ := strings.Cut(key, "/")
+	d := e.Start("FBL3N").Do("EXECUTE", fields{"account": account, "from": year + "0101", "to": year + "1231"}, nil).WantOK("Salden").Pick("balances", 0)
+	i := slices.IndexFunc(d.Table("postings").Rows, func(r []string) bool { return r[1] == number && r[2] == year })
 	if i < 0 {
 		e.T.Fatalf("Beleg %s fehlt in den Einzelposten", key)
 	}

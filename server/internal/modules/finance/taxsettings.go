@@ -36,7 +36,7 @@ var defaultTaxSettings = []taxSetting{
 }
 
 // vatBox ist eine Kennzahl der Umsatzsteuer-Voranmeldung nach dem Vordruckmuster
-// USt 1 A 2026 (BMF vom 29.12.2025). rate = -1 heißt beliebiger Satz.
+// USt 1 A 2026 (BMF vom 29.12.2025). Der Vordruck 2027 hat dieselben Kennzahlen. rate = -1 heißt beliebiger Satz.
 type vatBox struct {
 	box, name string
 	kind      string

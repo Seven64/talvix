@@ -127,7 +127,7 @@
   "Für diesen Zeitraum wurde schon eine Voranmeldung abgegeben. Diese gilt als berichtigte Anmeldung": "A return has already been filed for this period. This one counts as a corrected return",
   "G Ausfuhr": "G Export",
   "Grund der Steuerbefreiung": "Reason for tax exemption",
-  "Hinterlegt ist der Vordruck %d. Für %d sind XML und Übermittlung nicht möglich": "The form on file is for %d. XML and submission are not possible for %d",
+  "Hinterlegt sind die Vordrucke für %s. Für %d sind XML und Übermittlung nicht möglich": "Forms are on file for %s. XML and submission are not possible for %d",
   "Hinweis": "Note",
   "IBAN %s ist ungültig": "IBAN %s is invalid",
   "IBAN des Verkäufers (BT-84)": "Seller IBAN (BT-84)",
