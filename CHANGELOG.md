@@ -13,6 +13,8 @@ Prüfsummen stehen beim jeweiligen [Release](https://github.com/Seven64/talvix/r
 
 - `FOTV`: Das XML war für das amtliche Schema ungültig, auch für 2026. Das Erstellungsdatum stand an der falschen Stelle und Beträge hatten ein Komma
   statt eines Punkts. Kz 35 und 36 stehen jetzt immer gemeinsam. Geprüft an Beispielen mit den Schemas 2026 und 2027, nicht mit ERiC selbst.
+- `ZIMPORT`: Das heutige Buchungsdatum gilt jetzt auch kurz nach Mitternacht. Bisher meldete der Server in Deutschland in den ersten ein bis zwei
+  Stunden des Tages, es liege in der Zukunft.
 - HTTPS-Proxy: Die Weiterleitung von HTTP auf HTTPS antwortet wieder mit Status 308 statt 301. So bleibt eine POST-Anfrage eine POST-Anfrage.
 
 ### Geändert
