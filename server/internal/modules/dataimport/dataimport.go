@@ -38,6 +38,12 @@ func errChanged() error {
 	return txn.Errorf("Die Daten im System haben sich seit dem Probelauf geändert. Bitte erneut prüfen")
 }
 
+// today ist das Ortsdatum als Mitternacht UTC, passend zu txn.ParseDate.
+func today() time.Time {
+	y, m, d := time.Now().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
 func upper(s string) string { return strings.ToUpper(strings.TrimSpace(s)) }
 
 // result ist ein ausgewerteter Lauf.
@@ -76,7 +82,7 @@ type selection struct {
 type program struct{ done *selection }
 
 func (p *program) Start(*txn.Ctx) (*txn.Screen, error) {
-	return entryScreen(map[string]string{"object": objects[0].name, "existing": onError, "posting_date": txn.FormatDate(time.Now())}), nil
+	return entryScreen(map[string]string{"object": objects[0].name, "existing": onError, "posting_date": txn.FormatDate(today())}), nil
 }
 
 func objectOptions() []txn.Option {
@@ -131,7 +137,7 @@ func (p *program) Input(c *txn.Ctx, in txn.Input) (*txn.Screen, error) {
 	if sel.date, err = txn.ParseDate("Buchungsdatum", in.Get("posting_date")); err != nil {
 		return nil, txn.FieldErrorf("posting_date", "%s", err)
 	}
-	if sel.date.After(time.Now()) {
+	if sel.date.After(today()) {
 		return nil, txn.FieldErrorf("posting_date", "Buchungsdatum darf nicht in der Zukunft liegen")
 	}
 	s, next, err := p.run(c, sel)
